@@ -72,6 +72,31 @@ Should Not Call Conditional Set
     ${res}=                   Execute Command  echo $\var1
     Should Be Equal           ${res.strip()}  1234
 
+Should Serialize Monitor State
+    Execute Command           \$number=1234
+    Execute Command           \$string="hello world"
+    Execute Command           \$uri=\@https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-samples_uart_passthrough.elf-s_530608-cca49317c5a6abd6a18131c4f723b1197efc160f
+    Execute Command           \$local_file=\@/dev/null
+    Execute Command           macro test "echo $string"
+    Execute Command           alias run test
+
+    Provides                  Serialized Monitor
+
+Should Deserialize Monitor State
+    Requires                  Serialized Monitor
+
+    ${env}=                   Execute Command  printenv
+
+    Should Contain            ${env}  DecimalIntegerToken global.number = 1234 (1234)
+    Should Contain            ${env}  StringToken global.string = hello world ("hello world")
+    Should Contain            ${env}  PathToken global.local_file = /dev/null (@/dev/null)
+
+    ${uri_line}=    Get Lines Matching Regexp
+    ...    ${env}
+    ...    \\s+PathToken global\\.uri = .* \\(@https://dl\\.antmicro\\.com/projects/renode/nucleo_h753zi--zephyr-samples_uart_passthrough\\.elf-s_530608-cca49317c5a6abd6a18131c4f723b1197efc160f\\)
+
+    Should Not Be Empty    ${uri_line}
+
 Should Call Conditional Set
     Execute Command           \$var1?=5678
 
@@ -216,13 +241,37 @@ Should Run SetAndRevertAfter With Multiple Targets
     Property Equals     adc ReferenceVoltage  5
     Property Equals     adc Temperature  13
 
+Should Serialize SetAndRevertAfter While Command Is Running
+    ${file}=            Allocate Temporary File
+
+    Execute Command     i @scripts/single-node/sam4s.resc
+    Execute Command     adc ReferenceVoltage 5
+
+    Execute Command     setAndRevertAfter 0.1 adc ReferenceVoltage 3.1
+
+    # Create snapshot in the midddle of SARA command
+    Execute Command     emulation RunFor "0.05"
+    Property Equals     adc ReferenceVoltage  3.1
+
+    Provides            SARA-saved-mid-run
+
+Should Deserialize SetAndRevertAfter Running Command
+    Requires            SARA-saved-mid-run
+
+    Execute Command     mach set 0
+    Property Equals     adc ReferenceVoltage  3.1
+
+    # Loaded SARA should revert after time passed
+    Execute Command     emulation RunFor "0.05"
+    Property Equals     adc ReferenceVoltage  5
+
 Should Find Unix-only Method on Unix
-    [Tags]              skip_windows
+    [Tags]              exclude_windows
     ${file}=            Allocate Temporary File
     Execute Command     emulation CreateUartPtyTerminal "abc" "${file}" forceCreate=true
 
 Should Fail to Find Unix-only Method on Windows
-    [Tags]                        skip_osx  skip_linux
+    [Tags]                        exclude_osx  exclude_linux
     ${file}=                      Allocate Temporary File
     Run Keyword And Expect Error  *does not provide a field, method or property CreateUartPtyTerminal*
     ...   Execute Command  emulation CreateUartPtyTerminal "abc" "${file}" forceCreate=true

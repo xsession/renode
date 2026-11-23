@@ -14,8 +14,9 @@ import uuid
 import re
 import signal
 from collections import OrderedDict, defaultdict
-from time import monotonic, sleep
-from typing import List, Dict, Tuple, Set, Optional, Union
+from copy import deepcopy
+from time import monotonic, sleep, time
+from typing import List, Dict, Tuple, Set, Optional, Union, BinaryIO, Callable, Sequence
 from argparse import Namespace
 from dataclasses import dataclass
 
@@ -28,6 +29,10 @@ import urllib.parse
 
 from tests_engine import TestResult, TestTag, CRITICAL_TEST
 from unstable_tests import KnownUnstableSuite, filter_unstable
+from retry_and_timeout_listener import retry_and_timeout_listener
+from state_dependency_listener import StateDependencyListener, keyword_states
+import robot_output_formatter
+import robot_output_formatter_verbose
 
 this_path = os.path.abspath(os.path.dirname(__file__))
 
@@ -199,6 +204,7 @@ def install_cli_arguments(parser):
                         help="Port of robot framework remote server binary. Use '0' to automatically select any unused private port.")
 
     parser.add_argument("--enable-xwt",
+                        "--enable-gui",
                         dest="enable_xwt",
                         action="store_true",
                         default=False,
@@ -384,12 +390,10 @@ def can_be_freed_by_killing_other_job(port, autokill):
     return False
 
 def report_dead_subprocess(process):
-    exception_message = "\n".join([
-                                  f"{process.executable} process died(pid == -1)?? Here are some details",
-                                  f"\t stdout = {process.stdout}",
-                                  f"\t stderr = {process.stderr}",
-                                  f"\t return code = {process.returncode}"])
-    raise RuntimeError(exception_message)
+    raise RuntimeError(
+        f"Renode launcher exited before Renode started (PID {process.pid}, "
+        f"command: {subprocess.list2cmdline(process.args)}, return code {process.poll()})"
+    )
 
 
 class KeywordsFinder(robot.model.SuiteVisitor):
@@ -431,36 +435,48 @@ class TestsFinder(robot.model.SuiteVisitor):
 
 
 class RobotTestSuite(object):
-    after_timeout_message_suffix = ' '.join([
-        "Failed on Renode restarted after timeout,",
-        "will be retried if `-N/--retry` option was used."
+    after_restart_message_suffix: str = ' '.join([
+        "Failed on Renode restarted after a timeout or crash,",
+        "will be retried if there are any `-N/--retry` attempts left."
     ])
     instances_count = 0
     robot_frontend_process = None
+    renode_exit_message: Optional[str] = None
     renode_pid = -1  # It's not always robot_frontend_process.pid, e.g., with `--run-gdb` option.
     hotspot_action = ['None', 'Pause', 'Serialize']
-    # Used to share the port between all suites when running sequentially
+    # Used to share the port, directory and command used by Renode between all suites when running sequentially
     remote_server_port = -1
+    remote_server_path: str = ""
+    remote_server_directory = None
+    remote_server_command = []
     retry_test_regex = re.compile(r"\[RETRY\] (PASS|FAIL) on (\d+)\. retry\.")
     retry_suite_regex = re.compile(r"|".join((
             r"\[Errno \d+\] Connection refused",
             r"Connection to remote server broken: \[WinError \d+\]",
             r"Connecting remote server at [^ ]+ failed",
+            r"ProtocolError for [^ ]+ 404 Not Found",
             "Getting keyword names from library 'Remote' failed",
-            after_timeout_message_suffix,
+            "Renode launcher exited unexpectedly",
+            "Renode process exited unexpectedly",
+            after_restart_message_suffix,
     )))
+    restart_lost_state_reason: str = "Renode restarted after"
     timeout_expected_tag = 'timeout_expected'
+    renode_start_attempts: int = 5
+    # How long to wait for a crashed Renode to exit. On Windows it exits about 20 s after its connections break.
+    crash_exit_timeout_s: int = 60
 
     def __init__(self, path):
         self.path = path
         self.known_unstable: Optional[KnownUnstableSuite] = None
         self._dependencies_met = set()
-        self.remote_server_directory = None
+        self.missing_state_reasons: dict[str, str] = {}
         # Subset of RobotTestSuite.log_files which are "owned" by the running instance
         self.suite_log_files = None
 
         self.tests_with_hotspots = []
         self.tests_without_hotspots = []
+        self.selected_tests: List[Tuple[Optional[str], List[str]]] = []
 
 
     def get_output_dir(self, options, iteration_index, suite_retry_index):
@@ -471,9 +487,7 @@ class RobotTestSuite(object):
         )
 
 
-    def prepare(self, options):
-        RobotTestSuite.instances_count += 1
-
+    def _find_tests(self) -> robot.running.TestSuite:
         hotSpotTestFinder = TestsFinder(keyword="Handle Hot Spot")
         suiteBuilder = robot.running.builder.TestSuiteBuilder()
         suite = suiteBuilder.build(self.path)
@@ -481,72 +495,171 @@ class RobotTestSuite(object):
 
         self.tests_with_hotspots = [test.name for test in hotSpotTestFinder.tests_matching]
         self.tests_without_hotspots = [test.name for test in hotSpotTestFinder.tests_not_matching]
+        return suite
+
+
+    def select_tests(self, options: Namespace) -> bool:
+        """Select tests and return whether the suite should remain scheduled."""
+        self.selected_tests = []
+        if self.path.endswith('renode-keywords.robot'):
+            print('Ignoring helper file: {}'.format(self.path))
+            return False
+
+        suite = self._find_tests()
+
+        # Hot-spot tests run once per selected action. Fixture matching includes
+        # the action in the suite name, so filter each variant separately.
+        variants: List[Tuple[Optional[str], List[str]]] = [(None, self.tests_without_hotspots)]
+        variants.extend((hotspot, self.tests_with_hotspots)
+                        for hotspot in self.hotspot_action
+                        if not options.hotspot or options.hotspot == hotspot)
+
+        for hotspot, test_names in variants:
+            if not test_names:
+                continue
+
+            # Robot filters and renames the model in place, so make a copy.
+            suite_copy = deepcopy(suite)
+            selected = self._get_test_suite(options, test_names, options.fixture, hotspot,
+                                            suite=suite_copy)
+            if selected.test_count:
+                self.selected_tests.append((hotspot, [test.name for test in selected.tests]))
+
+        return len(self.selected_tests) > 0
+
+
+    def prepare(self, options):
+        RobotTestSuite.instances_count += 1
 
         # In parallel runs, Renode is started for each suite.
         # The same is done in sequential runs with --keep-renode-output.
         # see: run
         if options.jobs == 1 and not options.keep_renode_output:
             if not RobotTestSuite._is_frontend_running():
-                RobotTestSuite.robot_frontend_process = self._run_remote_server(options)
+                self._run_remote_server(options)
             else:
                 # Restore port allocated by a previous suite
                 self.remote_server_port = RobotTestSuite.remote_server_port
+                self.remote_server_path = RobotTestSuite.remote_server_path
 
 
     @classmethod
     def _is_frontend_running(cls):
-        return cls.robot_frontend_process is not None and is_process_running(cls.robot_frontend_process.pid)
+        process = cls.robot_frontend_process
+        return process is not None and process.poll() is None
 
 
-    def _run_remote_server(self, options, iteration_index=1, suite_retry_index=0):
+    @classmethod
+    def check_renode_process(cls, include_clean_exit: bool = False) -> Optional[str]:
+        process = cls.robot_frontend_process
+        if process is None:
+            return None
+        returncode = process.poll()
+        if returncode is None or (returncode == 0 and not include_clean_exit):
+            return None
+        if cls.renode_exit_message is None:
+            # With GDB/perf, the Popen is the launcher.
+            is_renode = process.pid == cls.renode_pid
+            name = 'Renode process' if is_renode else 'Renode launcher'
+            state = 'exited unexpectedly' if returncode else 'exited'
+            message = f"{name} {state} (PID {process.pid}, command: {' '.join(process.args)}): "
+            if platform != 'win32' and returncode < 0:
+                number = -returncode
+                if is_renode and number == signal.SIGKILL:
+                    message += 'Killed (possibly out of memory).'
+                else:
+                    try:
+                        name = signal.Signals(number).name
+                    except ValueError:
+                        name = f'signal {number}'
+                    message += f'terminated by {name} (return code {returncode}).'
+            else:
+                message += f'return code {returncode}.'
+            cls.renode_exit_message = message
+            print(message, flush=True)
+        return cls.renode_exit_message
+
+
+    @classmethod
+    def has_renode_exited(cls, failure_message: str) -> bool:
+        process: Optional[Union[subprocess.Popen, psutil.Popen]] = cls.robot_frontend_process
+        if process is None:
+            return False
+        # If the message shows a lost connection, wait for Renode to exit, because the connection breaks before the
+        # process ends. Don't wait if the suite setup failed, because the suite runs no test on this Renode then.
+        if cls.retry_suite_regex.search(failure_message) and not failure_message.startswith("Parent suite setup failed"):
+            try:
+                process.wait(timeout=cls.crash_exit_timeout_s)
+            except (subprocess.TimeoutExpired, psutil.TimeoutExpired):
+                pass
+        return process.poll() is not None
+
+
+    def _run_remote_server(
+        self,
+        options: Namespace,
+        iteration_index: int = 1,
+        suite_retry_index: int = 0,
+        start_attempt: int = 1,
+        append_output: bool = False,
+    ) -> None:
+        self.check_renode_process()
         # Let's reset PID and check it's set before returning to prevent keeping old PID.
         self.renode_pid = -1
 
         prepend_dotnet = options.remote_server_name.endswith('.dll')
 
-        self.remote_server_directory = options.remote_server_full_directory
-        remote_server_binary = os.path.join(self.remote_server_directory, options.remote_server_name)
+        RobotTestSuite.remote_server_directory = options.remote_server_full_directory
+        remote_server_binary = os.path.join(RobotTestSuite.remote_server_directory, options.remote_server_name)
 
         if not os.path.isfile(remote_server_binary):
             raise Exception("Robot framework remote server binary not found: '{}'! Did you forget to build?".format(remote_server_binary))
 
         remote_server_port = options.remote_server_port
 
-        if remote_server_port != 0 and not is_port_available(remote_server_port, options.autokill_renode):
+        if remote_server_port == 0:
+            self.remote_server_path = f"{uuid.uuid4().hex}/"
+        elif not is_port_available(remote_server_port, options.autokill_renode):
             raise Exception("The selected port {} is not available".format(remote_server_port))
 
-        command = [remote_server_binary, '--robot-server-port', str(remote_server_port)]
+        command = [remote_server_binary]
+
+        if prepend_dotnet:
+            command.insert(0, 'dotnet')
         if not options.show_log and not options.keep_renode_output:
             command.append('--hide-log')
         if not options.enable_xwt:
             command.append('--disable-gui')
-        if options.debug_on_error:
-            command.append('--robot-debug-on-error')
         if options.keep_temps:
             command.append('--keep-temporary-files')
         if options.renode_config:
             command.append('--config')
             command.append(options.renode_config)
 
-        if prepend_dotnet:
-            command.insert(0, 'dotnet')
+        RobotTestSuite.remote_server_command = list(command) # For the purpose of running another Renode in a test
+
+        if options.debug_on_error:
+            command.append('--robot-debug-on-error')
+        command.extend(['--robot-server-port', str(remote_server_port)])
 
         renode_command = command
         stdout_path, stderr_path = None, None
+        renode_start_time: float = time()
+        # Each `Popen` below starts Renode with a copy of `os.environ`, which is how Renode gets the path.
+        os.environ["RENODE_ROBOT_SERVER_PATH"] = self.remote_server_path
 
         # if we started GDB, wait for the user to start Renode as a child process
         if options.run_gdb:
             command = ['gdb', '-nx', '-ex', 'handle SIG34 nostop noprint', '--args'] + command
-            process = psutil.Popen(command, cwd=self.remote_server_directory, bufsize=1)
+            process = psutil.Popen(command, cwd=RobotTestSuite.remote_server_directory, bufsize=1)
 
             if options.keep_renode_output:
                 print("Note: --keep-renode-output is not supported when using --run-gdb")
 
-            if process.pid == -1:
-                report_dead_subprocess(process)
-
             print("Waiting for Renode process to start")
             while True:
+                if process.poll() is not None:
+                    report_dead_subprocess(process)
                 # We strip argv[0] because if we pass just `mono` to GDB it will resolve
                 # it to a full path to mono on the PATH, for example /bin/mono
                 renode_child = next((c for c in process.children() if c.cmdline()[1:] == renode_command[1:]), None)
@@ -568,15 +681,14 @@ class RobotTestSuite(object):
             print(f"WARNING: perf stdout and stderr is being redirected to {stdout_path}")
 
             perf_stdout_stderr_file = open(stdout_path, "w")
-            process = subprocess.Popen(command, cwd=self.remote_server_directory, bufsize=1, stdout=perf_stdout_stderr_file, stderr=perf_stdout_stderr_file, creationflags=CREATE_NEW_PROCESS_GROUP)
+            process = subprocess.Popen(command, cwd=RobotTestSuite.remote_server_directory, bufsize=1, stdout=perf_stdout_stderr_file, stderr=perf_stdout_stderr_file, creationflags=CREATE_NEW_PROCESS_GROUP)
 
-            pid_file_path = os.path.join(self.remote_server_directory, pid_filename)
+            pid_file_path = os.path.join(RobotTestSuite.remote_server_directory, pid_filename)
             perf_renode_timeout = 10
 
-            if process.pid == -1:
-                report_dead_subprocess(process)
-
             while not os.path.exists(pid_file_path) and perf_renode_timeout > 0:
+                if process.poll() is not None:
+                    report_dead_subprocess(process)
                 sleep(0.5)
                 perf_renode_timeout -= 1
 
@@ -584,7 +696,7 @@ class RobotTestSuite(object):
                 raise RuntimeError("Renode pid file could not be found, can't attach perf")
 
             with open(pid_file_path, 'r') as pid_file:
-                self.renode_pid = pid_file.read()
+                self.renode_pid = int(pid_file.read())
         else:
             # Start Renode
             file_name = os.path.splitext(os.path.basename(self.path))[0]
@@ -596,20 +708,21 @@ class RobotTestSuite(object):
                 suite_name = RobotTestSuite._create_suite_name(file_name, None)
                 stdout_path = os.path.join(logs_dir, f"{suite_name}.renode_stdout.log")
                 stderr_path = os.path.join(logs_dir, f"{suite_name}.renode_stderr.log")
-                fout = open(stdout_path, "wb", buffering=0)
-                ferr = open(stderr_path, "wb", buffering=0)
-                process = subprocess.Popen(command, cwd=self.remote_server_directory, bufsize=1, stdout=fout, stderr=ferr, creationflags=CREATE_NEW_PROCESS_GROUP)
-                if process.pid == -1:
-                    report_dead_subprocess(process)
-
+                output_mode: str = "ab" if append_output else "wb"
+                fout: BinaryIO = open(stdout_path, output_mode, buffering=0)
+                ferr: BinaryIO = open(stderr_path, output_mode, buffering=0)
+                process = subprocess.Popen(command, cwd=RobotTestSuite.remote_server_directory, bufsize=1, stdout=fout, stderr=ferr, creationflags=CREATE_NEW_PROCESS_GROUP)
                 self.renode_pid = process.pid
             else:
-                process = subprocess.Popen(command, cwd=self.remote_server_directory, bufsize=1, creationflags=CREATE_NEW_PROCESS_GROUP)
-                if process.pid == -1:
-                    report_dead_subprocess(process)
+                process = subprocess.Popen(command, cwd=RobotTestSuite.remote_server_directory, bufsize=1, creationflags=CREATE_NEW_PROCESS_GROUP)
                 self.renode_pid = process.pid
 
+        # Remove the path so that the programs that tests start don't inherit it. A Renode among them keeps the plain URL.
+        del os.environ["RENODE_ROBOT_SERVER_PATH"]
         assert self.renode_pid != -1, "Renode PID has to be set before trying to acces the port file"
+        RobotTestSuite.robot_frontend_process = process
+        RobotTestSuite.renode_pid = self.renode_pid
+        RobotTestSuite.renode_exit_message = None
 
         if options.enable_resource_monitoring:
             initial_delay = options.memory_monitor_initial_delay_seconds
@@ -634,16 +747,27 @@ class RobotTestSuite(object):
         temp_dir = tempfile.gettempdir()
         renode_port_file = os.path.join(temp_dir, f'renode-{self.renode_pid}', 'robot_port')
         while countdown > 0:
+            if message := self.check_renode_process(include_clean_exit=True):
+                self.log_process_data(process, stdout_path, stderr_path)
+                self._close_remote_server(process, options)
+                # Exit code 1 is a failed server start, usually because a client connected during it.
+                if process.returncode == 1 and start_attempt < self.renode_start_attempts:
+                    return self._run_remote_server(
+                        options, iteration_index, suite_retry_index, start_attempt + 1, append_output
+                    )
+                raise RuntimeError(f"Renode exited before its Robot server was ready.\n{message}")
             try:
                 with open(renode_port_file, 'r') as f:
                     port_num = f.readline()
-                    if port_num == '':
-                        continue
-                    self.remote_server_port = int(port_num)
-                break
+                    # Skip the port file of an older Renode. On Windows, a new Renode can get the PID of a killed or
+                    # crashed Renode whose port file is still there.
+                    if port_num and os.fstat(f.fileno()).st_mtime >= renode_start_time:
+                        self.remote_server_port = int(port_num)
+                        break
             except (FileNotFoundError, PermissionError):
-                sleep(0.5)
-                countdown -= 0.5
+                pass
+            sleep(0.5)
+            countdown -= 0.5
         else:
             # PID is preserved for error message as the field gets reset in `self._close_remote_server`.
             process_pid = self.renode_pid
@@ -657,7 +781,7 @@ class RobotTestSuite(object):
             raise RuntimeError(f"Renode was expected to use port {remote_server_port} but {self.remote_server_port} port is used instead!")
 
         RobotTestSuite.remote_server_port = self.remote_server_port
-        return process
+        RobotTestSuite.remote_server_path = self.remote_server_path
 
     def log_process_data(self, process, stdout_path, stderr_path):
         process.poll()
@@ -680,7 +804,7 @@ class RobotTestSuite(object):
         print(process_summary)
 
     def __move_perf_data(self, options):
-        perf_data_path = os.path.join(self.remote_server_directory, "perf.data")
+        perf_data_path = os.path.join(RobotTestSuite.remote_server_directory, "perf.data")
 
         if not perf_data_path:
             raise RuntimeError("perf.data file was not generated succesfully")
@@ -704,7 +828,12 @@ class RobotTestSuite(object):
         renode_killed = False
 
         # Let's prevent using these after the server is closed.
-        self.robot_frontend_process = None
+        if RobotTestSuite.robot_frontend_process is proc:
+            self.check_renode_process()
+            # Stop observing the process before sending cleanup signals.
+            RobotTestSuite.robot_frontend_process = None
+            RobotTestSuite.renode_pid = -1
+            RobotTestSuite.renode_exit_message = None
         self.renode_pid = -1
         self.remote_server_port = -1
 
@@ -716,8 +845,12 @@ class RobotTestSuite(object):
             print(f"Closing {renode}")
             try:
                 process = psutil.Process(proc.pid)
-                os.kill(proc.pid, signal.SIGINT)
-                process.wait(timeout=options.cleanup_timeout)
+                try:
+                    os.kill(proc.pid, signal.SIGINT)
+                    process.wait(timeout=options.cleanup_timeout)
+                except PermissionError:
+                    # Windows refuses to terminate a process that is already ending.
+                    process.wait(timeout=self.crash_exit_timeout_s)
 
                 if options.perf_output_path:
                     self.__move_perf_data(options)
@@ -758,28 +891,11 @@ class RobotTestSuite(object):
         if status.text is not None and cls.retry_suite_regex.search(status.text):
             return True
         else:
-            return any(cls.retry_suite_regex.search(msg.text) for msg in test.iter("msg"))
+            return any(cls.retry_suite_regex.search(msg.text) for msg in test.iter("msg") if msg.text is not None)
 
 
     def run(self, options, iteration_index=1, suite_retry_index=0):
-        if self.path.endswith('renode-keywords.robot'):
-            print('Ignoring helper file: {}'.format(self.path))
-            return True
-
-        tests_len = 0
-        suites_with_hotspots = []
-        if any(self.tests_without_hotspots):
-            suite_without_hotspots = self._get_test_suite(options, self.tests_without_hotspots, options.fixture, None)
-            tests_len = len(suite_without_hotspots.tests)
-        if any(self.tests_with_hotspots):
-            for hotspot in RobotTestSuite.hotspot_action:
-                if options.hotspot and options.hotspot != hotspot:
-                    continue
-                suite_with_hotspots = self._get_test_suite(options, self.tests_with_hotspots, options.fixture, hotspot)
-                suites_with_hotspots.append((hotspot, suite_with_hotspots))
-                tests_len += len(suite_with_hotspots.tests)
-
-        if tests_len == 0:
+        if not self.selected_tests:
             return TestResult(True, [])
 
         # The list is cleared only on the first run attempt in each iteration so
@@ -795,9 +911,15 @@ class RobotTestSuite(object):
         if options.jobs != 1 or options.keep_renode_output:
             # Parallel groups run in separate processes so these aren't really
             # shared, they're only needed to restart Renode in timeout handler.
-            RobotTestSuite.robot_frontend_process = self._run_remote_server(options, iteration_index, suite_retry_index)
+            self._run_remote_server(options, iteration_index, suite_retry_index)
+        else:
+            # All suites are prepared before execution. A preceding suite may
+            # have restarted the shared process since this suite was prepared.
+            self.renode_pid = RobotTestSuite.renode_pid
+            self.remote_server_port = RobotTestSuite.remote_server_port
+            self.remote_server_path = RobotTestSuite.remote_server_path
 
-        print(f'Running suite on Renode pid {self.renode_pid} using port {self.remote_server_port}: {self.path}')
+        print(f'Running suite on Renode pid {self.renode_pid} using port {self.remote_server_port}: {self.path}', flush=True)
 
         result = None
         def get_result():
@@ -805,22 +927,15 @@ class RobotTestSuite(object):
 
         start_timestamp = monotonic()
 
-        if any(self.tests_without_hotspots):
-            result = get_result().ok and self._run_inner(suite_without_hotspots,
+        for hotspot, test_names in self.selected_tests:
+            suite = self._get_test_suite(options, test_names, None, hotspot)
+            result = get_result().ok and self._run_inner(suite,
                                                          options.fixture,
-                                                         None,
-                                                         self.tests_without_hotspots,
+                                                         hotspot,
+                                                         test_names,
                                                          options,
                                                          iteration_index,
                                                          suite_retry_index)
-        for hotspot, suite in suites_with_hotspots:
-                result = get_result().ok and self._run_inner(suite,
-                                                             options.fixture,
-                                                             hotspot,
-                                                             self.tests_with_hotspots,
-                                                             options,
-                                                             iteration_index,
-                                                             suite_retry_index)
 
         end_timestamp = monotonic()
 
@@ -874,7 +989,7 @@ class RobotTestSuite(object):
         if options.jobs == 1 and not options.keep_renode_output:
             if not self._is_frontend_running():
                 print("Renode has unexpectedly died when running sequentially! Trying to respawn before continuing...")
-                RobotTestSuite.robot_frontend_process = self._run_remote_server(options, iteration_index, suite_retry_index)
+                self._run_remote_server(options, iteration_index, suite_retry_index)
 
         return get_result()
 
@@ -964,7 +1079,13 @@ class RobotTestSuite(object):
                         pass
 
 
+    def lost_state_after_restart(self) -> bool:
+        return any(reason.startswith(self.restart_lost_state_reason) for reason in self.missing_state_reasons.values())
+
     def should_retry_suite(self, options, iteration_index, suite_retry_index):
+        if self.lost_state_after_restart():
+            return True
+
         tree = None
         assert self.suite_log_files is not None, "The suite has not yet been run."
         output_dir = self.get_output_dir(options, iteration_index, suite_retry_index)
@@ -1010,15 +1131,17 @@ class RobotTestSuite(object):
         suite = self._get_test_suite(options, test_cases_names, None, None)
         return self._run_inner(suite, None, None, test_cases_names, options, iteration_index, suite_retry_index)
 
-    def _get_test_suite(self, options, test_cases_names, fixture, hotspot):
+    def _get_test_suite(self, options, test_cases_names, fixture, hotspot,
+                        suite: Optional[robot.running.TestSuite] = None):
         file_name = os.path.splitext(os.path.basename(self.path))[0]
         suite_name = RobotTestSuite._create_suite_name(file_name, hotspot)
 
         test_cases = [(test_name, '{0}.{1}'.format(suite_name, test_name)) for test_name in test_cases_names]
         if fixture:
             test_cases = [x for x in test_cases if fnmatch.fnmatch(x[1], '*' + fixture + '*')]
-        suite_builder = robot.running.builder.TestSuiteBuilder()
-        suite = suite_builder.build(self.path)
+        if suite is None:
+            suite = robot.running.builder.TestSuiteBuilder().build(self.path)
+
         suite.resource.imports.create(type="Resource", name=keywords_path)
 
         metadata = {"HotSpot_Action": hotspot if hotspot else '-'}
@@ -1027,9 +1150,9 @@ class RobotTestSuite(object):
                             name=suite_name, empty_suite_ok=True)
         # Provide default values for {Suite,Test}{Setup,Teardown}
         if not suite.setup:
-            suite.setup.config(name="Setup")
+            suite.setup.config(name="Renode Suite Setup")
         if not suite.teardown:
-            suite.teardown.config(name="Teardown")
+            suite.teardown.config(name="Renode Suite Teardown")
         return suite
 
     def _run_inner(self, suite, fixture, hotspot, test_cases_names, options, iteration_index=1, suite_retry_index=0):
@@ -1039,8 +1162,10 @@ class RobotTestSuite(object):
         output_dir = self.get_output_dir(options, iteration_index, suite_retry_index)
         variables = [
             'SKIP_RUNNING_SERVER:True',
-            'DIRECTORY:{}'.format(self.remote_server_directory),
+            'DIRECTORY:{}'.format(RobotTestSuite.remote_server_directory),
+            'COMMAND:{}'.format(subprocess.list2cmdline(RobotTestSuite.remote_server_command)),
             'PORT_NUMBER:{}'.format(self.remote_server_port),
+            'ROBOT_SERVER_PATH:{}'.format(self.remote_server_path),
             'RESULTS_DIRECTORY:{}'.format(output_dir),
             'BINARY_NAME:{}'.format(options.remote_server_name),
             'RENODE_PID:{}'.format(self.renode_pid),
@@ -1070,14 +1195,16 @@ class RobotTestSuite(object):
             for test_name in (t[0] for t in test_cases):
                 deps.update(self._get_dependencies(test_name))
             if not self._run_dependencies(deps, options, iteration_index, suite_retry_index):
-                return False
+                return TestResult(False, None)
 
         # Listeners are called in the exact order as in `listeners` list for both `start_test` and `end_test`.
-        output_formatter = 'robot_output_formatter_verbose.py' if options.verbose else 'robot_output_formatter.py'
+        output_formatter = robot_output_formatter_verbose if options.verbose else robot_output_formatter
         listeners = [
-            os.path.join(this_path, f'retry_and_timeout_listener.py:{options.retry_count}'),
+            retry_and_timeout_listener(options.retry_count),
+            # Has to be after `retry_and_timeout_listener` to see which attempts will be retried.
+            StateDependencyListener(self.missing_state_reasons),
             # Has to be the last one to print final state, message etc. after all the changes made by other listeners.
-            os.path.join(this_path, output_formatter),
+            output_formatter,
         ]
         if options.listener:
             listeners += options.listener
@@ -1092,9 +1219,9 @@ class RobotTestSuite(object):
 
         for test in suite.tests:
             if not test.setup:
-                test.setup.config(name="Reset Emulation")
+                test.setup.config(name="Renode Test Setup")
             if not test.teardown:
-                test.teardown.config(name="Test Teardown")
+                test.teardown.config(name="Renode Test Teardown")
 
             # Let's just fail tests which previously unexpectedly timed out.
             if test.name in self.tests_with_unexpected_timeouts:
@@ -1106,6 +1233,9 @@ class RobotTestSuite(object):
                 if 'test:retry' in test.tags:
                     test.tags.remove('test:retry')
                 test.tags.add('test:retry(0)')
+
+            if any(tag in options.skip for tag in test.tags):
+                test.tags.add('robot:skip')
 
             # Timeout tests with `self.timeout_expected_tag` will be set as passed in the listener
             # during timeout handling. Their timeout won't be influenced by the global timeout option.
@@ -1122,6 +1252,9 @@ class RobotTestSuite(object):
         # Listener grabs it on suite start and resets to original value.
         suite.parent = (self, suite.parent)
         self.timeout_handler = self._create_timeout_handler(options, iteration_index, suite_retry_index)
+        self.crash_handler: Callable[[robot.running.TestCase], None] = self._create_crash_handler(
+            options, iteration_index, suite_retry_index
+        )
 
         result = suite.run(console='none', listener=listeners, exitonfailure=options.stop_on_error, output=log_file, log=None, loglevel='TRACE', report=None, variable=variables, skiponfailure=[TestTag.NON_CRITICAL, TestTag.SKIPPED, TestTag.UNSTABLE])
 
@@ -1153,29 +1286,57 @@ class RobotTestSuite(object):
                 # Tests with unexpected timeouts won't be retried.
                 self.tests_with_unexpected_timeouts = test.name
             print(f"{message_start} after {Time(test.timeout).seconds}s: {test.parent.name}.{test.name}")
-            print(f"----- Skipped flushing emulation log and saving state due to the timeout, restarting Renode...")
+            BuiltIn().run_keyword("Print Log Saved Message")
+            print(f"----- Skipped saving state due to the timeout, restarting Renode...")
 
-            self._close_remote_server(RobotTestSuite.robot_frontend_process, options)
-            RobotTestSuite.robot_frontend_process = self._run_remote_server(options, iteration_index, suite_retry_index)
-
-            # Point the already-imported Renode (Remote) library at the new port.
-            # The library was imported once in `Setup` (renode-keywords.robot) with
-            # the URI baked into the XmlRpcRemoteClient. Each XML-RPC call builds a
-            # fresh ServerProxy from `client.uri`, so we just rewrite that attribute.
-            # Preserve the original host (127.0.0.1 on Linux, localhost on Windows -
-            # see renode-keywords.robot) by reading it off the existing URI.
-            BuiltIn().set_suite_variable('$PORT_NUMBER', str(self.remote_server_port))
-            renode_lib = BuiltIn().get_library_instance('Renode')
-            parsed = urllib.parse.urlparse(renode_lib._client.uri)
-            new_uri = parsed._replace(netloc=f'{parsed.hostname}:{self.remote_server_port}').geturl()
-            renode_lib._uri = new_uri
-            renode_lib._client.uri = new_uri
-
-            # It's typically used in suite setup (renode-keywords.robot:Setup) but we don't need to
-            # call full setup which imports library etc. We only need to resend settings to Renode.
-            BuiltIn().run_keyword("Setup Renode")
-            print(f"----- ...done, running remaining tests on Renode pid {self.renode_pid} using port {self.remote_server_port}")
+            self._restart_renode(test, options, iteration_index, suite_retry_index)
         return _timeout_handler
+
+    def _create_crash_handler(
+        self, options: Namespace, iteration_index: int, suite_retry_index: int
+    ) -> Callable[[robot.running.TestCase], None]:
+        def _crash_handler(test: robot.running.TestCase) -> None:
+            print(f"!!!!! Renode exited during test {test.parent.name}.{test.name}, restarting Renode...")
+            self._restart_renode(test, options, iteration_index, suite_retry_index)
+        return _crash_handler
+
+    def _restart_renode(
+        self, test: robot.running.TestCase, options: Namespace, iteration_index: int, suite_retry_index: int
+    ) -> None:
+        # The new Renode doesn't have the states from `Provides`, so mark each state that a later test requires as
+        # missing. Those tests then end with SKIP, and a suite retry runs them. When a later provider test passes,
+        # `StateDependencyListener` clears the mark, because that test has created the state in the new Renode.
+        tests: Sequence[robot.running.TestCase] = test.parent.tests
+        for later_test in tests[tests.index(test) + 1 :]:
+            # `RetryFailed` puts the same test object back for each retry, so the slice can contain this test.
+            if later_test is not test:
+                for state in keyword_states(later_test, "Requires"):
+                    self.missing_state_reasons[state] = f"{self.restart_lost_state_reason} '{test.name}'"
+
+        self._close_remote_server(RobotTestSuite.robot_frontend_process, options)
+        # Append the output, to keep the crash output of the Renode that ended.
+        self._run_remote_server(options, iteration_index, suite_retry_index, append_output=True)
+
+        # Point the already-imported Renode (Remote) library at the new port.
+        # The library was imported once in `Setup` (renode-keywords.robot) with
+        # the URI baked into the XmlRpcRemoteClient. Each XML-RPC call builds a
+        # fresh ServerProxy from `client.uri`, so we just rewrite that attribute.
+        # Preserve the original host (127.0.0.1 on Linux, localhost on Windows -
+        # see renode-keywords.robot) by reading it off the existing URI.
+        BuiltIn().set_suite_variable('$PORT_NUMBER', str(self.remote_server_port))
+        BuiltIn().set_suite_variable('$ROBOT_SERVER_PATH', self.remote_server_path)
+        renode_lib = BuiltIn().get_library_instance('Renode')
+        parsed = urllib.parse.urlparse(renode_lib._client.uri)
+        new_uri: str = parsed._replace(
+            netloc=f"{parsed.hostname}:{self.remote_server_port}", path=f"/{self.remote_server_path}"
+        ).geturl()
+        renode_lib._uri = new_uri
+        renode_lib._client.uri = new_uri
+
+        # It's typically used in suite setup (renode-keywords.robot:Setup) but we don't need to
+        # call full setup which imports library etc. We only need to resend settings to Renode.
+        BuiltIn().run_keyword("Setup Renode")
+        print(f"----- ...done, running remaining tests on Renode pid {self.renode_pid} using port {self.remote_server_port}")
 
     def tests_failed_due_to_renode_crash(self) -> bool:
         # Return false if the test has not yet run
@@ -1287,6 +1448,11 @@ class RobotTestSuite(object):
                         # the suite name from the *.robot file name.
                         suite_name = os.path.basename(suite.attrib["source"]).rsplit(".", 1)[0]
 
+                    # Keep the logs of a suite where Renode exited, even if a restart left it with no failed test.
+                    if suite.find("meta[@name='Renode process exits']") is not None:
+                        ret.add(suite_name)
+                        continue
+
                     for test in suite.iter('test'):
                         tags = [tag.text for tag in test.findall('tag') if tag.text is not None]
                         if TestTag.SKIPPED in tags:
@@ -1316,7 +1482,7 @@ class RobotTestSuite(object):
             iteration = 1
             suite_retry = 0
             for pattern in re_path_indices_patterns:
-                match = pattern.search(path)
+                match = pattern.search(path.replace(os.path.sep, "/"))
                 if match is None:
                     continue
                 try:

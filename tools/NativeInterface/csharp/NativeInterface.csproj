@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0</TargetFrameworks>
+    <TargetFrameworks>net10.0</TargetFrameworks>
 
     <OutputType>Library</OutputType>
     <AssemblyName>RenodeNativeInterface</AssemblyName>
     <RootNamespace>Antmicro.Renode.NativeInterface</RootNamespace>
-    <LangVersion>12.0</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <RollForward>Major</RollForward>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
@@ -17,7 +17,11 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <RestoreAdditionalProjectSources>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'third-party', 'DNNE', 'src', 'dnne-pkg', 'bin', '$(Configuration)'))</RestoreAdditionalProjectSources>
-    <DnnePackageVersion>2.1.2-renode.1</DnnePackageVersion>
+    <DnnePackageVersion>2.1.2-renode.2</DnnePackageVersion>
+    <!-- DNNE copies the XML documentation comments into librenode.h. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Don't require a doc comment on every public member. The other Renode projects don't, and many of these members never reach librenode.h. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(DesignTimeBuild)' != 'true'">
@@ -36,6 +40,9 @@
     <!-- ProcessArchitecture not OSArchitecture so Rosetta x64 processes get osx-x64, not osx-arm64 -->
     <_DnneArch>$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLower())</_DnneArch>
     <DnneRuntimeIdentifier Condition="'$(_DnneOSPrefix)' != ''">$(_DnneOSPrefix)-$(_DnneArch)</DnneRuntimeIdentifier>
+
+    <!-- Use a stub libdl.so imitating the one from GLIBC older than v2.34 so before all its functions were moved to libc.so. -->
+    <DnneLinkerUserFlags Condition="'$(DnneRuntimeIdentifier)' == 'linux-x64'">$(DnneLinkerUserFlags) $(LibdlStubPath)</DnneLinkerUserFlags>
   </PropertyGroup>
 
   <Target Name="SetLinkerFlags" BeforeTargets="DnneBuildNativeExports" Condition="'$(DesignTimeBuild)' != 'true' And $([MSBuild]::IsOSPlatform('Windows'))">

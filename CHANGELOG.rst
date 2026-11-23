@@ -3,6 +3,828 @@ Renode changelog
 
 This document describes notable changes to the Renode framework.
 
+1.17.1 - 2026.11.23
+-------------------
+
+Added and improved architecture support:
+
+* Arm Ethos:
+
+  * added support for the Ethos-U55 NPU, executing command streams with convolution, depthwise convolution, pooling and elementwise operations, per-channel scaling and hardware-matching saturation and padding behavior, with cached weight stream decoding for better performance
+  * added support for the Ethos-U85 NPU, covering the register interface and command stream execution, with convolution, depthwise convolution, pooling, elementwise and resize operations, DMA transfers (`NPU_OP_DMA_START`) and command stream branching (`NPU_OP_BRANCH`)
+
+* Arm:
+
+  * added tail-chaining of pending exceptions on Armv7-M and Armv8-M
+  * instruction fetches from unmapped memory now raise a BusFault on Cortex-M instead of permanently halting the CPU
+  * division-by-zero exceptions are now enabled by default on Cortex-M
+  * added the proper `CPUID` value for Cortex-M0+
+  * added support for `SP` as the source register of the `MOV.W` Thumb-2 instruction
+  * updated `SFAR` handling for SecureFault exceptions
+  * updated fault handling for the `VLSTM`, `VLLDM` and `BLXNS` instructions
+  * added additional checks when accessing TrustZone stack pointer registers
+  * an enabled IDAU now makes the whole memory Secure by default
+  * exposed the Secure and Non-secure stack pointer registers on Armv8-M
+  * the TrustZone extension is no longer advertised to GDB for CPUs that have it disabled
+  * added support for inspecting VFP registers in GDB on Armv7-A and Armv7-R
+  * improved MPU performance on Cortex-M and Armv7-R thanks to better TLB caching
+  * `EXC_RETURN` and `FNC_RETURN` are now only handled if an allowed instruction is used on Cortex-M, and `EXC_RETURN` only in Handler mode
+  * fixed the default memory map on Armv8-M
+  * fixed Armv7-M and Armv8-M MPU regions not being respected in some corner cases
+  * fixed the `PrivDefEna` MPU control bit not being respected on Cortex-M
+  * fixed the NVIC allowing synchronous exceptions to be both pending and active
+  * fixed `ICSR.RETTOBASE` not taking external interrupts into account
+  * fixed `SEVONPEND` not being respected
+  * fixed `FNC_RETURN` being handled even if TrustZone is disabled on Cortex-M
+  * fixed incorrect exception number restoration on Cortex-M exception return
+  * fixed instruction fetch faults resulting in previous instructions in the block not being executed
+  * fixed `cpu Step 1` on an instruction that generates an instruction fetch fault also executing the first instruction of the handler
+  * fixed segfaults when execution tracing was used during exception return on Cortex-M
+  * fixed CPUWAIT de-assertion not releasing a Cortex-M CPU that was reset while the machine was running
+  * fixed opcode hooks and counters matching only on the first halfword of Thumb-2 instructions
+  * fixed magic values in Arm GDB feature definitions
+
+* RISC-V:
+
+  * significantly extended the AndeStar V5 extension, adding branch on bit test and on immediate comparison, bit field operations, load effective address, find-first-byte and byte mismatch instructions, BF16 conversions, packed FP16 arithmetic, packed INT4 loads, small-integer vector operations, vector dot products and quad-widening vector multiply-accumulate, as well as RV64 support for performance arithmetic and stubs of the CCTL CSRs
+  * added the VeeR EL2 fast interrupt redirect mode
+  * VeeR EL2 can now use an interrupt controller other than the internal PIC
+  * added support for remapping memory through CSR writes, used by the Andes local memory controller
+  * added stubs of the Andes StackSafe CSRs
+  * fixed the FP dirty flag being set unnecessarily in the `fcvt.lu.d`, `fcvt.w.h`, `fcvt.wu.h`, `fcvt.l.h` and `fcvt.lu.h` instructions
+  * fixed the FP dirty flag not being set in the `fcvt.s.d` instruction
+  * fixed S/U-mode accesses being allowed when PMP is implemented but all its entries are disabled
+  * fixed resetting the `mtval` register on interrupts and exceptions which do not use it
+  * fixed internal core interrupt raising logic causing races in multicore setups
+  * fixed the 64-bit `bclri`, `bseti` and `binvi` instructions producing wrong results in tlib compiled with MinGW-w64
+  * fixed a failing assert in debug builds on certain vector instructions
+
+* Xtensa:
+
+  * added Xtensa LX7 instruction decoding tables, laying the groundwork for ESP32-S2 and ESP32-S3 support alongside a range of ESP32 peripherals
+
+* x86:
+
+  * added an LLVM assembly/disassembly triple for 16-bit x86
+
+Added and improved platform descriptions:
+
+* extensive support for the `STM32H7 Renode Reference Platform <https://designer.verks.ai/library/devices/stm32h7_renode_reference_board>`_, a new open-source platform designed to showcase Renode features
+* Silicon Labs SiXG301, combining a Cortex-M33 application core with a CV32E40P-based RISC-V sequencer core controlling the radio, with models of the radio, Sequencer Accelerator, Key Storage Unit, Semaphore, SYMCRYPTO, Secure Element mailbox and the clock, timer, DMA and GPIO peripherals, DWT and EM1P energy mode settings, available on the BRD4407A and BRD1019A boards
+* Silicon Labs EFR32xG22, EFR32xG24 and EFR32xG26, reworked on top of a new, unified set of Silicon Labs models following the `SiLabs_IPNAME_IPVERSION` naming convention, adding an EFR32xG22 radio model, a radio buffer controller (BUFC) for all families, a Packet Trace Interface debug adapter for capturing radio traffic, DWT and EM1P energy mode settings, and the new BRD4182A (EFR32xG22) and BRD4187C (EFR32xG24) boards
+* Alif Ensemble E8 AE822FA0E5597BS0 (RTSS-HE core)
+* Andes AE350 with the D25F core
+* Cortex-A53 with GICv3 and DesignWare PCIe
+* NXP S32K389
+* PolarFire SoC with Icicle Kit, with improved stability
+* RAMN with the ST7789 screen
+* STM32H7 with DWT frequency synchronized with the RCC core clock
+* STM32L552 with the RNG IRQ connected to the NVIC
+* STM32W108 with a minimal calibration ADC
+* Zynq-7000, with the GPIO interrupt connected
+* ZynqMP, with memory accessible to the GDMA and ADMA controllers
+* ZynqMP ZCU106 with the LogiCORE Video Codec Unit
+
+Added demos and tests:
+
+* Google Coral NPU running in a second Renode instance connected over the External Control API, with a separate client DMA for copying the payload
+* Silicon Labs platform tests running BLE NCP, BLE and Zigbee DMP, Connect, OpenThread, RAILtest, Zigbee and Zigbee NCP applications
+* Silicon Labs peripheral tests for EUSART, FRC, GPIO, LDMA, radio reception, PROTIMER, RTCC, SYMCRYPTO, SYSRTC, Secure Element, TIMER, WDOG and EM1P energy mode on EFR32xG22, EFR32xG24 and SiXG301
+* STM32H7 Renode Reference Platform single- and multi-node demos
+* WallaBMC demo on Nucleo F767ZI
+* Andes AE350 D25F Zephyr shell demo using local memory
+* Linux on Cortex-A53 with DesignWare PCIe demo
+* ZynqMP Video Codec Unit demo and Allegro E310 video encoder test
+* ZynqMP reboot test
+* Xilinx GPIOPS test
+* Arm Ethos-U55 and Ethos-U85 unit tests
+* NXP K64F TCP test using a modern Zephyr version
+* RAMN USB CDC serial tests
+* RISC-V AndeStar V5 instruction tests for RV32 and RV64
+* basic VeeR EL2 fast interrupt redirect test
+* `SEVONPEND` test
+* SysTick setup tests
+* unit tests for BusFaults and SecureFaults during FPU memory accesses
+* STM32H7 RCC peripheral frequency after reset test
+* Native Interface examples and tests of native hosts serving a Cortex-A78 guest's register accesses and setting GPIO inputs, including lockstep co-simulation
+* snapshot-tracking unit tests for GDB snapshot loading and snapshot counting
+* a test of adding a machine after pausing the emulation
+
+Added features:
+
+* Robot keywords for storing values and assembled code to memory, adding symbols to the symbol table, and checking memory contents behind addresses and symbols
+* a machine filter for the `Wait For Log Entry` Robot keyword
+* a `UartKeywords` keyword for writing char codes
+* support for `.robot.rst` test files
+* support for the `get_library_information` method in the Robot Framework remote library server, which lets Robot import the Renode keyword library with a single request
+* rerunning the previously executed Monitor command when Enter is pressed, with a Monitor command and a config option to control this behavior
+* the `printenv` Monitor command
+* serialization of the Monitor context with the emulation state
+* support for the multiprocess extension in the GDB stub
+* support for LLVM assembler and disassembler on KVM cores
+* a `--resolve-symbols` flag in the execution tracer reader
+* `RawStdoutAnalyzer` for direct UART output on the host stdout
+* configurable line endings and self-echo for UART analyzers
+* a mechanism in UARTHub allowing for immediate loopback
+* an option to buffer frames in SocketCANBridge while the machine is paused
+* a `throwException` option on sysbus tags, which allows throwing exceptions only on accesses to unmapped, untagged addresses
+* one-shot tags that only apply once
+* marking CPUs and clock entries as not clocked by any clock signal
+* general BusFault infrastructure
+* `emulation SynchroniseQuantum`, blocking until the current Time Framework quantum finishes
+* optional suite and test case reasons in YAML files passed to `renode-test --unstable`
+* CAN and SPI analyzer panels in the UI, presenting CAN frames and SPI transfers with virtual time timestamps; CAN frames can be decoded into named signals using a DBC file
+* a Displays panel in the UI showing the live contents of emulated displays
+* keybindings support in the UI
+* maximizing and minimizing of UI panels
+* support for multiple Renode connections in the UI
+* the Trace Event guest profiler
+
+Changed:
+
+* Renode now targets .NET 10 by default and requires the .NET 10 runtime; Debian and Fedora packages now depend on `dotnet-runtime-10.0`
+* upgraded NetMQ, available to user scripts, to 4.0.4.5
+* Server Garbage Collection mode is now used instead of Workstation mode for improved GC performance, especially with large platforms
+* updated the LLVM version used for assembly and disassembly to 23.1.3
+* assembly and disassembly now require specifying a triple on multi-triple architectures, except when disassembling at PC
+* failed downloads of remote files are now retried with exponential backoff
+* saving an emulation snapshot now preserves the old version if the file already exists
+* host integrations are now paused with the emulation
+* hubs (`CANHub`, `Switch`, `UARTHub` and `LINHub`) no longer pause with the emulation and keep forwarding traffic while it is paused, instead of dropping it
+* UARTHub no longer delays loopback messages to the next sync state
+* GPIO connections in separate blocks in repl files now compose instead of replacing each other
+* the `peripherals` Monitor command output is now sorted with numeric ordering
+* the RESD timestamp resolution is now nanoseconds, and a positive sample offset now delays sample delivery
+* renamed the `Test Setup` and `Setup` Robot keywords to `Renode Test Setup` and `Renode Suite Setup`
+* the `Dump Devices Registers` Robot keyword can now be applied to any machine
+* improved error reporting in the `Registers Dump Should Be Equal` Robot keyword
+* tests that require a state from a failed or skipped test are now skipped by renode-test instead of failing
+* empty test lists in YAML files passed to `renode-test --unstable` no longer mark the whole suite as unstable
+* added transfer delays to `IUSBDevice`
+* removed support for JSON platform descriptions
+* removed the `overrideSampleOffsetTime` RESDStream parameter
+* the UI is now bundled in a self-contained `index.html` file that can be opened in a web browser without a server and connected to one or more running Renode instances
+* the UI `index.html` can now be downloaded by a WebSocket client, e.g. to keep the VS Code extension webview in sync with the server
+* the Monitor, logs, UARTs, displays, CAN hubs and SPI controllers are now served at named WebSocket endpoints in server mode, e.g. `/display/<machine>/<display>`, `/can/<hub>` and `/spi/<machine>/<spi>`
+* multiple clients can now connect to the same WebSocket endpoint in server mode
+
+* External Control API:
+
+  * added an in-process transport for the client library, which lets a program that runs Renode in its own process use the same External Control API with `renode_connect_in_process` instead of a socket, starting Renode when the connection opens and ending it when it closes, with no header other than `renode_api.h`; this makes it possible to build native co-simulation hosts that serve bus accesses and drive GPIOs of an emulated machine directly from C or C++, with an optional `serialize_requests` mode holding callbacks while a request is in progress
+  * added Custom Commands, executing Monitor commands from the External Control API, also available in the client library
+  * added the `renode_start`, `renode_pause`, `renode_set_quantum` and `renode_run_script` client library functions
+  * added an opt-in override of host time functions in the client library, so that host programs, such as protocol gateways, observe the emulation's virtual time
+  * added support for connecting multiple Renode instances: GPIOs can be connected between instances, and the `RegisterRemoteBusPeripheral` command binds a bus peripheral to an externally controlled peripheral running in a remote Renode instance, e.g. to offload a Google Coral NPU to a separate Renode process
+  * added a `byte_count` field in the bus access event of the client library, so callbacks no longer compute the size of the data from the access width and transfer count
+  * the client header `renode_api.h` can now be included from C++ programs
+  * GPIO inputs set while the emulation runs now take effect at the next synchronization point
+  * GPIO state change callbacks now run at the next synchronization point after the change, except in the `SynchronizedTimers` emulation mode
+  * fixed lost GPIO interrupts when a client sets a GPIO input while a CPU accesses the receiving peripheral
+  * fixed a memory leak in the client library for each bus access that a callback reports as failed
+  * fixed a crash on Monitor calls after the connection closes
+  * fixed a stack overflow in the receive thread
+  * fixed a hang when closing Renode while an External Control client is communicating
+  * fixed `Address already in use` errors when reusing the socket
+
+* SystemC:
+
+  * added SystemC integration support for RISC-V platforms
+  * SystemCCPUSignalsUnit now supports multiple cores with different architectures over a single connection
+  * the clock frequency set by SystemC is now passed to the NVIC SysTick
+  * improved performance of the SystemC integration with `UseNative`
+  * SystemC reset signal assertions now halt the CPU at the next transaction instead of the next sync state
+  * fixed DMI invalidation never unmapping memory in SystemCPeripheral
+
+* Guest profiling:
+
+  * extended stack pointer tracking and reset handling to all guest profilers
+  * profilers now use the instruction count instead of time on reset
+  * added integration of TrustZone on Armv8-M with guest profiling
+  * fixed the guest profiler noting an improper exception raise at semihosting calls on Arm CPUs
+  * fixed the Perfetto profiler crashing after machine reset
+
+Fixed:
+
+* race conditions and logic errors in the Time Framework
+* a race condition in the logging backend leading to an unhandled exception
+* numeric log output changing with the host locale
+* a `MappedMemory` segment initialization race
+* executing from executable IO regions after a DMI mapping over them is removed
+* unregistering bus ranges sometimes affecting adjacent registrations
+* mapping memory segments before the requested registration offset
+* a performance drop on 32-bit platforms caused by registering executable IO access flags outside of the CPU's address space
+* Arm MPU logs silently affecting performance on platforms for which misaligned MPU regions are not an issue
+* a few lookups and redundant allocations in hot paths affecting performance
+* the order of byte accesses when splitting unaligned accesses, which now go from the lowest to the highest address
+* bus isolation initiator states wider than 32 bits not being supported
+* translation faults in Arm SMMUv3 when its stream table or context descriptors are in memory that only some initiators can access
+* a stop message being sent to GDB while some processors were still executing instructions
+* loading the latest snapshot when virtual time has not progressed
+* passing a single `-` in arguments crashing Renode
+* the `silent` property not being applied to tags with the `overridePeripheralAccesses` property
+* `uart_connect` behavior with control characters and ESC
+* an Xwt freeze on early exit
+* emulation teardown occasionally failing with `ObjectDisposedException` when a WebSocket client was connected in server mode
+* a deadlock when closing the UI
+* the UI relaunching on Renode exit
+* incorrect UI terminal font behavior on Windows with CJK locales
+* Monitor scripts failing with a parameter count mismatch when a native host includes them right after `renode_init`
+* compatibility with CMake versions older than 3.18 and glibc versions older than 2.29
+* tlib compilation on musl libc
+* dts2repl crash on startup with Python 3.15
+* a deadlock in CANHub while the emulation is being paused
+* a deadlock in CANTester
+* a crash when a USB device was slow to enable
+* a crash in NRF52840 GPIO when used for input
+* NVIC `BasePriorityMask` reset value
+* NVIC tick interrupt not being reset
+* wrong NVIC priority mask configuration on STM32L5
+* the `Dump Devices Registers` Robot keyword not working on peripherals with multiple ranges
+* renode-test not displaying Robot and keyword logs on the console
+* Renode exiting with code 0 when the Robot Framework server fails to start
+* Renode not being restarted by renode-test after a test listed with `--unstable` timed out, which made the next test time out too
+* test runs in renode-test waiting forever when a test worker process dies, e.g. when the system stops it for running out of memory
+* running the remaining tests of a suite with renode-test on a Renode process that crashed
+* tests reaching the Renode process of another suite in parallel renode-test runs
+* Unicode encoding errors in renode-test output with non-UTF-8 system encodings
+* missing test progress, delayed suite-start messages and failed retries in renode-test on Windows
+* results of all suite retries landing in `retry0` with renode-test on Windows, so it listed the failed tests of an arbitrary retry
+* test runs stopping when renode-test closes a crashing Renode on Windows
+
+Added peripheral models:
+
+* Andes AE350 Local Memory Controller
+* Arm DMA-250
+* Arm DMA-350
+* Caliptra peripherals, extending the Caliptra Root of Trust support:
+
+  * Adams Bridge, the post-quantum ML-DSA-87 accelerator, supporting key generation, signing and verification
+  * ECC, with ECDSA P-384 key generation, signing and verification, and ECDH
+  * HMAC
+  * SHA512
+  * Key Vault, with per-slot access permissions, used by the cryptographic models to exchange keys without exposing them to the firmware
+  * AXI DMA
+  * Mailbox
+  * I3C Target
+  * MCU Semihost UART
+
+* CAST CAN-CTRL
+* DesignWare PCIe
+* ESP32 RTC
+* ESP32 SPI Controller
+* ESP32 Timer Group
+* ESP32 USB Serial JTAG
+* ESP32-S3 External Memory
+* ITE Tech IT ETWD
+* ITE Tech IT INTC
+* NEORV32 GPIO
+* PWM LED
+* Silicon Labs models for the SiXG301 and reworked EFR32xG22, EFR32xG24 and EFR32xG26 platforms:
+
+  * SiXG301 Radio, Sequencer Accelerator, Key Storage Unit, Semaphore, GPIO, LDMA, EUSART, SYSRTC, TIMER, HFXO, SOCPLL, DEVINFO, HYDRARAM, RVCFG and Secure Element mailbox
+  * EFR32xG22 Radio, DPLL, RTCC, TIMER and EUART
+  * new IP versions of CMU, SYSCFG and PRS for EFR32xG22, EFR32xG26 and SiXG301, and of EMU, HFRCO, LFRCO and LFXO for EFR32xG22 and SiXG301
+  * BUFC, SYMCRYPTO and WDOG for EFR32xG22, EFR32xG24, EFR32xG26 and SiXG301
+  * Packet Trace Debug Adapter
+
+* ST7789
+* STM32 USB, a new model distinct from the one renamed to DesignWare USB OTG
+* ZynqMP DMA
+
+Improvements in peripherals:
+
+* AD4011 Analog to Digital Converter
+* ADXL372
+* ArmSysCtl
+* BMA180
+* BMC050
+* DesignWare SPI
+* Egis ET171 crypto
+* FocalTech FT9001 TRNG
+* Google Coral NPU
+* IIS2MDC
+* LPS25HB
+* LSM6DSO IMU, with gyroscope and accelerometer interrupt support
+* MAX32655 UART
+* NRF52840 GPIO Tasks/Events
+* NRF52840 I2C
+* NRF54H20 GRTC
+* NVIC
+* NXP FlexCAN
+* NXP LPUART
+* RISC-V Machine Timer
+* removed Quark SPI in favor of DesignWare SPI
+* renamed STM_USB to DesignWare USB OTG
+* S32K3XX eMIOS
+* S32K3XX PLLDIG
+* S32K3XX System Integration Unit Lite 2
+* SAM TC
+* SHT21
+* SHT45
+* Silicon Labs models already used by EFR32xG22, EFR32xG24 and EFR32xG26: EFR32xG24 Radio, USART, EUSART, LDMA, GPIO, CMU, ITM, MSC, SMU, RNGCTRL, SYSRTC, TIMER, PRS, DPLL, HFXO, EMU, FlashUserData, DeviceInformation and Secure Element
+* Silicon Labs models were renamed to the `SiLabs_IPNAME_IPVERSION` convention, and the `efr32mg24`/`efr32mg26` platforms to `efr32xg24`/`efr32xg26`
+* STM32 GPIOPort
+* STM32 Timer
+* STM32F1 AFIO
+* STM32F1 I2C
+* STM32F7 I2C
+* STM32F7 USART, with LIN mode support, optional transmission delays and optional realistic overrun behavior
+* STM32H7 CRYPTO
+* STM32H7 RCC, now returning the software reset cause
+* SynopsysEthernetMAC, with CRC stripping in received frames
+* TMP103
+* TMP108
+* VEML7700
+* VeeR EL2 PIC
+* Xilinx GPIOPS, with input GPIO support
+* ZynqMP Platform Management Unit
+
+1.17.0 - 2026.09.06
+-------------------
+
+Added and improved architecture support:
+
+* Arm:
+
+  * added support for Arm Cortex-M52 and Cortex-A7 CPU types
+  * added early, experimental emulation of Armv7 using the newer tlib backend
+  * added and improved support for numerous Arm Helium MVE instructions and opcodes: `VQADD`, `V(R)MULH`, `VABD`, `VADDLV(A)`, `VADDV(A)`, `VAND`, `VBIC`, `VEOR`, `VORN`, `VORR`, `VCADD`, `VCMLA`, `VCMP`, `VMAX`/`VMIN`, `VMLA`/`VMLAS`, `VMLADAV`/`VMLSDAV`, `VMLALDAV`/`VMLSLDAV`, `VMOVL`/`VMOVN`/`VSHLL`, `VMULL` (integer/polynomial), `VMVN`, `VPNOT`, `VQMOVN`/`VQMOVUN`, `SQRSHR`/`UQRSHL`, `SQSHL`/`UQSHL`, `SRSHR`/`URSHR`, `VABAV`, `VADC(I)`/`VSBC(I)`, `VBRSR`, `VHCADD`, `VFMA`/`VFMS`, `VLD2`, `VLDR`/`VSTR`, `VMOV` (GP/vector lane), `VPT`, `VQ(R)DMLA(S)H`, `VQ(R)DMLADH(X)`/`VQ(R)DMLSDH(X)`, `VQ(R)DMULH` (incl. T3/T4), `VQABS`/`VQNEG`, `VQDMULL`, `VQRSHR(U)N`, `VQSHRN`/`VQSHRUN`, `VQSUB`, `VRHADD`, `VRMLALDAV(AX)`/`VRMLSLDAV(AX)`, `VSLI`/`VSRI`, `VST2`/`VST4`, `WLSTP`/`DLSTP`/`LETP`/`LCTP`, `VRINT`/`VCVT`, `VRSHRN`, `VSHLC`, `VSHRN`, plus supporting features: long shifts by immediate, `BF`/`BFX`/`BFL`/`BFLX`/`BFCSEL` as NOPs, a coprocessor access check (`NOCP`), `ASRL`/`LSLL`/`SQRSHRL`/`UQRSHLL` shifts, `VPR` register access from the Monitor and GDB, and lazy state preservation for MVE and FPU state
+  * fixed several MVE issues: `VLDR` sign-extension when widening, `VLDR` reverse memory addressing/vector indexing, `VLDR`/`VSTR` reverse decoding, `VCMP` comparison operator decoding, `VLD4` data loading, and the `VSTR` (scatter) instruction
+  * added HardFault escalation and a secure gateway check for TrustZone
+  * added SP handling for TrustZone on Armv8-M
+  * added support for raising a secure exception when executing a jump to a Secure address from Non-secure state with an invalid Thumb bit set
+  * added support for using `BLXNS` with the Thumb bit set (it now acts like `BLX`)
+  * added support for using `EXC_RETURN` and `FNC_RETURN` with `BXNS`
+  * added support for the `CCR.TRD` field on Armv8-M (TrustZone)
+  * added support for the `NSACR` register on Arm Cortex-M
+  * fixed an interrupt race condition when a hardware interrupt is executed during exception return / TrustZone function return on Armv8-M
+  * fixed the `TTA` instruction Non-secure privilege check with disabled MPU
+  * added `D0-D13` registers to `MappedRegisters` on Armv8
+  * added the ability to write to the `FPCA` and `SFPA` fields of the `CONTROL` register through `MSR`
+  * added proper memory privilege check for lazy floating point preservation
+  * added warnings on modification of floating point (Cortex-M) registers when execution of the next instruction might overwrite them because of lazy state preservation
+  * added support for `VMOV.F16` (half-precision) Arm FPU instruction version
+  * added support for `VSTR T3` (half-precision) Arm FPU instruction encoding
+  * added access to `VPR`, `FPCXT` registers and `nzcvqc` fields from the `FPSCR` register through `VMSR`/`VMRS` instructions on Cortex-M v8.1
+  * added handling of lazy FP preservation faults, vector faults and derived exception-entry faults on Cortex-M
+  * fixed `VLLDM`, `VLSTM` and `VSCCLRM` Armv8-M instructions
+  * added the CPUWAIT Arm Cortex-M processor signal
+  * added the SYSRESETREQ Arm Cortex-M processor signal
+  * added Lockup handling on Cortex-M
+  * added Software Trigger Interrupt support on all Armv7-M+ architectures
+  * added the `RETTOBASE` field of the NVIC `ICSR` register
+  * added the `FilterCcrDiv0Write` NVIC option to disable writes to `CCR.DIV_0_TRP`
+  * `VTOR` and `VTOR_NS` can now be set to any mapped address on Cortex-M
+  * added support for the `USERSETMPEND` flag on Cortex-M
+  * added support for `ACT` and `PENDED` fields for the `SHCSR` register on Cortex-M
+  * added support for the `CCR.DIV_0_TRP` field on Armv8-M
+  * improved vector fetch bus fault behavior on Cortex-M
+  * added support for precise BusFaults on Arm Cortex-M
+  * added Arm Cortex-M `WFE` behavior for when the `event_register` flag is set
+  * fixed the Arm Cortex-M `WFE` instruction not finishing immediately if the `event_register` flag is set
+  * fixed the Arm Cortex-M interrupt return not setting `event_register`
+  * fixed AArch64 MMU support for non-standard IA sizes
+  * the Arm MPU now treats non-aligned regions as aligned instead of ignoring them
+  * allowed writing to Generic Timer registers on AArch32
+  * added support for the following semihosting calls: `SYS_OPEN`, `SYS_CLOSE`, `SYS_READ`, `SYS_WRITE`, `SYS_ISTTY`, `SYS_SEEK`, `SYS_FLEN`, `SYS_ERRNO`, `SYS_TMPNAM`, `SYS_EXIT`/`EXTENDED_EXIT`, `SYS_GET_CMDLINE`, `SYS_REMOVE`, `SYS_ISERROR`
+  * simplified privilege mode handling for Cortex-M
+  * added an `isCpuWaitSignalSet` option when defining a Cortex-M CPU in a repl file
+  * added RAZ behavior for `MRS` in unprivileged mode in Armv7-M
+  * the initial `PC` (in the vector table) must now have `bit[0]` set on Cortex-M, as on real hardware
+  * fixed `CSEL`/`CSINC`/`CSINV`/`CSNEG` treating `r15` as `PC` instead of zero in Arm
+  * fixed Arm logs on unhandled system registers
+  * fixed the AArch64 `system_registers` list
+  * fixed a tlib abort when executing long chains of `NOP` instructions on arm64
+  * fixed float to int and int to float conversion with scale on arm64
+
+* RISC-V:
+
+  * added support for Google Coral NPU, a RISC-V-based NPU implementation
+  * added support for the Zbkb extension
+  * added the Zcmb, Zcmp and Zcmt RISC-V extensions
+  * added support for the Zicond extension
+  * added stricter RISC-V PMP CSR access validation
+  * added missing PMA CSR stubs for the RISC-V AndeStar extension
+  * fixed RISC-V PMP not allowing region `LRWX=1111` to be set with `RLB` unset
+  * fixed RISC-V PMP not correctly defining max address bits, not taking the `pmpaddr` bit shift into account
+  * added counter access control via `mcounteren` and `scounteren` in RISC-V
+  * `mcountinhibit` now stops the `mcycle` and `minstret` counters
+  * unsupported `menvcfg` and `menvcfgh` register fields are now masked as zero
+  * `CSRRW` and `CSRRWI` instructions will no longer cause read side effects when `rd` is zero
+  * writing to the `MEPC` and `SEPC` registers now masks the first bit as zero
+  * fixed RISC-V Vector CSRs so they are properly masked and reflected on write
+  * split RISC-V "G" into its constituents while constructing the CPU
+  * fixed `sfence.vma` executed in U-Mode not raising an illegal instruction exception
+  * fixed `sc.w` traps on misaligned writes on RISC-V
+
+* x86/x86-64:
+
+  * added complete CPU register and flag definitions for GDB on X86_64
+
+Added and improved platform descriptions:
+
+* RAMN (Resistant Automotive Miniature Network), an STM32L552 automotive research platform by Toyota
+* Nucleo H753ZI
+* Nucleo F767ZI, extending STM32F777
+* NXP MIMX8MP
+* NXP S32K388
+* NXP S32K388EVB
+* SAM4S
+* STM32F0
+* STM32F1
+* STM32F4
+* STM32F7
+* STM32L5
+* Added Input Capture support to STM32 Timer in:
+
+  * STM32F0
+  * STM32F103
+  * STM32F4
+  * STM32F746
+  * STM32G0
+  * STM32H7
+  * STM32L071
+  * STM32L151
+  * STM32L552
+  * STM32WBA52
+
+Added demos and tests:
+
+* Google Coral NPU on i.MX 8M Plus demo and test
+* NXP i.MX 8M Plus Linux demo and test
+* RAMN platform demo
+* RAMN screen initialization demo
+* Grvl calendar demo on STM32H747
+* Nucleo H753ZI DHCP networking demo
+* STM32H747 Zephyr shell over USB-CDC demo
+* Armv7 test booting Linux on Zedboard/Cortex-A9 using the arm-experimental tlib backend
+* basic Zedboard ADC test
+* Nucleo F767ZI Zephyr tests - Ethernet echo server/client, button, blinky
+* Nucleo H753ZI CAN counter test, IS25WP flash test, peripheral control tests, clock configuration tests, ADC with DMA test
+* potentiometer and analog input test on the RAMN platform
+* RAMN UDS tests
+* NXP iMX8MP eMMC test
+* i.MX 8M Plus ECSPI test with SPI NOR
+* STM32H7 unit tests for clock management
+* STM32 Timer CubeMX Input Capture test
+* NRF52840 WFE event detection test for passed interrupts
+* RISC-V PMP illegal access trapping tests
+* RISC-V Zicond extension test suite
+* additional Arm Helium test cases
+* additional CMSIS-NN tests for MVE
+* CMSIS-NN tests for MVE
+* remaining CMSIS-NN tests for MVE
+* CMSIS-RTX TrustZone tests for Armv8-M
+* the `arm-cortex-m-bus-fault` suite now also tests Lockup, lazy FP preservation and other fault scenarios
+* Trusted Firmware regression tests
+* external control client library tests
+* external-control additional tests for ADC
+* semihosting tests for implemented calls
+* TranslateAddress and `USERSETMPEND` warning test
+* precise pause synchronization test
+* parser tests for empty statements
+* parser tests for usings with semicolons
+* resd-arbitrary-timestamp test
+* `os.stat` IronPython test
+* VEML7700 Zephyr `light_polling` test
+
+Added features:
+
+* web-based graphical interface, runnable with `renode --ui`
+* support for running Renode as a shared library (`librenode.so` / `librenode.dylib`)
+* multiplatform builds
+* non-blocking DPI communication support
+* `CANTester` and `CANKeywords` in the Robot keywords suite
+* IADC support for `ADCChannelSource`, `NamedDiscreteValues` and `Potentiometer` inputs
+* `VmnetHelperInterface` for macOS, replacing `TapInterface`
+* `SIGINT` support for gracefully shutting down Renode
+* a `log-timestamp-type` config option
+* a suite progress indicator for renode-test
+* a `--unstable <file>` option to renode-test that makes it possible to specify a list of unstable tests whose results get ignored
+* system overload monitoring for renode-test, enabled by `--with-system-load-monitoring`
+* peripherals tree filtering
+* `print` and `pyprint` Monitor commands
+* the `setAndRevertAfter` Monitor command
+* the `tags` Monitor command
+* a mechanism to dump a register
+* support for halting an entire machine via `machine IsHalted`
+* a configurable limit to the number of stored log entries in LogTester
+* a Logger backend allowing registration of custom handlers for processing log entries from the native interface
+* a UART analyzer allowing registration of custom handlers for processing UART characters from the native interface
+* code execution from any peripheral implementing `IExecutableIO`
+* a `WriteString` method on all classes implementing `IMultibyteWritePeripheral`
+* peripheral registration via `EnumRegistrationPoint`
+* `GetAllRegistersValues` method in CPUs exposing registers
+* support for the GDB `run` command
+* a warning when `TranslateAddress` reads a mapping from an incorrect MMU mode
+* a simplified way to represent floating voltage in ADC circuits
+* an optional `StrictMode` for UARTHub, enforcing matching settings like parity
+* error injection in UART hubs
+* a `silent` flag for tagged register fields
+* reception delay support for the delayable UART mechanism
+* regions support for logging peripheral access
+* regions support for the peripheral access profiler
+* an `IsAborted` machine property for when a machine had a CPU abort
+* selective caching of memory ranges for writes
+* extracting symbols from PE files without an `.edata` section
+* support for ignore patterns in ExecutionTracer
+* a `FindBytes` function which searches for byte patterns in memory
+* `RAM console` support for Zephyr
+* support for exponents in decimal integers and float values
+
+Changed:
+
+* removed Mono support and the `Mono.Unix` dependency
+* moved to C# version 12.0 from 7.2
+* platform-incompatible methods and classes are now gated at runtime rather than being compiled out
+* platform-specific compilation results are now stored in the `platform-lib` directory
+* removed the "dotnet" infix from Dotnet package names
+* removed x86 (Intel-based) macOS packages - Renode should still build, but this configuration is no longer supported
+* Gtk libraries are no longer downloaded when building on Windows
+* batch test scripts now use the `python` command to run Python
+* the global Python environment is no longer forced in batch scripts
+* removed `build.sh -o` workdir exporting
+* `build.sh` now defaults to building tlibs for the current host architecture
+* Renode assembly versioning is now deterministic
+* `renode-test` now preserves all retry-attempt failures in `robot_output.xml`
+* renamed the arm64 host test-skip tag from `skip_host_arm` to `skip_host_aarch64`
+* refactored the USB infrastructure
+* removed CDCToUARTConverter
+* removed the deprecated `IsHalted` property from `Cluster`
+* removed `GetADCValue` and `SetADCValue` from the `IADC` interface
+* removed the `NewSample` callback from the `IRESDSampleSource` interface
+* the `SetVoltage` and `GetVoltage` IADC extension methods now abstract the channel source logic
+* renamed pre-Cortex Arm CPUs to include suffix letters
+* Monitor (resc) and repl now consistently parse boolean literals - both accept `true`/`false` in lowercase and PascalCase, rejecting any other casing
+* the Renode UI now saves terminal history and restores it when the pane is re-opened
+* a codesign suggestion is now shown if renode-ui fails on macOS
+* improved performance of tag lookups
+* improved selective caching of memory ranges for reads
+* a CPU now needs to be unpaused to let time flow in the halted state
+* changed the polling behavior of `TimeHandle` in `RequestTimeInterval` to waiting for an event
+* `WebSocketServerProvider` now uses the binary message type
+* accesses done on behalf of a CPU by the semihosting handler are now flagged with the semihosting attribute
+* updated the ReTrace format to include quadruples for all execution modes
+* in Robot tests, the Renode library is now named "Renode"
+* improved region access logging
+
+* REPL grammar:
+
+  * added support for dictionaries
+  * allowed a semicolon after the last statement in brackets
+  * allowed semicolons after `using` statements
+  * literals can now include a colon
+  * removed the prefixing feature
+
+* SystemC:
+
+  * added SystemCPeripheralNative for native SystemC API calls, with support for DMI, bus access methods, translation block invalidation, GPIO and non-blocking transactions
+  * added support for connecting to a SystemC bridge in Renode from an externally launched simulation
+  * added support for SystemC integration with Renode used as a library
+  * added DMI support for native transport in SystemCPeripheral
+  * added mapping of DMI-allowed SystemC memory ranges into the `TranslationCPU`
+  * added support for SystemCCortexMSignalsUnit, allowing for fine-grained control over the core from the SystemC level
+  * fixed handling of SystemC DMI ranges with non-guest-page-aligned address/size
+  * fixed a duplicate `get_direct_mem_ptr` call on TLM transactions to a region where DMI had already been granted
+  * fixed a possible address translation failure when using DMI-mapped memory
+  * fixed `invalidate_direct_mem_ptr` triggering `InvalidateTBs` even when DMI is not used (socket transport)
+  * added support for sideband requests for performing debug accesses via native and socket interfaces
+  * SystemC integrations can now access additional transaction context (TrustZone security state)
+  * a SystemC peripheral can now throw a bus access exception on an unsuccessful transaction
+  * SystemC integration can use additional transaction context with the semihosting flag to handle it as a debug access
+  * added GPIO logging to SystemCPeripheral
+  * changed `on_port_gpio` to use `SC_METHOD` instead of `SC_THREAD`, since it has less overhead and doesn't need to wait
+  * fixed a race condition with setting GPIO and SystemC notification on native transport
+  * the CPU is now released from reset in a synced state after CPUWAIT is de-asserted
+  * reworked the SystemC INIT sequence
+  * ensured the SystemC reset is issued synchronously
+  * the SystemC bridge now waits for activity at the current timestamp to finish before reporting timesync as complete
+  * added graceful handling of SystemC disconnection, with proper cleanup and timesync handler unregistration
+  * added support for setting the address and port for SystemCPeripheral via a property
+  * fixed the SystemC library import in the `renode_bridge` target
+  * fixed importing and exporting API symbols in `SystemCModule` for MSVC
+  * fixed a SystemCPlugin structure mismatch between C and C#
+  * fixed a SystemCPeripheral race condition during Dispose
+
+* External Control API:
+
+  * added support for using Renode as an External Control client
+  * added support for synchronizing time between two Renode instances
+  * added a bus peripheral interface
+  * added an SPI interface support
+  * added a CAN interface support
+  * added a time elapsed callback
+  * added support for accessing peripheral names
+  * reworked the external control communication handling
+  * added a separate thread to handle server requests
+  * added nested actions and multi-thread support
+  * added a `ClearHookAfterPeripheralRead` command to `SystemBus`
+  * added handling of nested server requests
+  * fixed a deadlock when processing nested server requests
+  * simplified the binary representation of the External Control commands
+  * unified the types used for storing virtual time
+  * unified parameter discrepancies
+  * fixed the client response using a static message ID
+  * fixed error codes and their logic
+  * external control library and examples are now built with libsanitizer
+  * fixed memory leaks in the sysbus example
+
+Fixed:
+
+* GDB client getting stuck due to ungraceful closing of sockets
+* a spurious exception message when quitting with GDB connected
+* reverse stepping in GDB when no instruction is executed in the last snapshot
+* Ctrl-a and Ctrl-r + tab shortcuts visual bugs
+* some LED colors not displaying in UI
+* crashing and repeated printing in `--console` mode in tiling window managers
+* line overflow handling in UI
+* `renode --ui` requiring manual `codesign` on macOS
+* an undismissable, unrecoverable exception dialog in console
+* unhandled prompt line overflows in AntShell
+* 100% CPU usage on the `Shell thread` when using `DummyIOSource`
+* Renode not quitting when the Xwt Monitor window is closed
+* a crash with the UI when a UART is closed too quickly
+* renode-ui not launching on an Nvidia GPU
+* shortcut-related visual bugs in AntShell
+* a silent failure when renode-ui requires extra libraries
+* a crash on Windows when Renode is not connected to a console
+* server mode on Windows requiring administrator access
+* an incorrect compiler flag emitted on arm64 Linux when using Clang
+* arm64 tlib build warnings when using Clang
+* `renode_imports` variadic arguments macros for MSVC builds
+* generation of unwanted duplicate files in macOS packages
+* a missing ICU dependency in the portable release
+* tlib cores not being copied when building external libs only
+* RESD timestamp-based sample handling
+* last sample validation after stream, and a typo fix in Environment, in `gdb_reverse_execution_resd.robot`
+* last sample validation after stream in `HS3001.robot`
+* last sample validation after stream in `resd-serialization.robot`
+* returning the last sample instead of the default value after the stream ends
+* reduced the cost of `TimeHandle` context switching
+* the number of time synchronization calls in a multicore setup
+* `TimeHandle` interrupt lock mechanism
+* `TimeHandle` multiple lock reenter
+* busy waiting caused by disabled time handles
+* a deadlock caused by precise pausing in multicore scenarios
+* callbacks touching disposed data in Time Framework-related code
+* a race condition on accessing peripherals with multiple registration points
+* incorrect symbol caching in sysbus with multiple attached CPUs
+* an exception when remapping peripheral memory
+* virtual to physical address translation for executable MMIO
+* section discovery in PE files
+* symbol finding in `FrameTrackingCollapsedStackProfiler` when loading an ELF with context
+* ELFSharp not supporting symbolic links
+* symbol relocation offset calculation in ELF files
+* Python standard library modules not being found when hosting Renode as a native library
+* `renode_exec_command` sometimes failing if run quickly after starting NativeInterface
+* casting of an address to `IntPtr`
+* a race condition regarding the shell prompt print in load-command tests
+* the BeagleV-Starlight ping test, to check connectivity between the two machines
+* the Icicle-Kit demo's Linux boot serial execution SMP workaround, made redundant by the new HST-based atomics
+* stability of the DA16200 test
+* Robot harness instabilities under heavy load
+* Robot hanging on CPU abort
+* a crash in a Robot test losing logs
+* renode-test crashing if a dependency test failed
+* a timeout in a Robot test losing logs
+* tlib atomics state not being reset on machine or CPU reset
+* tlib atomics table being reinitialised while a CPU was running
+* `TranslateAddress` not respecting lookup type
+* inconsistent results from `TranslateAddress`
+* LEDTester duty cycle failure condition
+* LEDTester `expectedDutyCycle` parameter being treated as a percentage
+* `LoggingUartAnalyzer` not available on `showAnalyzer uart`
+* a cosimulation connection termination hang on abort
+* silencing of stacked tags
+* shadow reload callbacks being called before all shadow values were reloaded
+* obsolete API usage in Migrant
+* handling of reference values in collections in platform files
+* preserving logging levels while reversing execution
+* a crash when a Python peripheral has an invalid Python script
+* hex numbers being reformatted as decimal in error messages
+* an issue with dropping logs on crash
+* issues with running out of memory when running a simulation with halted CPUs
+* a crash exception not being written to logs
+* machine not being paused when processing REPL
+
+Added peripheral models:
+
+* AD4011 Analog to Digital Converter
+* AD56x1 nanoDAC family
+* AescUART
+* Arm CMSDK Timer
+* Arm CMSDK Watchdog
+* Arm Corstone System Counter
+* Arm Corstone System Timer
+* Arm Corstone System Watchdog
+* DesignWare APB I3C PoC
+* IIS2MDC magnetic sensor model
+* INA228 sensor
+* LPDDR4 DRAM Controller
+* LPS25HB sensor
+* LS1043A QorIQ GPIO
+* MUX36S16 Analog Multiplexer
+* NXP ECSPI
+* NXP IMX GPIO
+* NXP IMX I2C
+* NXP IMX Watchdog
+* NXP IMX8MP System Reset Controller
+* NXP SEMA42
+* NXP uSDHC
+* NXP XRDC
+* S32K3XX eMIOS
+* S32K3XX MC_CGM
+* S32K3XX PLLDIG
+* STM32 FDCAN
+* STM32 USB
+* STM32F0 Flash Controller
+* STM32F0 RCC
+* STM32F1 I2C
+* STM32H7 ADC
+* STM32L5 ADC
+* STM32L5 RCC
+* USB UART adaptor
+* VEML7700 sensor
+
+Improvements in peripherals:
+
+* Ambiq Apollo4 ADC
+* Arm GIC
+* ArrayMemory
+* Cadence xSPI
+* Caliptra I3C
+* DesignWare APB GPIO, renamed from Quark_GPIOController
+* DesignWare APB I2C, renamed from RenesasDA_I2C
+* Echo I2C Device
+* EOSS3 ADC
+* Generic SPI Flash
+* HS3001
+* i.MX UART
+* IMXRT ADC
+* ISSI IS25WP
+* JEDEC Parameter
+* LAPIC
+* LPDDR4 DRAM Controller
+* LSM6DSO
+* Macronix MX25R
+* MAX32650 ADC
+* MAX32650 GPIO
+* MCAN
+* NEORV32 UART
+* NRF52840 GPIO Tasks/Events
+* NRF52840 I2C
+* NRF52840 I2S
+* NRF52840 PDM
+* NRF52840 SPI
+* NRF52840 UART
+* NVIC
+* NXP ECSPI
+* NXP eDMA
+* NXP FlexCAN, renamed from S32K3XX_FlexCAN
+* NXP LPUART
+* NXP uSDHC
+* PL011
+* renamed Caliptra_I3C_Core to Chipsalliance_I3C_Core
+* renamed STM32F4_RNG to STM32_RNG
+* Renesas DA15 GPADC
+* Renesas DA16200 Wi-Fi module
+* Renesas GPIO
+* S32K3XX Clock Generation Module
+* S32K3XX FlexCAN
+* S32K3XX FlexIO
+* S32K3XX Miscellaneous System Control Module
+* S32K3XX Mode Entry Module
+* S32K3XX Periodic Interrupt Timer
+* S32K3XX System Integration Unit Lite 2
+* SAM USART
+* SAM4S ADC
+* SAM4S RSTC
+* SD Card
+* STM32 ADC
+* STM32 CRC
+* STM32 DMAMUX
+* STM32 FDCAN
+* STM32 GPIOPort
+* STM32 LDMA
+* STM32 SPI
+* STM32 Timer
+* STM32 UART
+* STM32F1 AFIO
+* STM32F1 GPIOPort
+* STM32F1 I2C
+* STM32F4 RTC
+* STM32F7 I2C
+* STM32F7 USART
+* STM32G0 DMA
+* STM32H7 QuadSPI
+* STM32H7 RCC
+* Synopsys DWC Ethernet Quality Of Service
+* SynopsysEthernetMAC
+* SysTick
+* VirtIO BlockDevice
+* Xilinx GPIOPS
+* Xilinx XADC
+
 1.16.1 - 2026.02.16
 -------------------
 
@@ -128,7 +950,7 @@ Added demos and tests:
 Added features:
 
 * Renode server mode for WebSocket communication, along with a TypeScript API library
-* support for multiple *.cs files provided for ad-hoc compilation
+* support for multiple `*.cs` files provided for ad-hoc compilation
 * support for unsafe code during ad-hoc compilation
 * optional TCG ops backtrace in debug mode on Linux
 * optional `overridePeripheralAccesses` parameter for sysbus tags
@@ -1779,7 +2601,7 @@ Added features:
 Organizational improvements:
 
 * added GitHub issue and PR templates, along with an `issue reproduction repository <https://github.com/renode/renode-issue-reproduction-template>`_
-updated contributing instructions
+* updated contributing instructions
 
 Changed:
 
@@ -2354,7 +3176,7 @@ Fixed:
 * invalid disposal of the SD card model, possibly leading to filesystem sharing violations
 * some cursor manipulation commands in TermSharp
 * performance issues when hitting breakpoints with GDB
-* on the fly compilation of "*.cs" files in the portable Renode package
+* on the fly compilation of `*.cs` files in the portable Renode package
 * Mono Framework version detection
 * upgrading Renode version on Windows when installed using the ``msi`` package
 * error message when quitting Renode on Windows

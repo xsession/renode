@@ -210,21 +210,17 @@ stm3: Timers.S32K3XX_SystemTimerModule @ sysbus 0x4047C000
     -> mscm@57
 
 pit0: Timers.S32K3XX_PeriodicInterruptTimer @ sysbus 0x400B0000
-    oscillatorFrequency: 12_000_000
     hasRealTimeInterrupt: true
     hasLifetimeTimer: true
     -> mscm@96
 
 pit1: Timers.S32K3XX_PeriodicInterruptTimer @ sysbus 0x400B4000
-    oscillatorFrequency: 12_000_000
     -> mscm@97
 
 pit2: Timers.S32K3XX_PeriodicInterruptTimer @ sysbus 0x402FC000
-    oscillatorFrequency: 12_000_000
     -> mscm@98
 
 pit3: Timers.S32K3XX_PeriodicInterruptTimer @ sysbus 0x40300000
-    oscillatorFrequency: 12_000_000
     -> mscm@99
 
 rtc: Timers.S32K3XX_RealTimeClock @ sysbus 0x40288000
@@ -356,27 +352,27 @@ lpuart15: UART.NXP_LPUART @ sysbus 0x404A8000
     IRQ -> mscm@156
     [TransmitDMA, ReceiveDMA] -> dma_mux1@[48-49]
 
-can0: CAN.S32K3XX_FlexCAN @ { sysbus 0x40304000; xrdc [1, 193] }
+can0: CAN.NXP_FlexCAN @ { sysbus 0x40304000; xrdc [1, 193] }
     numberOfMessageBuffers: 96
     enhancedRxFifoSize: 20
 
-can1: CAN.S32K3XX_FlexCAN @ { sysbus 0x40308000; xrdc [1, 194] }
+can1: CAN.NXP_FlexCAN @ { sysbus 0x40308000; xrdc [1, 194] }
     numberOfMessageBuffers: 96
     enhancedRxFifoSize: 20
 
-can2: CAN.S32K3XX_FlexCAN @ { sysbus 0x4030C000; xrdc [1, 195] }
+can2: CAN.NXP_FlexCAN @ { sysbus 0x4030C000; xrdc [1, 195] }
     numberOfMessageBuffers: 96
     enhancedRxFifoSize: 20
 
-can3: CAN.S32K3XX_FlexCAN @ { sysbus 0x40310000; xrdc [1, 196] }
+can3: CAN.NXP_FlexCAN @ { sysbus 0x40310000; xrdc [1, 196] }
 
-can4: CAN.S32K3XX_FlexCAN @ { sysbus 0x40314000; xrdc [1, 197] }
+can4: CAN.NXP_FlexCAN @ { sysbus 0x40314000; xrdc [1, 197] }
 
-can5: CAN.S32K3XX_FlexCAN @ { sysbus 0x40318000; xrdc [1, 198] }
+can5: CAN.NXP_FlexCAN @ { sysbus 0x40318000; xrdc [1, 198] }
 
-can6: CAN.S32K3XX_FlexCAN @ { sysbus 0x4031C000; xrdc [1, 199] }
+can6: CAN.NXP_FlexCAN @ { sysbus 0x4031C000; xrdc [1, 199] }
 
-can7: CAN.S32K3XX_FlexCAN @ { sysbus 0x40320000; xrdc [1, 200] }
+can7: CAN.NXP_FlexCAN @ { sysbus 0x40320000; xrdc [1, 200] }
 
 gmac0: Network.S32K3XX_GMAC @ sysbus 0x40484000
     systemClockFrequency: 50000000
@@ -458,6 +454,7 @@ emios2: GPIOPort.S32K3XX_eMIOS @ sysbus 0x40090000
 
 mc_cgm: Miscellaneous.S32K3XX_MC_CGM @ sysbus 0x402D8000
     coreClk: [emios0, emios1, emios2]
+    aipsSlowClk: [pit0, pit1, pit2, pit3]
 
 plldig: Miscellaneous.S32K3XX_PLLDIG @ sysbus 0x402E0000
     clockGenerationModule: mc_cgm

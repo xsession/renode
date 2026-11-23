@@ -9,7 +9,7 @@ ${eq}=                        ==
 
 *** Keywords ***
 Get Test Cases
-    Setup
+    Renode Suite Setup
 
     &{conditional_blacklist}=           Create Dictionary
     ...  ${scripts_path}${/}single-node${/}x86-kvm-linux.resc           '{system}' ${eq} 'Linux' and '{arch}' ${eq} 'x64'
@@ -39,7 +39,7 @@ Load Script
 
 *** Test Cases ***
 Should Load Demos
-    [Tags]                          skip_host_aarch64
+    [Tags]                          exclude_host_aarch64
     FOR  ${script}  IN  @{scripts}
         Load Script  ${script}
         Reset Emulation

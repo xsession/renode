@@ -30,11 +30,6 @@ function resp<T extends ZodRawShape>(obj: T) {
   return OkResponse.extend(obj).or(ErrorResponse);
 }
 
-export const SpawnResponse = resp({
-  data: z.object({}),
-});
-export type SpawnResponse = z.infer<typeof SpawnResponse>;
-
 export const KillResponse = resp({
   data: z.object({}),
 });
@@ -50,6 +45,9 @@ export const GetButtonsResponse = resp({
   data: z.string().array(),
 });
 export const GetLedsResponse = resp({
+  data: z.string().array(),
+});
+export const GetSpisResponse = resp({
   data: z.string().array(),
 });
 export type GetUartsResponse = z.infer<typeof GetUartsResponse>;
@@ -163,3 +161,38 @@ export const FilterEventsResponse = resp({
   data: z.object({}),
 });
 export type FilterEventsResponse = z.infer<typeof FilterEventsResponse>;
+
+export const CANFrameSchema = z.object({
+  CanHub: z.string(),
+  Sender: z.string(),
+  TimeStamp: z.string(),
+  Message: z.object({
+    Id: z.int(),
+    Data: z.base64(),
+    ExtendedFormat: z.boolean(),
+    RemoteFrame: z.boolean(),
+    FDFormat: z.boolean(),
+    BitRateSwitch: z.boolean(),
+  }),
+  DecodedMessage: z.nullable(
+    z.object({
+      Name: z.string(),
+      Signals: z.array(
+        z.object({
+          Name: z.string(),
+          Value: z.number(),
+          Unit: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type CANFrame = z.infer<typeof CANFrameSchema>;
+
+export const SpiExchangeSchema = z.object({
+  TimeStamp: z.string(),
+  PICO: z.number(),
+  POCI: z.number(),
+  PeripheralName: z.string(),
+});
+export const SpiExchangesArraySchema = z.array(SpiExchangeSchema);

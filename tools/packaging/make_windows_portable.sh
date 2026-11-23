@@ -9,7 +9,13 @@ cd $THIS_DIR
 . common_make_packages.sh
 
 RENODE_PUBLISH=$BASE/output/publish/$TARGET/$RID
-DIR=renode_${VERSION}-portable
+HEADLESS_SUFFIX=""
+if $HEADLESS
+then
+    HEADLESS_SUFFIX="-headless"
+fi
+DIR=renode_${VERSION}-portable${HEADLESS_SUFFIX}
+ZIP_NAME="renode-$VERSION.windows-portable${HEADLESS_SUFFIX}.zip"
 OS_NAME=windows
 
 . common_copy_files_portable.sh
@@ -21,20 +27,23 @@ rm $DIR/renode-test
 ### prepare renode-test
 copy_windows_tests_scripts ".." renode.exe
 
-cp -r $RENODE_PUBLISH/. $DIR
+copy_publish_output $DIR
 mv $DIR/Renode.exe $DIR/renode.exe
 
 ### create zip
 mkdir -p ../../output/packages
 # Absolute path to use the Windows builtin BSD tar instead of minGW tar
-/c/Windows/SysWOW64/tar.exe -a -c -f ../../output/packages/renode-$VERSION.windows-portable.zip $DIR
+/c/Windows/SysWOW64/tar.exe -a -c -f "../../output/packages/$ZIP_NAME" $DIR
 
 # Build installer
-export BASE
-export VERSION
-windows_package_src=$DIR iscc "windows/renode.iss"
+if ! $HEADLESS
+then
+    export BASE
+    export VERSION
+    windows_package_src=$DIR iscc "windows/renode.iss"
+fi
 
-echo "Created a dotnet portable package in output/packages/renode-$VERSION.windows-portable.zip"
+echo "Created a dotnet portable package in output/packages/$ZIP_NAME"
 
 # Cleanup
 if $REMOVE_WORKDIR

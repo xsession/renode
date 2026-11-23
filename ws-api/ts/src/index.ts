@@ -12,6 +12,9 @@ import {
   UartOpened,
   UartOpenedCallback,
   UartOpenedArgs,
+  CanOpened,
+  CanOpenedCallback,
+  CanOpenedArgs,
   RenodeQuitted,
   ClearCommand,
   LedStateChanged,
@@ -20,6 +23,12 @@ import {
   ButtonStateChanged,
   ButtonStateChangedCallback,
   ButtonStateChangedArgs,
+  DisplayOpened,
+  DisplayOpenedCallback,
+  DisplayOpenedArgs,
+  SpiOpened,
+  SpiOpenedCallback,
+  SpiOpenedArgs,
 } from './events';
 import {
   GetSensorValue,
@@ -28,6 +37,7 @@ import {
   SensorTypeFromString,
   SensorValue,
 } from './sensor';
+import { DisplayDecoder, VideoConfig, VideoMessage } from './video';
 
 export {
   Sensor,
@@ -39,7 +49,17 @@ export {
   EmptyEventCallback,
   UartOpenedArgs,
   UartOpenedCallback,
+  DisplayDecoder,
+  VideoConfig,
+  VideoMessage,
+  DisplayOpenedArgs,
+  DisplayOpenedCallback,
+  SpiOpenedCallback,
 };
+
+export { CANFrameSchema, type CANFrame } from './schema';
+
+export { SpiExchangeSchema, SpiExchangesArraySchema } from './schema';
 
 class SocketClosedEvent extends Event {
   constructor() {
@@ -97,21 +117,6 @@ export class RenodeProxySession extends EventTarget {
   public get socketReady() {
     const state = this.sessionSocket.readyState ?? WebSocket.CLOSED;
     return state === WebSocket.OPEN;
-  }
-
-  public async startRenode(cwd?: string, gui: boolean = false): Promise<void> {
-    await this.sendSessionRequestTyped(
-      {
-        action: 'spawn',
-        payload: {
-          name: 'renode',
-          cwd,
-          gui,
-        },
-      },
-      s.SpawnResponse,
-      10500, // ms
-    );
   }
 
   public execMonitor(commands: string[]): Promise<void> {
@@ -263,6 +268,19 @@ export class RenodeProxySession extends EventTarget {
     );
   }
 
+  public getSpis(machine: string) {
+    return this.sendSessionRequestTyped(
+      {
+        action: 'exec-renode',
+        payload: {
+          command: 'spis',
+          args: { machine },
+        },
+      },
+      s.GetSpisResponse,
+    );
+  }
+
   public async stopRenode(): Promise<void> {
     await this.sendSessionRequestTyped(
       {
@@ -306,6 +324,17 @@ export class RenodeProxySession extends EventTarget {
         payload: {
           args: [path],
         },
+      },
+      s.FsDwnlResponse,
+    );
+    return Buffer.from(encoded, 'base64');
+  }
+
+  public async downloadUiHtml(): Promise<Uint8Array> {
+    const encoded = await this.sendSessionRequestTyped(
+      {
+        action: 'fs/getui',
+        payload: {},
       },
       s.FsDwnlResponse,
     );
@@ -465,6 +494,18 @@ export class RenodeProxySession extends EventTarget {
     return this.unregisterEventCallback(UartOpened, callback);
   }
 
+  public registerCanOpenedCallback(callback: CanOpenedCallback): EventCallback {
+    const wrapped = (data: object) => {
+      callback(data as CanOpenedArgs);
+    };
+    this.registerEventCallback(CanOpened, wrapped);
+    return wrapped;
+  }
+
+  public unregisterCanOpenedCallback(callback: EventCallback): boolean {
+    return this.unregisterEventCallback(CanOpened, callback);
+  }
+
   public registerRenodeQuittedCallback(callback: EmptyEventCallback): void {
     this.registerEventCallback(RenodeQuitted, callback);
   }
@@ -511,6 +552,28 @@ export class RenodeProxySession extends EventTarget {
     callback: EventCallback,
   ): boolean {
     return this.unregisterEventCallback(ButtonStateChanged, callback);
+  }
+
+  public registerDisplayOpenedCallback(
+    callback: DisplayOpenedCallback,
+  ): EventCallback {
+    const wrapped = (data: object) => {
+      callback(data as DisplayOpenedArgs);
+    };
+    this.registerEventCallback(DisplayOpened, wrapped);
+    return wrapped;
+  }
+
+  public registerSpiOpenedCallback(callback: SpiOpenedCallback): EventCallback {
+    const wrapped = (data: object) => {
+      callback(data as SpiOpenedArgs);
+    };
+    this.registerEventCallback(SpiOpened, wrapped);
+    return wrapped;
+  }
+
+  public unregisterSpiOpenedCallback(callback: EventCallback): boolean {
+    return this.unregisterEventCallback(SpiOpened, callback);
   }
 
   public dispose() {

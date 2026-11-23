@@ -100,6 +100,7 @@ namespace Antmicro.Renode.WebSockets
                 SharedData.Cwd.Value = newPath;
             }
 
+            SharedData.MainConnection ??= sender;
             SharedData.NewClientConnection?.Invoke();
         }
 
@@ -112,13 +113,15 @@ namespace Antmicro.Renode.WebSockets
 
             SharedData.ClearEmulationEvent?.Invoke();
 
-            foreach(var endp in new List<string> { "/telnet/29169", "/telnet/29170" })
+            foreach(var endp in new List<string> { "/monitor", "/logs" })
             {
                 foreach(var conn in WebSocketsManager.Instance.GetConnections(endp))
                 {
                     conn.Dispose();
                 }
             }
+
+            SharedData.MainConnection = null;
         }
 
         private void ClearEmulation()
@@ -135,7 +138,7 @@ namespace Antmicro.Renode.WebSockets
             }
 
             Logger.Log(LogLevel.Debug, $"Found new API Provider: {t.Name}");
-            IWebSocketAPIProvider apiProviderInstance = (IWebSocketAPIProvider)Activator.CreateInstance(t);
+            var apiProviderInstance = (IWebSocketAPIProvider)Activator.CreateInstance(t);
             apiProviders.Add(apiProviderInstance);
 
             foreach(var methodAttr in t.GetMethodsWithAttribute<WebSocketAPIActionAttribute>())
@@ -277,7 +280,7 @@ namespace Antmicro.Renode.WebSockets
             var serializedEvent = JsonConvert.SerializeObject(eventResponse);
 
             Logger.Log(LogLevel.Debug, $"Event raised: {serializedEvent.ToString()}");
-            SharedData.MainConnection?.Send(Encoding.UTF8.GetBytes(serializedEvent));
+            webSocketServerProvider.Broadcast(Encoding.UTF8.GetBytes(serializedEvent));
         }
 
         private void SendErrorMessage(string version, int id)

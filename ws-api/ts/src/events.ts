@@ -3,15 +3,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 export const UartOpened = 'uart-opened';
+export const CanOpened = 'can-opened';
 export const RenodeQuitted = 'renode-quitted';
 export const ClearCommand = 'clear-command';
 
 export interface UartOpenedArgs {
-  port: number;
   name: string;
   machineName: string;
 }
 export type UartOpenedCallback = (event: UartOpenedArgs) => void;
+
+export interface CanOpenedArgs {
+  hubName: string;
+}
+export type CanOpenedCallback = (event: CanOpenedArgs) => void;
 
 export const LedStateChanged = 'led-state-changed';
 export interface LedStateChangedArgs {
@@ -30,3 +35,17 @@ export interface ButtonStateChangedArgs {
 export type ButtonStateChangedCallback = (
   event: ButtonStateChangedArgs,
 ) => void;
+
+export const DisplayOpened = 'display-opened';
+export interface DisplayOpenedArgs {
+  name: string;
+  machineName: string;
+}
+export type DisplayOpenedCallback = (event: DisplayOpenedArgs) => void;
+
+export const SpiOpened = 'spi-opened';
+export interface SpiOpenedArgs {
+  name: string;
+  machineName: string;
+}
+export type SpiOpenedCallback = (event: SpiOpenedArgs) => void;

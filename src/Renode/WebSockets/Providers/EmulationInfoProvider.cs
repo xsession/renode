@@ -10,7 +10,9 @@ using System.Linq;
 using Antmicro.Renode.Analyzers;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Peripherals;
+using Antmicro.Renode.Peripherals.CAN;
 using Antmicro.Renode.Peripherals.Miscellaneous;
+using Antmicro.Renode.Peripherals.SPI;
 using Antmicro.Renode.Peripherals.UART;
 using Antmicro.Renode.UserInterface;
 using Antmicro.Renode.WebSockets.Misc;
@@ -38,13 +40,6 @@ namespace Antmicro.Renode.WebSockets.Providers
             SharedData.NewClientConnection += NewClientConnectionEventHandler;
             RegisterEvents();
             return true;
-        }
-
-        [WebSocketAPIAction("spawn", "1.5.0")]
-        private WebSocketAPIResponse SpawnAction(string _, bool __)
-        {
-            SharedData.MainConnection = SharedData.CurrentConnection;
-            return WebSocketAPIUtils.CreateEmptyActionResponse();
         }
 
         [WebSocketAPIAction("kill", "1.5.0")]
@@ -106,6 +101,10 @@ namespace Antmicro.Renode.WebSockets.Providers
             case "sensor-set":
                 return ExecRenodeArgParser(argData, false, true) ?
                     SensorsData.SetSensorData(argData.Peripheral, args.Type, args.Value) :
+                    argData.ErrorMessage;
+            case "spis":
+                return ExecRenodeArgParser(argData, true, false) ?
+                    GPIOData.GetPeripheralsNameOfType<ISPIController>(argData.Machine) :
                     argData.ErrorMessage;
             }
 
@@ -254,7 +253,46 @@ namespace Antmicro.Renode.WebSockets.Providers
                 UartCreatedEvent.RaiseEvent(new UartCreatedEventDto
                 {
                     Name = uartName,
-                    Port = webSocketUartAnalyzer.GetUartNumber(),
+                    MachineName = machineName
+                });
+            }
+
+            var webSocketVideoAnalyzer = backendAnalyzer as WebSocketVideoAnalyzer;
+            if(webSocketVideoAnalyzer != null)
+            {
+                var video = webSocketVideoAnalyzer.Video;
+                var machine = video.GetMachine();
+
+                var machineName = EmulationManager.Instance.CurrentEmulation[machine];
+                string displayName = machine.GetAnyNameOrTypeName(video);
+
+                DisplayCreatedEvent.RaiseEvent(new DisplayCreatedEventDto
+                {
+                    Name = displayName,
+                    MachineName = machineName
+                });
+            }
+            var webSocketCANAnalyzer = backendAnalyzer as WebSocketCANAnalyzer;
+            if(webSocketCANAnalyzer != null)
+            {
+                var canHub = ((CANBackend)webSocketCANAnalyzer.Backend).CANHub;
+
+                CANCreatedEvent.RaiseEvent(new CANCreatedEventDto
+                {
+                    HubName = EmulationManager.Instance.CurrentEmulation.ExternalsManager.TryGetName(canHub, out var hubName) ? hubName : ""
+                });
+            }
+            var webSocketSPIAnalyzer = backendAnalyzer as WebSocketSPIAnalyzer;
+            if(webSocketSPIAnalyzer != null)
+            {
+                var spiController = webSocketSPIAnalyzer.SPIController;
+                var machine = spiController.GetMachine();
+                var machineName = EmulationManager.Instance.CurrentEmulation[machine];
+                var spiName = machine.GetAnyNameOrTypeName(spiController);
+
+                SPIOpenedEvent.RaiseEvent(new SPICreatedEventDto
+                {
+                    Name = spiName,
                     MachineName = machineName
                 });
             }
@@ -308,6 +346,12 @@ namespace Antmicro.Renode.WebSockets.Providers
         [WebSocketAPIEvent("uart-opened", "1.5.0")]
         private readonly WebSocketAPIEventHandler UartCreatedEvent;
 
+        [WebSocketAPIEvent("display-opened", "1.6.0")]
+        private readonly WebSocketAPIEventHandler DisplayCreatedEvent;
+
+        [WebSocketAPIEvent("can-opened", "1.7.0")]
+        private readonly WebSocketAPIEventHandler CANCreatedEvent;
+
         [WebSocketAPIEvent("led-state-changed", "1.5.0")]
         private readonly WebSocketAPIEventHandler LedStateChangedEvent;
 
@@ -319,6 +363,9 @@ namespace Antmicro.Renode.WebSockets.Providers
 
         [WebSocketAPIEvent("clear-command", "1.5.0")]
         private readonly WebSocketAPIEventHandler ClearCommandEvent;
+
+        [WebSocketAPIEvent("spi-opened", "1.7.0")]
+        private readonly WebSocketAPIEventHandler SPIOpenedEvent;
 #pragma warning restore 649
 
         public class ExecRenodeActionArgs
@@ -335,12 +382,24 @@ namespace Antmicro.Renode.WebSockets.Providers
 
         private class UartCreatedEventDto
         {
-            [JsonProperty("port")]
-            public int Port;
             [JsonProperty("name")]
             public string Name;
             [JsonProperty("machineName")]
             public string MachineName;
+        }
+
+        private class DisplayCreatedEventDto
+        {
+            [JsonProperty("name")]
+            public string Name;
+            [JsonProperty("machineName")]
+            public string MachineName;
+        }
+
+        private class CANCreatedEventDto
+        {
+            [JsonProperty("hubName")]
+            public string HubName;
         }
 
         private class PeripheralStateChangedEventDto
@@ -365,6 +424,14 @@ namespace Antmicro.Renode.WebSockets.Providers
             public IPeripheral Peripheral;
             [JsonProperty("errorMessage")]
             public WebSocketAPIResponse ErrorMessage;
+        }
+
+        private class SPICreatedEventDto
+        {
+            [JsonProperty("name")]
+            public string Name;
+            [JsonProperty("machineName")]
+            public string MachineName;
         }
     }
 }

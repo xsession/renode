@@ -1,6 +1,8 @@
 # pylint: disable=C0301,C0103,C0111
 from __future__ import print_function
 from collections import defaultdict, namedtuple
+import contextlib
+from itertools import dropwhile
 from sys import platform
 import os
 import sys
@@ -8,7 +10,10 @@ import argparse
 import subprocess
 import yaml
 import multiprocessing
-from typing import Any
+from multiprocessing.pool import ApplyResult, Pool
+from multiprocessing.sharedctypes import Synchronized
+import psutil
+from typing import Any, Collection, MutableMapping, MutableSequence, NamedTuple, Optional
 from pathlib import Path
 from enum import Enum
 import segmenting
@@ -18,9 +23,41 @@ import unstable_tests
 this_path = os.path.abspath(os.path.dirname(__file__))
 registered_handlers = []
 TestResult = namedtuple('TestResult', ('ok', 'log_file'))
-shared_suite_counter = None
-shared_active_suites = None
+GroupIndex = int
+ProcessId = int
+SuiteLogFiles = set[tuple[type, str]]
 
+
+class GroupArgs(NamedTuple):
+    group_index: GroupIndex
+    suites: list[Any]
+    total_number_of_suites: int
+    options: argparse.Namespace
+
+
+class GroupProgress(NamedTuple):
+    pid: ProcessId
+    finished_suites: int
+    log_files: SuiteLogFiles
+
+
+class GroupResult(NamedTuple):
+    failed: bool
+    log_files: SuiteLogFiles
+
+
+class PoolResult(NamedTuple):
+    group_results: list[GroupResult]
+    dead_worker_suites: list[str]
+    not_run_suites: list[str]
+
+
+shared_suite_counter = None
+shared_active_suites: Optional[MutableSequence[str]] = None
+shared_group_progress: Optional[MutableMapping[GroupIndex, GroupProgress]] = None
+shared_worker_pids: Optional[MutableSequence[ProcessId]] = None
+
+DEAD_WORKER_CHECK_INTERVAL_SECONDS = 5
 DEFAULT_RENODE_BINARY_NAME = 'Renode.dll' if platform != 'win32' else 'RenodeWPF.dll'
 # Not a TestTag because it's not a real tag, it's the default.
 CRITICAL_TEST = 'mandatory'
@@ -155,9 +192,14 @@ def prepare_parser():
                         help="Run only tests marked with a tag.")
 
     parser.add_argument("--exclude",
-                        default=['skipped'],
+                        default=['excluded'],
                         action="append",
                         help="Do not run tests marked with a tag.")
+
+    parser.add_argument("--skip",
+                        default=['skipped'],
+                        action="append",
+                        help="Skip tests marked with a tag.")
 
     parser.add_argument("--stop-on-error",
                         dest="stop_on_error",
@@ -262,7 +304,13 @@ def handle_options(options):
         tests_collection = parse_tests_file(options.tests_file)
     else:
         tests_collection = []
-    options.tests = split_tests_into_groups(tests_collection, options.test_type)
+    test_groups = split_tests_into_groups(tests_collection, options.test_type)
+    if not test_groups:
+        print("No input suites")
+        sys.exit(1)
+
+    verify_suite_files_unique(test_groups)
+    options.tests = select_test_groups(test_groups, options)
 
     options.configuration = 'Debug' if options.debug_mode else 'Release'
 
@@ -289,8 +337,18 @@ def handle_options(options):
     os.putenv("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
 
 
-def register_handler(handler_type, extension, creator, before_parsing=None, after_parsing=None):
-    registered_handlers.append({'type': handler_type, 'extension': extension, 'creator': creator, 'before_parsing': before_parsing, 'after_parsing': after_parsing})
+def register_handler(handler_type, extensions, creator, before_parsing=None, after_parsing=None):
+    """
+    Register a test suite handler.
+
+    Parameters:
+        handler_type (str): Type of test
+        extensions (str|tuple): File extensions used to filter tests files.
+        creator: Class of the test suite object, instantiated with the test suite file path.
+        before_parsing: Function called before arguments parsing. None by default.
+        after_parsing: Function called after arguments parsing. None by default.
+    """
+    registered_handlers.append({'type': handler_type, 'extensions': extensions, 'creator': creator, 'before_parsing': before_parsing, 'after_parsing': after_parsing})
 
 
 def split_tests_into_groups(tests, test_type):
@@ -300,7 +358,7 @@ def split_tests_into_groups(tests, test_type):
             print("Path {} does not exist. Quitting ...".format(path))
             return False
         for handler in registered_handlers:
-            if (test_type == 'all' or handler['type'] == test_type) and path.endswith(handler['extension']):
+            if (test_type == 'all' or handler['type'] == test_type) and path.endswith(handler['extensions']):
                 # Ensure consistent path separators, even on Windows
                 path = Path(path).as_posix()
                 result.append(handler['creator'](path))
@@ -340,18 +398,30 @@ def configure_output(options):
             print("Failed to open output file. Falling back to STDOUT.")
 
 
-def run_test_group(args):
+def print_suite_progress(finished_suites: int, total_number_of_suites: int) -> None:
+    print(f"+++++ Finished suite \033[95m{finished_suites}/{total_number_of_suites}\033[0m", flush=True)
+
+
+def run_test_group(args: GroupArgs) -> GroupResult:
 
     global shared_suite_counter
     global shared_active_suites
-    group, total_number_of_suites, options = args
+    group_index, group, total_number_of_suites, options = args
 
     iteration_counter = 0
     group_failed = False
-    log_files = set()
+    finished_suites = 0
+    log_files: SuiteLogFiles = set()
+
+    def report_progress() -> None:
+        # The manager holds a copy, so send it the latest `finished_suites` and `log_files`.
+        if shared_group_progress is not None:
+            shared_group_progress[group_index] = GroupProgress(os.getpid(), finished_suites, log_files)
+
+    report_progress()
 
     # this function will be called in a separate
-    # context (due to the pool.map_async) and
+    # context (a worker process of the pool) and
     # needs the stdout to be reconfigured
     configure_output(options)
 
@@ -387,9 +457,10 @@ def run_test_group(args):
                                                     iteration_index=iteration_counter,
                                                     suite_retry_index=retry_suites_counter - 1)
                     log_files.update((type(suite), log_file) for log_file in suite_log_files)
+                    report_progress()
                     if ok:
                         suite_failed = False
-                        should_retry_suite = False
+                        should_retry_suite = suite.lost_state_after_restart()
                     else:
                         suite_failed = True
                         should_retry_suite = suite.should_retry_suite(options, iteration_counter, retry_suites_counter - 1)
@@ -414,7 +485,9 @@ def run_test_group(args):
                     shared_suite_counter.value += 1
                     current_counter_value = shared_suite_counter.value
 
-            print(f"+++++ Finished suite \033[95m{current_counter_value}/{total_number_of_suites}\033[0m")
+            print_suite_progress(current_counter_value, total_number_of_suites)
+            finished_suites += 1
+            report_progress()
 
             if suite_failed:
                 group_failed = True
@@ -422,7 +495,7 @@ def run_test_group(args):
             break
 
     options.output.flush()
-    return (group_failed, log_files)
+    return GroupResult(group_failed, log_files)
 
 def print_failed_tests(options):
     for handler in registered_handlers:
@@ -430,22 +503,20 @@ def print_failed_tests(options):
         failed = handler_obj.find_failed_tests(options.results_directory)
 
         if failed is not None:
-            def _print_helper(what):
-                for i, fail in enumerate(failed[what]):
-                    print("\t{0}. {1}".format(i + 1, fail))
-
-            if CRITICAL_TEST in failed and failed[CRITICAL_TEST]:
-                print("Failed {} critical tests:".format(handler['type']))
-                _print_helper(CRITICAL_TEST)
-
-            if TestTag.UNSTABLE in failed and failed[TestTag.UNSTABLE]:
-                print("Failed {} unstable tests:".format(handler['type']))
-                _print_helper(TestTag.UNSTABLE)
-
-            if TestTag.NON_CRITICAL in failed and failed[TestTag.NON_CRITICAL]:
-                print("Failed {} non-critical tests:".format(handler['type']))
-                _print_helper(TestTag.NON_CRITICAL)
+            print_numbered_list("Failed {} critical tests:".format(handler["type"]), failed.get(CRITICAL_TEST, ()))
+            print_numbered_list("Failed {} unstable tests:".format(handler["type"]), failed.get(TestTag.UNSTABLE, ()))
+            print_numbered_list(
+                "Failed {} non-critical tests:".format(handler["type"]), failed.get(TestTag.NON_CRITICAL, ())
+            )
             print("------")
+
+
+def print_numbered_list(title: str, items: Collection[str]) -> None:
+    if items:
+        print(title)
+        for i, item in enumerate(items):
+            print("\t{0}. {1}".format(i + 1, item))
+
 
 def print_rerun_trace(options):
     for handler in registered_handlers:
@@ -510,8 +581,8 @@ def print_rerun_trace(options):
 #
 # when running multiple test suites returns TRUE if ANY failed due to a crash.
 def failed_due_to_crash(options, groups_segment) -> bool:
-    for (group, _) in groups_segment:
-        for suite in options.tests[group]:
+    for (_, group_suites) in groups_segment:
+        for suite in group_suites:
             if suite.tests_failed_due_to_renode_crash():
                 return True
 
@@ -587,14 +658,183 @@ def on_overload_detected():
     print("", flush=True)
 
 
-def init_worker_process(counter, active_suites):
+def init_worker_process(
+    counter: Synchronized,
+    active_suites: MutableSequence[str],
+    group_progress: MutableMapping[GroupIndex, GroupProgress],
+    worker_pids: MutableSequence[ProcessId],
+) -> None:
     global shared_suite_counter
     shared_suite_counter = counter 
     global shared_active_suites
     shared_active_suites = active_suites
+    global shared_group_progress
+    shared_group_progress = group_progress
+    worker_pids.append(os.getpid())
+
+
+def count_rest_of_group(group_args: GroupArgs, finished_suites: int) -> None:
+    assert shared_suite_counter is not None, "The suite counter must have been created at this point"
+    rest = len(group_args.suites) * group_args.options.iteration_count - finished_suites
+    # Nothing is left when the worker died after its last suite. With `-n 0` the group runs without
+    # end, so there is no total to reach.
+    if rest <= 0:
+        return
+    with shared_suite_counter.get_lock():
+        shared_suite_counter.value += rest
+        current_counter_value = shared_suite_counter.value
+    print_suite_progress(current_counter_value, group_args.total_number_of_suites)
+
+
+def record_worker_children(pid: ProcessId, worker_children: dict[ProcessId, list[psutil.Process]]) -> None:
+    with contextlib.suppress(psutil.Error):
+        # A worker that has just died lists no children any more, so keep the last ones seen.
+        if children := psutil.Process(pid).children(recursive=True):
+            worker_children[pid] = children
+
+
+def fail_dead_worker_group(
+    group_args: GroupArgs,
+    progress: GroupProgress,
+    worker_children: list[psutil.Process],
+    dead_worker_suites: list[str],
+    not_run_suites: list[str],
+) -> None:
+    assert shared_active_suites is not None, "The active suite list must have been created at this point"
+    suite_paths = ", ".join(suite.path for suite in group_args.suites)
+    print(
+        f"!!!!! Worker process {progress.pid} died while running the group with {suite_paths}, counting the group as failed",
+        flush=True,
+    )
+
+    # Renode and the other processes that the worker started would keep running and holding memory.
+    for child in worker_children:
+        with contextlib.suppress(psutil.Error):
+            child.kill()
+            print(f"!!!!! Killed process {child.pid} that worker process {progress.pid} started", flush=True)
+
+    # The suite that the worker was running and the suites after it.
+    unfinished_suites = list(dropwhile(lambda suite: suite.path not in shared_active_suites, group_args.suites))
+    if unfinished_suites:
+        dead_suite, *not_run = unfinished_suites
+        shared_active_suites.remove(dead_suite.path)
+        dead_worker_suites.append(dead_suite.path)
+        not_run_suites.extend(suite.path for suite in not_run)
+
+    # No worker will run the rest of the group now, so count its suites as finished.
+    count_rest_of_group(group_args, progress.finished_suites)
+
+
+def find_unstarted_groups(
+    pending: list[GroupIndex], results: list[ApplyResult[GroupResult]], running_workers: set[ProcessId]
+) -> set[GroupIndex]:
+    assert shared_group_progress is not None and shared_worker_pids is not None, (
+        "The shared state must have been created at this point"
+    )
+    # If a worker dies right after it picks up a group, the group never gets a progress entry and nobody
+    # runs it. A group still waiting in the queue has no entry either. But if some worker is idle, the queue
+    # must be empty, since that worker would have picked the group up. So then a group with no entry is lost.
+    if not any(pid not in running_workers and psutil.pid_exists(pid) for pid in shared_worker_pids):
+        return set()
+    return {
+        group_index
+        for group_index in pending
+        if group_index not in shared_group_progress and not results[group_index].ready()
+    }
+
+
+def fail_unstarted_group(group_args: GroupArgs, not_run_suites: list[str]) -> None:
+    suite_paths = ", ".join(suite.path for suite in group_args.suites)
+    print(
+        f"!!!!! A worker process died before it started the group with {suite_paths}, counting the group as failed",
+        flush=True,
+    )
+    not_run_suites.extend(suite.path for suite in group_args.suites)
+    count_rest_of_group(group_args, finished_suites=0)
+
+
+def run_test_groups_in_pool(pool: Pool, args: list[GroupArgs]) -> PoolResult:
+    # `multiprocessing.Pool` replaces a worker process that dies, for example when the OOM killer
+    # stops it, but never returns a result for the group that this worker was running. Waiting
+    # for all results would then block forever, so find such groups by the pid of their worker.
+    assert shared_group_progress is not None, "The group progress must have been created at this point"
+    results: list[ApplyResult[GroupResult]] = [pool.apply_async(run_test_group, (group_args,)) for group_args in args]
+    dead_worker_log_files: dict[GroupIndex, SuiteLogFiles] = {}
+    dead_worker_suites: list[str] = []
+    not_run_suites: list[str] = []
+    # The processes that each worker had started at the last check, such as Renode.
+    worker_children: dict[ProcessId, list[psutil.Process]] = {}
+    # The groups that had not started at the last check while a worker was idle.
+    unstarted_groups: set[GroupIndex] = set()
+    while True:
+        pending = [
+            group_index
+            for group_index, result in enumerate(results)
+            if group_index not in dead_worker_log_files and not result.ready()
+        ]
+        if not pending:
+            break
+
+        # Pause before the next check of all groups. Waiting on a group instead of sleeping
+        # lets the run end as soon as the last group finishes.
+        results[pending[0]].wait(DEAD_WORKER_CHECK_INTERVAL_SECONDS)
+
+        running_workers: set[ProcessId] = set()
+        for group_index in pending:
+            progress: Optional[GroupProgress] = shared_group_progress.get(group_index)
+            if progress is None:
+                continue
+            # A worker can die right after it sends the result of this group. Checking the pid first gives
+            # the pool time to receive that result before we check it.
+            if psutil.pid_exists(progress.pid):
+                running_workers.add(progress.pid)
+                record_worker_children(progress.pid, worker_children)
+            elif not results[group_index].ready():
+                # Keep the results of the suites that finished before the worker died.
+                dead_worker_log_files[group_index] = progress.log_files
+                fail_dead_worker_group(
+                    args[group_index],
+                    progress,
+                    worker_children.pop(progress.pid, []),
+                    dead_worker_suites,
+                    not_run_suites,
+                )
+
+        previous_unstarted_groups = unstarted_groups
+        unstarted_groups = find_unstarted_groups(pending, results, running_workers)
+        # A group must stay unstarted for two checks, so that a worker that has just taken it can record it.
+        for group_index in sorted(unstarted_groups & previous_unstarted_groups):
+            dead_worker_log_files[group_index] = set()
+            fail_unstarted_group(args[group_index], not_run_suites)
+
+    if dead_worker_log_files:
+        # The pool still waits for the task of the dead worker, so closing and joining it would never return.
+        pool.terminate()
+
+    group_results: list[GroupResult] = [
+        GroupResult(failed=True, log_files=dead_worker_log_files[group_index])
+        if group_index in dead_worker_log_files
+        else result.get()
+        for group_index, result in enumerate(results)
+    ]
+    return PoolResult(group_results, dead_worker_suites, not_run_suites)
+
+
+def select_test_groups(groups: dict[str, list[Any]], options: argparse.Namespace) -> dict[str, list[Any]]:
+    selected_groups: dict[str, list[Any]] = {}
+    for group, suites in groups.items():
+        selected: list[Any] = [suite for suite in suites if suite.select_tests(options)]
+        if selected:
+            selected_groups[group] = selected
+
+    return selected_groups
 
 
 def run():
+    global shared_suite_counter
+    global shared_active_suites
+    global shared_group_progress
+    global shared_worker_pids
     parser = prepare_parser()
     for handler in registered_handlers:
         if 'before_parsing' in handler and handler['before_parsing'] is not None:
@@ -603,16 +843,11 @@ def run():
     options = parser.parse_args()
     handle_options(options)
 
-    if not options.tests:
-        sys.exit(1)
-
     for handler in registered_handlers:
         if 'after_parsing' in handler and handler['after_parsing'] is not None:
             handler['after_parsing'](options)
 
     configure_output(options)
-
-    verify_suite_files_unique(options.tests)
 
     print("Preparing suites")
 
@@ -621,7 +856,7 @@ def run():
     max_segments = segment.subset.max_segments 
     segment_test_file_paths = segment.test_file_paths
     groups_segment  = segment.groups
-    total_number_of_suites = len(segment_test_file_paths)
+    total_number_of_suites = len(segment_test_file_paths) * options.iteration_count
 
     print_suite_files(segment)
 
@@ -629,12 +864,16 @@ def run():
         print("Exiting early due to --dry-run")
         exit(0)
 
-    args = []
-    for (_, group_suites) in groups_segment:
-        args.append((group_suites, total_number_of_suites, options))
+    if not groups_segment:
+        print("No tests selected for this segment.")
+        return
 
-    for (group, _) in groups_segment:
-        for suite in options.tests[group]:
+    args = []
+    for index, (_, group_suites) in enumerate(groups_segment):
+        args.append(GroupArgs(index, group_suites, total_number_of_suites, options))
+
+    for (_, group_suites) in groups_segment:
+        for suite in group_suites:
             res = suite.prepare(options)
             if res is not None and res != 0:
                 print("Build failure, not running tests.")
@@ -643,15 +882,13 @@ def run():
     print("Starting suites")
 
     # python3 cannot handle passing
-    # 'output' field via 'pool.map_async';
+    # 'output' field to the worker processes;
     # the value is restored later
     options.output = None
 
     # Prepare job inputs
     if options.jobs == 1:
-        global shared_suite_counter
         shared_suite_counter = 0
-        global shared_active_suites
         shared_active_suites = []
         pool = None
     else:
@@ -659,13 +896,19 @@ def run():
         # To share a counter between all the worker processes, we must create a 
         # multiprocessing.Value that gets passed to each worker process through
         # its initializer function (by assigning a global variable).
-        shared_suite_counter_object = multiprocessing.Value('i', 0)
+        shared_suite_counter = multiprocessing.Value("i", 0)
         # Like the counter, we need to use a multiprocessing.Manager to create
-        # a shared list that keeps track of the currently running suites.
-        shared_active_suites = multiprocessing.Manager().list()
+        # a shared list that keeps track of the currently running suites,
+        # a shared dictionary with the worker process of each group and the
+        # number and log files of its finished suites, and a shared list of
+        # all worker processes.
+        manager = multiprocessing.Manager()
+        shared_active_suites = manager.list()
+        shared_group_progress = manager.dict()
+        shared_worker_pids = manager.list()
         pool = multiprocessing.Pool(
             initializer=init_worker_process, 
-            initargs=(shared_suite_counter_object, shared_active_suites), 
+            initargs=(shared_suite_counter, shared_active_suites, shared_group_progress, shared_worker_pids),
             processes=options.jobs,
         )
 
@@ -684,14 +927,14 @@ def run():
         system_monitor = None
 
     # Run test job(s)
+    dead_worker_suites: list[str] = []
+    not_run_suites: list[str] = []
     if options.jobs == 1:
         tests_failed, logs = zip(*map(run_test_group, args))
     else:
         assert pool, "Pool must have been instantiated at this point"
-        # this get is a hack - see: https://stackoverflow.com/a/1408476/980025
-        # we use `async` + `get` in order to allow "Ctrl+C" to be handled correctly;
-        # otherwise it would not be possible to abort tests in progress
-        tests_failed, logs = zip(*pool.map_async(run_test_group, args, chunksize=1).get(999999))
+        group_results, dead_worker_suites, not_run_suites = run_test_groups_in_pool(pool, args)
+        tests_failed, logs = zip(*group_results)
         pool.close()
         print("Waiting for all processes to exit")
         pool.join()
@@ -713,8 +956,8 @@ def run():
     # before the log files are cleaned up
     test_failed_due_to_crash: bool = tests_failed and failed_due_to_crash(options, groups_segment)
 
-    for (group, _) in groups_segment:
-        for suite in options.tests[group]:
+    for (_, group_suites) in groups_segment:
+        for suite in group_suites:
             type(suite).log_files = logs_per_type[type(suite)]
             suite.cleanup(options)
 
@@ -728,6 +971,8 @@ def run():
         print("Some tests failed :( See the list of failed tests below and logs for details!")
 
     print_failed_tests(options)
+    print_numbered_list("Worker process died while running:", dead_worker_suites)
+    print_numbered_list("Did not run because the worker process died:", not_run_suites)
 
     if tests_failed:
         print_rerun_trace(options)

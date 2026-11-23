@@ -330,6 +330,25 @@ Should Set MEPC on Illegal Instruction
     ${mepc}=                        Execute Command     cpu MEPC
     Should Be Equal As Numbers      ${mepc}    0x4004
 
+Should Clear MTVAL On EBREAK And ECALL
+    Create Machine 32
+    Execute Command                 cpu MTVEC ${mtvec}
+    Execute Command                 cpu AssembleBlock ${mtvec} "j ."
+    Execute Command                 cpu AssembleBlock ${starting_pc} "ebreak"
+    Execute Command                 cpu AssembleBlock ${next_instruction} "ecall"
+
+    FOR    ${address}    ${expected_cause}    IN    ${starting_pc}    3    ${next_instruction}    11
+        Execute Command                 cpu PC ${address}
+        Execute Command                 cpu MTVAL 0x1234
+        Execute Command                 cpu Step
+
+        PC Should Be Equal              ${mtvec}
+        ${mcause}=                      Execute Command     cpu MCAUSE
+        Should Be Equal As Numbers      ${mcause}    ${expected_cause}
+        ${mtval}=                       Execute Command     cpu MTVAL
+        Should Be Equal As Numbers      ${mtval}    0
+    END
+
 Should Set MEPC on Illegal CSR access
     Create Machine 32
     Execute Command   cpu CSRValidation Full
@@ -495,3 +514,46 @@ Should Keep SEPC First Bit As Zero
     Execute Command                 cpu Step 2
     ${sepc}=                        Execute Command  cpu SEPC
     Should Be Equal As Numbers      ${sepc}    0xfe
+
+Should Not Read From Csr When CSRRW RD Is Zero
+    ${csr_handler}=                 Catenate  SEPARATOR=
+    ...  if request.IsRead:                                                  ${\n}${SPACE}
+    ...      cpu.DebugLog('CSR read!')                                       ${\n}
+    ...  elif request.IsWrite:                                               ${\n}${SPACE}
+    ...      cpu.DebugLog('CSR written!')
+
+    Create Machine 64
+    Create Log Tester               0
+    Register Failing Log String     CSR read!
+    Execute Command                 logLevel 0
+    Execute Command                 cpu RegisterCSRHandlerFromString 0x7c0 "${csr_handler}"
+    Execute Command                 cpu AssembleBlock ${starting_pc} "csrrwi x0, 0x7c0, 13"
+    Execute Command                 cpu Step 1
+    Wait For Log Entry              CSR written!
+
+Should Not Read From Csr When CSRRWI RD Is Zero
+    ${csr_handler}=                 Catenate  SEPARATOR=
+    ...  if request.IsRead:                                                  ${\n}${SPACE}
+    ...      cpu.DebugLog('CSR read!')                                       ${\n}
+    ...  elif request.IsWrite:                                               ${\n}${SPACE}
+    ...      cpu.DebugLog('CSR written!')
+
+    Create Machine 64
+    Create Log Tester               0
+    Register Failing Log String     CSR read!
+    Execute Command                 logLevel 0
+    Execute Command                 cpu RegisterCSRHandlerFromString 0x7c0 "${csr_handler}"
+    Execute Command                 cpu AssembleBlock ${starting_pc} "csrrw x0, 0x7c0, a0"
+    Execute Command                 cpu Step 1
+    Wait For Log Entry              CSR written!
+
+Should Ignore Writes To MENVCFG Bits Of Disabled Or Unsupported Extensions
+    ${assembly}=                    Catenate  SEPARATOR=\n
+    ...                             li a0, 0xffffffffffffffff
+    ...                             csrw menvcfg, a0
+    ...                             csrr a1, menvcfg
+    Create Machine 64
+    Execute Command                 cpu AssembleBlock ${starting_pc} """${assembly}"""
+    Execute Command                 cpu Step 3
+    ${menvcfg}=                     Execute Command  cpu GetRegister "a1"
+    Should Be Equal As Numbers      ${menvcfg}  0x07fffffcffffff02
