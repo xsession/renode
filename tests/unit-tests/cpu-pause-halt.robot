@@ -22,9 +22,9 @@ Create Machine
 
     Execute Command                 mach create
     IF  ${is_cortex_m}
-        Execute Command                 machine LoadPlatformDescription @platforms/cpus/renesas-r7fa8m1a.repl
+        Execute Command                 machine LoadPlatformDescription @platforms/cpus/renesas/renesas-r7fa8m1a.repl
     ELSE
-        Execute Command                 machine LoadPlatformDescription @platforms/cpus/a20.repl
+        Execute Command                 machine LoadPlatformDescription @platforms/cpus/allwinner/a20.repl
     END
 
     # Set reset handler address. Cortex-M reset vectors include the Thumb bit.

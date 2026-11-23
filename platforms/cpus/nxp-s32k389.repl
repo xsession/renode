@@ -1,4 +1,4 @@
-using "platforms/cpus/nxp-s32k388.repl"
+using "platforms/cpus/nxp/nxp-s32k388.repl"
 
 
 program_flash:

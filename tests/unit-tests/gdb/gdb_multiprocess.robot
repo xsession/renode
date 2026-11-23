@@ -47,7 +47,7 @@ Create IMXRT700
     ${x}=                           Download File  ${IMXRT700_CPU1_URL}
     Set Suite Variable              ${IMXRT700_CPU1_ELF}  ${x}
 
-    Execute Command                 i @platforms/boards/mimxrt700_evk.repl
+    Execute Command                 i @platforms/boards/nxp/mimxrt700_evk.repl
     ${x}=                           Catenate  SEPARATOR=${\n}
     ...                             macro reset
     ...                             """
@@ -63,7 +63,7 @@ Create IMXRT700
 
 *** Test Cases ***
 Should Start Gdb Server With Multiple Processes
-    Execute Command                 i @platforms/cpus/zynqmp.repl
+    Execute Command                 i @platforms/cpus/xilinx/zynqmp.repl
 
     Execute Command                 machine StartMultiprocessGdbServer ${GDB_REMOTE_PORT} [cluster0, cluster1]
     Check and Run Gdb               aarch64-zephyr-elf-gdb
@@ -119,7 +119,7 @@ Should Attach Another Process After Starting The First One
     Should Contain                  ${x}  Thread 2.1 "machine-0.cpu1" hit Breakpoint 1, main
 
 Should Attach To A Process Containing Halted CPUs
-    Execute Command                 i @platforms/cpus/zynqmp.repl
+    Execute Command                 i @platforms/cpus/xilinx/zynqmp.repl
     Execute Command                 machine StartMultiprocessGdbServer ${GDB_REMOTE_PORT} [cluster0, cluster1]
 
     ${elf_path}=                    Download File  ${ZYNQMP_PHILOSOPHERS_ELF}

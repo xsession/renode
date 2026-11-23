@@ -582,7 +582,7 @@ cd src/Infrastructure
 # Load the platform
 using sysbus
 mach create
-machine LoadPlatformDescription @platforms/cpus/atmega328p.repl
+machine LoadPlatformDescription @platforms/cpus/microchip/atmega328p.repl
 
 # Load a minimal binary (e.g. blink)
 sysbus LoadBinary @blink.bin 0x0

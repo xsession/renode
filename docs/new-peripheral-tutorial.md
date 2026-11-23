@@ -442,7 +442,7 @@ public class MyArch_SPI : IBytePeripheral, IKnownSize
 2. **Test in Renode console**:
    ```
    (monitor) mach create
-   (monitor) machine LoadPlatformDescription @platforms/cpus/atmega328p.repl
+   (monitor) machine LoadPlatformDescription @platforms/cpus/microchip/atmega328p.repl
    (monitor) sysbus ReadByte 0x8000C0   # Read UART register
    (monitor) sysbus WriteByte 0x8000C0 0x42   # Write to UART
    ```

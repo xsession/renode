@@ -1,5 +1,5 @@
 *** Variables ***
-${PLATFORM}                         platforms/boards/nucleo_h753zi.repl
+${PLATFORM}                         platforms/boards/st/nucleo_h753zi.repl
 ${BIN}                              https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-ina228.elf-s_759988-169383ab8780027b435f6d7ed4289188247949da
 ${UART}                             sysbus.usart3
 ${SENSOR}                           sysbus.i2c1.ina228

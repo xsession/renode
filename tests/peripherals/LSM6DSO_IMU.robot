@@ -1,5 +1,5 @@
 *** Variables ***
-${PLATFORM}                         platforms/boards/nucleo_h753zi.repl
+${PLATFORM}                         platforms/boards/st/nucleo_h753zi.repl
 ${ZEPHYR420_BIN}                    https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-samples_sensor_lsm6dso.elf-s_828372-b3da65fa9bf47012ff9f7b9206b2e73b392ca795
 ${ZEPHYR440_BIN}                    https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-samples_sensor_lsm6dso.elf-s_887312-c6fc10ddb76499abe31724ac569660f9c4d5c7d6
 ${ZEPHYR440_BIN_INTERRUPT}          https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-samples_sensor_lsm6dso_interrupt_mode.elf-s_971836-20670dec78ae8f0f730d95058d1485b2b7ab67cd

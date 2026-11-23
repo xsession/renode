@@ -20,7 +20,7 @@ Run Guest Program On Native Bus Handlers
 
     ${script}=                      Catenate  SEPARATOR=${\n}
     ...                             mach create "bus-handlers"
-    ...                             machine LoadPlatformDescription @platforms/cpus/cortex-a78.repl
+    ...                             machine LoadPlatformDescription @platforms/cpus/arm/cortex-a78.repl
     ...                             machine LoadPlatformDescriptionFromString "dut: Bus.ExternalControlBusPeripheral @ sysbus 0x10000000 { size: 0x1000 }"
     ...                             machine LoadPlatformDescriptionFromString "gpio: GPIOPort.ARM_AHB_GPIO @ sysbus 0x10001000"
     ...                             cpu AssembleBlock 0x40000000 """

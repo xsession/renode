@@ -1,4 +1,4 @@
-using "platforms/cpus/stm32h753.repl"
+using "platforms/cpus/st/stm32h753.repl"
 
 redRgbLed: Miscellaneous.LED @ gpioPortD 13
 

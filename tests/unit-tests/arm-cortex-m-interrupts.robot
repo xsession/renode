@@ -9,7 +9,7 @@ ${SYSTICK_RELOAD_VALUE}             10
 *** Keywords ***
 Create Machine
     Execute Command                 mach create
-    Execute Command                 machine LoadPlatformDescription @platforms/cpus/stm32f4.repl
+    Execute Command                 machine LoadPlatformDescription @platforms/cpus/st/stm32f4.repl
 
 Verify SysTick Working
     # Check if current value got updated to reload value

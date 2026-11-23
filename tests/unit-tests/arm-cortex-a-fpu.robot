@@ -8,7 +8,7 @@ ${OUT_FLOAT_REG}                        d0
 Create Machine
     Reset Emulation
     Execute Command                     mach create
-    Execute Command                     machine LoadPlatformDescription @platforms/cpus/cortex-a53-gicv3.repl
+    Execute Command                     machine LoadPlatformDescription @platforms/cpus/arm/cortex-a53-gicv3.repl
 
 Assemble Instructions
     [Arguments]                         ${instrs}  ${address}

@@ -9,7 +9,7 @@ ${CH0_CMP}                     0x18
 Create Machine
     Execute Command                 mach create
     Execute Command                 emulation SetGlobalAdvanceImmediately True
-    Execute Command                 machine LoadPlatformDescription @platforms/cpus/nxp-s32k388.repl
+    Execute Command                 machine LoadPlatformDescription @platforms/cpus/nxp/nxp-s32k388.repl
     Execute Command                 logLevel -1 stm0
     # These tests do not use the CPU's, so halt them for performance
     Execute Command                 cpu0 IsHalted True

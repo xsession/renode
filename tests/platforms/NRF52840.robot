@@ -9,7 +9,7 @@ ${STANDARD}=  SEPARATOR=
 
 ${BME_SENSOR_I2C}=  SEPARATOR=
 ...  """                                     ${\n}
-...  using "platforms/cpus/nrf52840.repl"    ${\n}
+...  using "platforms/cpus/nordic/nrf52840.repl"    ${\n}
 ...                                          ${\n}
 ...  bme280: I2C.BME280 @ twi0 0x76          ${\n}
 ...  """

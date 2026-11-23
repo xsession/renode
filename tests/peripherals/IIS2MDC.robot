@@ -1,6 +1,6 @@
 *** Variables ***
 ${UART}                             sysbus.usart2
-${BASE_REPL}                        platforms/cpus/stm32h753.repl
+${BASE_REPL}                        platforms/cpus/st/stm32h753.repl
 ${EXTRA_PLATFORM_DESC}              SEPARATOR=
 ...                                 """  ${\n}
 ...                                 iis2mdc: Sensors.IIS2MDC @ i2c1 0x1e  ${\n}

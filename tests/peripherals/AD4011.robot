@@ -2,7 +2,7 @@
 ${REFERENCE_VOLTAGE}               4.82
 ${RESOLUTION_BITS}                 18
 ${PLATFORM}                        SEPARATOR=${\n}
-...  using "platforms/cpus/stm32f4.repl"  # The specific platform doesn't matter - we just need something with SPI to connect the ADC to
+...  using "platforms/cpus/st/stm32f4.repl"  # The specific platform doesn't matter - we just need something with SPI to connect the ADC to
 ...  adc: Analog.AD4011_ADC @ spi1 { referenceVoltage: ${REFERENCE_VOLTAGE} }
 ${MUX_CHANNEL_COUNT}               16
 ${MUX_ADDRESS_BITS}                4

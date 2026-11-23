@@ -53,7 +53,7 @@ Configure MPU Region
 Machine Setup With PRIVDEFENA Set To
     [Arguments]                     ${PRIVDEFENA}
     Execute Command                 mach create
-    Execute Command                 machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl
+    Execute Command                 machine LoadPlatformDescription @platforms/boards/st/stm32f4_discovery-kit.repl
     Execute Command                 nvic WriteDoubleWord ${NVIC_MPU_REG} 0x0
     Configure MPU Region            0  0x08000000  WIDTH=15  AP=3  C=1
     Execute Command                 nvic WriteDoubleWord ${NVIC_MPU_REG} 0x1
@@ -117,7 +117,7 @@ Privileged Access Faults Without Region When PRIVDEFENA Is Not Set
 
 Small Region Inside A Page Covered By A Large Region Should Still Fault
     Execute Command                 mach create
-    Execute Command                 machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl
+    Execute Command                 machine LoadPlatformDescription @platforms/boards/st/stm32f4_discovery-kit.repl
     Configure MPU Region            0  0x00000000  WIDTH=31  AP=3
     Configure MPU Region            1  0x20001020  WIDTH=4  AP=0
     Execute Command                 nvic WriteDoubleWord ${NVIC_MPU_CTRL} 0x1

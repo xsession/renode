@@ -1,5 +1,5 @@
 *** Variables ***
-${PLATFORM}                         platforms/boards/nucleo_h753zi.repl
+${PLATFORM}                         platforms/boards/st/nucleo_h753zi.repl
 ${ZEPHYR420_BIN}                    @https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-samples_sensor_pressure_polling.elf-s_794076-b36b2685743abaf24da564d8fc5152ae2dcbb344
 ${ZEPHYR440_BIN}                    @https://dl.antmicro.com/projects/renode/nucleo_h753zi--zephyr-samples_sensor_pressure_polling.elf-s_833608-f8b3cc7af3205f8ab2d322ed79eef4f3324b81b0
 ${UART}                             sysbus.usart3

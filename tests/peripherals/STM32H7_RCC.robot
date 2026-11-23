@@ -7,19 +7,19 @@ ${HSI_64}                           ${PROJECT_URL}/nucleo_h753zi--zephyr-tests_c
 ${PLL_CSI_96}                       ${PROJECT_URL}/nucleo_h753zi--zephyr-tests_clock_configuration_sysclksrc_pll_csi_96.elf-s_922884-cfefb1c0aa8bdce3289891d6ec216ef1d082b3ff
 ${PLL_HSE_96}                       ${PROJECT_URL}/nucleo_h753zi--zephyr-tests_clock_configuration_sysclksrc_pll_hse_96.elf-s_924744-603d48ba2b5856903d77d16ef39b8af64130ba22
 ${PLL_HSI_96}                       ${PROJECT_URL}/nucleo_h753zi--zephyr-tests_clock_configuration_sysclksrc_pll_hsi_96.elf-s_923636-36f26b10dfdb6d566ebf3d8a53344397c5eb3e1e
-${PLATFORM}                         platforms/boards/nucleo_h753zi.repl
+${PLATFORM}                         platforms/boards/st/nucleo_h753zi.repl
 ${UART}                             sysbus.usart3
 
 *** Keywords ***
 Create Machine
     [Arguments]                     ${binary}
     Execute Command                 mach create
-    Execute Command                 machine LoadPlatformDescription @platforms/cpus/stm32h743.repl
+    Execute Command                 machine LoadPlatformDescription @platforms/cpus/st/stm32h743.repl
     Execute Command                 sysbus LoadELF @${binary}
 
 Create Simple Machine
     Execute Command                 mach create
-    Execute Command                 machine LoadPlatformDescription @platforms/cpus/stm32h743.repl
+    Execute Command                 machine LoadPlatformDescription @platforms/cpus/st/stm32h743.repl
 
 *** Test Cases ***
 Should Pass Zephyr stm32_clock_configuration/stm32h7_core Test Suite With CSI 4

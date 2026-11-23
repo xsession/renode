@@ -3,7 +3,7 @@ ${URI}                              @https://dl.antmicro.com/projects/renode
 ${VMLINUX}                          ${URI}/zynq-interface-tests-vmlinux-s_14142952-ab5cd7445f31414fcbf8c79d49d737c669034ef2
 ${ROOTFS}                           ${URI}/zynq--interface-tests-rootfs.ext2-s_16777216-191638e3b3832a81bebd21d555f67bf3a4d7882a
 ${DTB}                              ${URI}/zynq-interface-tests-gem0.dtb-s_11724-f0dec8ffadea47891dfe2441215401f09f7242fa
-${PLATFORM_REPL}                    @tests/platforms/ArmExperimental/zedboard.repl
+${PLATFORM_REPL}                    @tests/platforms/boards/digilent/zedboard.repl
 ${PROMPT}                           \#${SPACE}
 
 *** Keywords ***

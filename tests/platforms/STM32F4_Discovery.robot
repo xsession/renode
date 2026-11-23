@@ -18,7 +18,7 @@ PWM Capture
     [Arguments]                      ${bin}
 
     Execute Command                  mach create
-    Execute Command                  machine LoadPlatformDescription @platforms/cpus/stm32f4.repl
+    Execute Command                  machine LoadPlatformDescription @platforms/cpus/st/stm32f4.repl
     Execute Command                  sysbus LoadELF ${bin}
     Execute Command                  showAnalyzer sysbus.usart2
     Create Terminal Tester           sysbus.usart2
@@ -43,7 +43,7 @@ PWM Capture Four Channel Capture Support
 
 Quadrature Decoder
     Execute Command                  mach create
-    Execute Command                  machine LoadPlatformDescription @platforms/cpus/stm32f4.repl
+    Execute Command                  machine LoadPlatformDescription @platforms/cpus/st/stm32f4.repl
     Execute Command                  sysbus LoadELF @https://dl.antmicro.com/projects/renode/stm32f4disco-qdec.elf-s_728468-c521785d34d4e4afd660947f14dd6123972a7ff8
     Execute Command                  showAnalyzer sysbus.usart2
     Create Terminal Tester           sysbus.usart2
@@ -219,7 +219,7 @@ Should Clear FAULTMASK On Exception Exit
 
 Should Not Crash On RTC Writes
     Execute Command         mach create
-    Execute Command         machine LoadPlatformDescription @platforms/cpus/stm32f4.repl
+    Execute Command         machine LoadPlatformDescription @platforms/cpus/st/stm32f4.repl
     Execute Command         sysbus LoadELF @https://dl.antmicro.com/projects/renode/stm32f4disco-rtc-modified-test.elf-s_537004-32b7284e794fd3ff5398ae120d77fabe7b0f832f
     Create Terminal Tester  sysbus.usart2
 

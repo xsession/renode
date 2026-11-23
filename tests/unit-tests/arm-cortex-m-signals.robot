@@ -121,7 +121,7 @@ Emulation Reset Should Halt CPU When CPU Wait Signal Set
 
     Execute Command                 mach create
     # Define a platform that has CpuWaitSignal set already in the cpu's init block.
-    ${base_platform}=               Get File  ${CURDIR}/../../platforms/cpus/renesas-r7fa8m1a.repl
+    ${base_platform}=               Get File  ${CURDIR}/../../platforms/cpus/renesas/renesas-r7fa8m1a.repl
     ${platform}=                    Catenate  SEPARATOR=${\n}
     ...                             ${base_platform}
     ...                             cpu: { isCpuWaitSignalSet: true }
@@ -137,7 +137,7 @@ Emulation Reset Should Halt CPU When CPU Wait Signal Set
     Should Be Equal                 ${is_halted_after}  True  CPU should have been halted by the CpuWaitSignal but IsHalted=${is_halted_after}
 
 Should Stop NVIC SysTick and DWT CycleCounter When Not Clocked
-    Execute Command                 i @platforms/cpus/atsamd51g19a.repl
+    Execute Command                 i @platforms/cpus/microchip/atsamd51g19a.repl
     ${SOME_BINARY}=                 Set Variable  @https://dl.antmicro.com/projects/renode/adafruit_itsybitsy_m4_express-zephyr-shell_module.elf-s_1174688-96ba3690738a878b9f1d47e5ac677592a42c9040
     Execute Command                 sysbus LoadELF @${SOME_BINARY}
 
@@ -204,7 +204,7 @@ Should Stop NVIC SysTick and DWT CycleCounter When Not Clocked
     Should Not Be Equal             ${CycleCounter3}  ${CycleCounter4}
 
 Should Persist Clocked State For Cortex-M Complex On Reset
-    Execute Command                 i @platforms/cpus/atsamd51g19a.repl
+    Execute Command                 i @platforms/cpus/microchip/atsamd51g19a.repl
     ${SOME_BINARY}=                 Set Variable  @https://dl.antmicro.com/projects/renode/adafruit_itsybitsy_m4_express-zephyr-shell_module.elf-s_1174688-96ba3690738a878b9f1d47e5ac677592a42c9040
     Execute Command                 sysbus LoadELF @${SOME_BINARY}
 
