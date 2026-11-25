@@ -1,0 +1,6 @@
+# Run a CPU test firmware in Renode: set $prog before including, e.g.
+#   $prog=@tools/c2000/tests/cpu/out/cpu_int.out; include @tools/c2000/tests/cpu/cpu_renode.resc
+mach create "c28"
+machine LoadPlatformDescription $ORIGIN/cpu_only.repl
+cpu LoadTIProgram $prog
+emulation RunFor "1"
