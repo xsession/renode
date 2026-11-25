@@ -1,0 +1,24 @@
+// Body-contour board: dsPIC30F5011, 10 MHz external clock, ECIO_PLL8 -> Fcy 20 MHz
+// (TMR2 period 66 -> 303 kHz IR LED modulation).
+using "platforms/cpus/microchip/dspic30f5011.repl"
+
+system:
+    cpuFrequency: 20000000
+
+timer1:
+    frequency: 20000000
+
+timer23:
+    frequency: 20000000
+
+timer45:
+    frequency: 20000000
+
+uart1:
+    frequency: 20000000
+
+uart2:
+    frequency: 20000000
+
+adc:
+    frequency: 20000000

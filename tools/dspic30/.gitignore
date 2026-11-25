@@ -1,0 +1,5 @@
+d30run
+*.o
+*.elf
+*.hex
+tests/*/out/

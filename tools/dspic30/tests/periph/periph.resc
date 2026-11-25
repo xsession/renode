@@ -1,0 +1,24 @@
+mach create "t1"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic30f5011.repl
+sysbus LoadBinary $ORIGIN/out/timer1_irq_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/timer1_irq_f80000.bin 0x2f00000
+emulation RunFor "0.01"
+echo "timer1_irq: loops ticks (expect ticks ~ 0.01*30e6/1001 = 300)"
+sysbus ReadWord 0x00000800
+sysbus ReadWord 0x00000802
+mach create "u1"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic30f5011.repl
+sysbus LoadBinary $ORIGIN/out/uart_hello_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/uart_hello_f80000.bin 0x2f00000
+uart1 CreateFileBackend $ORIGIN/out/uart1.txt true
+emulation RunFor "0.02"
+uart1 WriteChar 0x61
+uart1 WriteChar 0x62
+uart1 WriteChar 0x63
+emulation RunFor "0.02"
+echo "uart_hello: ticks (expect ~40) echoed (expect 3) LATD"
+sysbus ReadWord 0x00000800
+sysbus ReadWord 0x00000802
+sysbus ReadWord 0x2D6
+portd GetGPIOs
+quit

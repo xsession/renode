@@ -1,0 +1,39 @@
+mach create "p"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic30f5011.repl
+machine LoadPlatformDescription $ORIGIN/wire.repl
+emulation CreateCANHub "canHub"
+connector Connect sysbus.can1 canHub
+connector Connect sysbus.can2 canHub
+sysbus LoadBinary $ORIGIN/out/periph_all_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph_all_7ffc00.bin 0x1fff800
+sysbus LoadBinary $ORIGIN/out/periph_all_f80000.bin 0x2f00000
+adc SetVoltage 1250000 3
+emulation RunFor "0.05"
+echo "RESULTS"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA02
+sysbus ReadWord 0xA04
+sysbus ReadWord 0xA06
+sysbus ReadWord 0xA08
+sysbus ReadWord 0xA0A
+sysbus ReadWord 0xA0C
+sysbus ReadWord 0xA0E
+sysbus ReadWord 0xA10
+sysbus ReadWord 0xA12
+sysbus ReadWord 0xA14
+sysbus ReadWord 0xA16
+sysbus ReadWord 0xA18
+sysbus ReadWord 0xA1A
+sysbus ReadWord 0xA1C
+sysbus ReadWord 0xA1E
+sysbus ReadWord 0xA20
+sysbus ReadWord 0xA22
+sysbus ReadWord 0xA24
+sysbus ReadWord 0xA26
+sysbus ReadWord 0xA28
+sysbus ReadWord 0xA2A
+echo "OC1"
+oc1 DutyCycle
+oc1 PwmFrequency
+cpu PC
+quit

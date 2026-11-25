@@ -1,120 +1,176 @@
-// dsPIC30F5011 platform description
-// Microchip dsPIC30F5011 — 16-bit DSP/MCU (dsPIC30 family)
-// Reference: DS70082, dsPIC30F5011/5013 Data Sheet
+// Microchip dsPIC30F5011 (DS70116): 16-bit DSC, 66 KB flash, 4 KB RAM, 1 KB data EEPROM.
 //
-// Memory map (16-bit data space, byte addresses):
-//   0x0000–0x07FF  SFR region (2 KB)
-//   0x0800–0x17FF  Data RAM (4 KB: X-data + Y-data combined)
-//   0x7FFC00       Configuration registers
+// Bus layout (see dsPIC33.cs): data space at 0x0000-0xFFFF (SFRs below 0x0800, RAM 0x0800-0x17FF);
+// program word at ISA address a at 0x01000000 + 2*a, 4 bytes per instruction as in XC16 HEX files
+// (load with `sysbus LoadBinary` of the hex2prog.py images, or LoadHEX with an offset).
+// The core registers 0x0000-0x0053 and INTCON1 (0x0080) are inside the CPU.
 //
-// Program memory (24-bit word-addressed):
-//   0x000000–0x00ABFF  Program Flash (66 KB, 22K instruction words)
-//   0x7FF000–0x7FFFFF  Device configuration
-//
-// dsPIC30 shares the dsPIC33 tlib instruction set core.
+// Interrupt sources (vector order, intc inputs): 0 INT0, 1 IC1, 2 OC1, 3 T1, 4 IC2, 5 OC2, 6 T2, 7 T3,
+// 8 SPI1, 9 U1RX, 10 U1TX, 11 ADC, 12 NVM, 13 SI2C, 14 MI2C, 15 CN, 16 INT1, 17 IC7, 18 IC8,
+// 19 OC3, 20 OC4, 21 T4, 22 T5, 23 INT2, 24 U2RX, 25 U2TX, 26 SPI2, 27 C1, 28 IC3, 29 IC4,
+// 30 IC5, 31 IC6, 32 OC5, 33 OC6, 34 OC7, 35 OC8, 36 INT3, 37 INT4, 38 C2, 41 DCI.
+// INT0-INT4 pins: intc inputs 64-68 (RF6, RD8, RD9, RD10, RD11).
 
-cpu: CPU.DSPIC33 @ sysbus
+cpu: CPU.dsPIC33 @ sysbus
     cpuType: "dspic30f5011"
 
-// ---- Program Flash ----
-// NOTE: dsPIC30F is Harvard architecture. Program memory mapped at 0x100000
-// to avoid overlap with data-space SFR/SRAM on the flat sysbus.
-flash: Memory.MappedMemory @ sysbus 0x100000
-    size: 0x00AC00    // 66 KB program flash (phantom-byte model)
+ram: Memory.MappedMemory @ sysbus 0x0800
+    size: 0x1000
 
-// ---- Data RAM ----
-ram: Memory.MappedMemory @ sysbus 0x001000
-    size: 0x001000    // 4 KB data RAM (page-aligned)
+flash: Memory.MappedMemory @ sysbus 0x01000000
+    size: 0x16000
 
-// ---- UART1 (U1) ----
-// SFR: UxMODE at 0x020C (dsPIC30F5011)
-uart1: UART.dsPIC30_UART @ sysbus <0x00020C, +0x0A>
-    -> cpu@0
+// data EEPROM: ISA 0x7FFC00-0x7FFFFE
+eeprom: Memory.MappedMemory @ sysbus 0x01FFF800
+    size: 0x800
 
-// ---- UART2 (U2) ----
-// SFR: U2MODE at 0x0216
-uart2: UART.dsPIC30_UART @ sysbus <0x000216, +0x0A>
-    -> cpu@0
+// configuration words: ISA 0xF80000-0xF8000E
+config: Memory.MappedMemory @ sysbus 0x02F00000
+    size: 0x400
 
-// ---- SPI1 ----
-// SFR: SPI1STAT at 0x0220
-spi1: SPI.dsPIC30_SPI @ sysbus <0x000220, +0x06>
-    -> cpu@0
+intc: dsPIC30.dsPIC30_InterruptController @ sysbus 0x0082
+    cpu: cpu
+    IRQ -> cpu@0
 
-// ---- SPI2 ----
-// SFR: SPI2STAT at 0x0226
-spi2: SPI.dsPIC30_SPI @ sysbus <0x000226, +0x06>
-    -> cpu@0
+system: dsPIC30.dsPIC30_SystemControl @ sysbus 0x0740
+    cpu: cpu
+    cpuFrequency: 30000000
+    IRQ -> intc@12
 
-// ---- I2C ----
-// SFR: I2CRCV at 0x0230
-i2c: I2C.dsPIC30_I2C @ sysbus <0x000230, +0x0C>
-    -> cpu@0
+cn: dsPIC30.dsPIC30_ChangeNotification @ sysbus 0x00C0
+    IRQ -> intc@15
 
-// ---- Timer1 (Type A) ----
-// SFR: TMR1 at 0x0100
-timer1: Timers.dsPIC30_Timer @ sysbus <0x000100, +0x06>
-    baseFrequency: 30000000
-    -> cpu@0
+timer1: dsPIC30.dsPIC30_Timer1 @ sysbus 0x0100
+    frequency: 30000000
+    IRQ -> intc@3
 
-// ---- Timer2 (Type B) ----
-// SFR: TMR2 at 0x0106
-timer2: Timers.dsPIC30_Timer @ sysbus <0x000106, +0x04>
-    baseFrequency: 30000000
-    -> cpu@0
+timer23: dsPIC30.dsPIC30_TimerPair @ sysbus 0x0106
+    frequency: 30000000
+    name: "timer23"
+    [0, 1] -> intc@[6, 7]
 
-// ---- Timer3 (Type B) ----
-// SFR: TMR3 at 0x010A
-timer3: Timers.dsPIC30_Timer @ sysbus <0x00010A, +0x04>
-    baseFrequency: 30000000
-    -> cpu@0
+timer45: dsPIC30.dsPIC30_TimerPair @ sysbus 0x0114
+    frequency: 30000000
+    name: "timer45"
+    [0, 1] -> intc@[21, 22]
 
-// ---- Timer4 (Type B) ----
-timer4: Timers.dsPIC30_Timer @ sysbus <0x000110, +0x04>
-    baseFrequency: 30000000
-    -> cpu@0
+uart1: dsPIC30.dsPIC30_UART @ sysbus 0x020C
+    frequency: 30000000
+    RxIRQ -> intc@9
+    TxIRQ -> intc@10
 
-// ---- Timer5 (Type B) ----
-timer5: Timers.dsPIC30_Timer @ sysbus <0x000116, +0x04>
-    baseFrequency: 30000000
-    -> cpu@0
+uart2: dsPIC30.dsPIC30_UART @ sysbus 0x0216
+    frequency: 30000000
+    RxIRQ -> intc@24
+    TxIRQ -> intc@25
 
-// ---- ADC (10-bit) ----
-// SFR: ADCON1 at 0x02A0
-adc: Analog.dsPIC30_ADC @ sysbus <0x0002A0, +0x20>
-    -> cpu@0
+portb: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02C6
+    changeNotification: cn
+    cnMap: "0:2,1:3,2:4,3:5,4:6,5:7,15:12"
 
-// ---- GPIO Port B ----
-// SFR: TRISB at 0x02C6
-gpio_portb: GPIOPort.dsPIC30_GPIO @ sysbus <0x0002C6, +0x06>
-    -> cpu@0
+portc: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02CC
+    implementedPins: 0xE006
+    changeNotification: cn
+    cnMap: "13:1,14:0"
 
-// ---- GPIO Port C ----
-// SFR: TRISC at 0x02CC
-gpio_portc: GPIOPort.dsPIC30_GPIO @ sysbus <0x0002CC, +0x06>
-    -> cpu@0
+portd: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02D2
+    implementedPins: 0x0FFF
+    changeNotification: cn
+    cnMap: "4:13,5:14,6:15,7:16"
 
-// ---- GPIO Port D ----
-// SFR: TRISD at 0x02D2
-gpio_portd: GPIOPort.dsPIC30_GPIO @ sysbus <0x0002D2, +0x06>
-    -> cpu@0
+portf: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02DE
+    implementedPins: 0x007F
+    changeNotification: cn
+    cnMap: "4:17,5:18"
 
-// ---- GPIO Port F ----
-// SFR: TRISF at 0x02DE
-gpio_portf: GPIOPort.dsPIC30_GPIO @ sysbus <0x0002DE, +0x06>
-    -> cpu@0
+portg: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02E4
+    implementedPins: 0xF3CF
+    changeNotification: cn
+    cnMap: "6:8,7:9,8:10,9:11"
 
-// ---- CAN1 (CAN 2.0B module) ----
-// SFR: C1RXF0SID at 0x0300
-can1: CAN.dsPIC30_CAN @ sysbus <0x000300, +0x90>
-    -> cpu@0
+// Output compare OC1-OC8 (pins RD0-RD7; OCFA fault on RB6 -> GPIO input 0 of oc1-oc4, OCFB on RB15 -> oc5-oc8)
+oc1: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0180
+    timer: timer23
+    name: "oc1"
+    IRQ -> intc@2
+oc2: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0186
+    timer: timer23
+    name: "oc2"
+    IRQ -> intc@5
+oc3: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x018C
+    timer: timer23
+    name: "oc3"
+    IRQ -> intc@19
+oc4: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0192
+    timer: timer23
+    name: "oc4"
+    IRQ -> intc@20
+oc5: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0198
+    timer: timer23
+    name: "oc5"
+    IRQ -> intc@32
+oc6: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x019E
+    timer: timer23
+    name: "oc6"
+    IRQ -> intc@33
+oc7: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x01A4
+    timer: timer23
+    name: "oc7"
+    IRQ -> intc@34
+oc8: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x01AA
+    timer: timer23
+    name: "oc8"
+    IRQ -> intc@35
 
-// ---- Watchdog Timer ----
-wdt: Timers.dsPIC30_WDT @ sysbus <0x000900, +0x02>
-    -> cpu@0
+// Input capture IC1-IC8 (pins RD8-RD11, RD4, RD5, RB4, RB5): GPIO input 0
+ic1: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0140
+    timer: timer23
+    IRQ -> intc@1
+ic2: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0144
+    timer: timer23
+    IRQ -> intc@4
+ic3: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0148
+    timer: timer23
+    IRQ -> intc@28
+ic4: dsPIC30.dsPIC30_InputCapture @ sysbus 0x014C
+    timer: timer23
+    IRQ -> intc@29
+ic5: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0150
+    timer: timer23
+    IRQ -> intc@30
+ic6: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0154
+    timer: timer23
+    IRQ -> intc@31
+ic7: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0158
+    timer: timer23
+    IRQ -> intc@17
+ic8: dsPIC30.dsPIC30_InputCapture @ sysbus 0x015C
+    timer: timer23
+    IRQ -> intc@18
 
-// ---- PWM Module (4 channels) ----
-// SFR: OC1 output compare base
-pwm: Timers.dsPIC30_PWM @ sysbus <0x000180, +0x18>
-    channels: 4
-    -> cpu@0
+// 12-bit ADC, AN0-AN15 (IADC channels in microvolts)
+adc: dsPIC30.dsPIC30_ADC12 @ sysbus 0x0280
+    frequency: 30000000
+    referenceVoltage: 5.0
+    timer: timer23
+    IRQ -> intc@11
+
+spi1: dsPIC30.dsPIC30_SPI @ sysbus 0x0220
+    IRQ -> intc@8
+
+spi2: dsPIC30.dsPIC30_SPI @ sysbus 0x0226
+    IRQ -> intc@26
+
+i2c: dsPIC30.dsPIC30_I2C @ sysbus 0x0200
+    MasterIRQ -> intc@14
+    SlaveIRQ -> intc@13
+
+can1: dsPIC30.dsPIC30_CAN @ sysbus 0x0300
+    IRQ -> intc@27
+
+can2: dsPIC30.dsPIC30_CAN @ sysbus 0x03C0
+    IRQ -> intc@38
+
+// DCI (codec interface) registers are kept but not modelled
+dci: Memory.ArrayMemory @ sysbus 0x0240
+    size: 0x20

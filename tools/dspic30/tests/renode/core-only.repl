@@ -1,0 +1,9 @@
+// dsPIC30F5011 core only: CPU, data RAM, program flash (smoke tests of the core in Renode)
+cpu: CPU.dsPIC33 @ sysbus
+    cpuType: "dspic30f5011"
+
+ram: Memory.MappedMemory @ sysbus 0x0800
+    size: 0x1000
+
+flash: Memory.MappedMemory @ sysbus 0x01000000
+    size: 0x16000

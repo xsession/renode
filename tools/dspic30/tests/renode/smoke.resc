@@ -1,0 +1,14 @@
+mach create "dspic"
+machine LoadPlatformDescription $ORIGIN/core-only.repl
+sysbus LoadBinary $ORIGIN/out/smoke_000000.bin 0x1000000
+emulation RunFor "0.5"
+echo "PC"
+cpu PC
+echo "results"
+sysbus ReadWord 0x900
+sysbus ReadWord 0x902
+sysbus ReadWord 0x904
+sysbus ReadWord 0x906
+sysbus ReadWord 0x920
+cpu ExecutedInstructions
+quit
