@@ -1,0 +1,26 @@
+# MSPM0C1104 (LP-MSPM0C1104; the C1103 platform with 16 KB flash) SDK examples:
+# example | board | platform | seconds | checks   (see examples_g3507.txt)
+# (the ADC examples run at 10-bit resolution: 2.5 V of 3.3 V reads 0x307)
+gpio_toggle_output | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 1.2 | toggles:GPIO_LEDS_USER_LED_1>=3 nofault
+crc_calculate_checksum | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+dma_block_transfer | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | var:gVerifyResult=1 pin:GPIO_LEDS_USER_LED_1=0
+spi_controller_internal_loopback_poll | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.01 | var:gRxData=1
+adc12_single_conversion | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_2.5 pin:GPIO_LEDS_USER_LED_1=0 var:gAdcResult=0x307
+adc12_single_conversion_vref_internal | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_2.0 pin:GPIO_LEDS_USER_LED_1=0
+adc12_window_comparator | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_3.0 pin:GPIO_LEDS_USER_LED_1=0
+adc12_monitor_supply | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+adc12_max_freq_dma | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_1.0 var:gCheckADC=1
+timx_timer_mode_periodic_sleep | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 1.6 | toggles:GPIO_LEDS_USER_LED_1>=3 nofault
+tima_timer_mode_periodic_repeat_count | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 4.5 | toggles:GPIO_LEDS_USER_LED_1>=2 nofault
+timx_timer_mode_capture_duty_and_period | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.2 | var:pwmPeriod!=0 var:pwmDuty!=0 wire:PA0->PA23
+wwdt_interval_timer_lfosc_standby | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 3 | toggles:GPIO_LEDS_USER_LED_1>=3 nofault
+wwdt_window_mode_periodic_reset | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 3 | toggles:GPIO_LEDS_USER_LED_1>=1 nofault
+flashctl_blank_verify | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 1.2 | var:gErrorType=0 toggles:GPIO_LEDS_USER_LED_1>=2
+flashctl_dynamic_memory_protection | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 1.2 | var:gErrorType=0 toggles:GPIO_LEDS_USER_LED_1>=2
+flashctl_multiple_size_write | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.1 | var:gCmdStatus=3 pin:GPIO_LEDS_USER_LED_1=0
+flashctl_multiple_size_read_verify | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.1 | var:gErrorType=0
+flashctl_nonmain_memory_write | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 1.2 | toggles:GPIO_LEDS_USER_LED_1>=2 nofault
+sysctl_frequency_clock_counter | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+uart_rw_multibyte_fifo_poll | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | uart:uart0~MSP!
+tima_timer_mode_pwm_dead_band | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.5 | toggles:PA2>=50 toggles:PA4>=50 toggles:PA6>=50 nofault
+adc12_14bit_resolution | LP_MSPM0C1104 | platforms/boards/ti/lp_mspm0c1104.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_2.5 var:gCheckADC=1

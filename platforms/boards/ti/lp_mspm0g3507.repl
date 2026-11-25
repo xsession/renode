@@ -1,17 +1,23 @@
-// TI LP-MSPM0G3507 — MSPM0G3507 LaunchPad
-// Cortex-M0+ @ 80 MHz, 128 KB Flash, 32 KB SRAM, 2× CAN-FD
-// 1 user LED (PA0), 2 user buttons (S1/PA18, S2/PB21)
-// XDS110 on-board debug probe, 2× BoosterPack headers
+// TI LP-MSPM0G3507 LaunchPad: LED1 PA0, RGB LED2 PB22 (blue) / PB26 (red) / PB27 (green),
+// buttons S1 PA18 (active high), S2 PB21 (active low, pull-up). Pins are iomux numbers
+// (PA n = n, PB n = 32 + n).
 
 using "platforms/cpus/ti/mspm0g3507.repl"
 
-gpioA:
-    0 -> userLed@0
+led1: Miscellaneous.LED @ iomux 0
+led2blue: Miscellaneous.LED @ iomux 54
+led2red: Miscellaneous.LED @ iomux 58
+led2green: Miscellaneous.LED @ iomux 59
 
-userLed: Miscellaneous.LED @ gpioA 0
+iomux:
+    0 -> led1@0
+    54 -> led2blue@0
+    58 -> led2red@0
+    59 -> led2green@0
 
-s1: Miscellaneous.Button @ gpioA
-    -> gpioA@18
+s1: Miscellaneous.Button @ iomux 18
+    -> iomux@18
 
-s2: Miscellaneous.Button @ gpioB
-    -> gpioB@21
+s2: Miscellaneous.Button @ iomux 53
+    invert: true
+    -> iomux@53

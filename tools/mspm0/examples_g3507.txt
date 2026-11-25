@@ -1,0 +1,41 @@
+# MSPM0G3507 SDK examples: example | board | platform | seconds | checks
+# (examples ending in __BKPT(0) take a HardFault there without a debugger, as on the device:
+#  they are checked by their results, not with nofault)
+gpio_toggle_output | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 1.2 | toggles:GPIO_LEDS_USER_LED_1>=3 nofault
+uart_internal_loopback_standby_restore | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.3 | toggles:GPIO_LEDS_USER_LED_1>=5 nofault
+timx_timer_mode_periodic_sleep | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 1.6 | toggles:GPIO_LEDS_USER_LED_1>=3 nofault
+tima_timer_mode_periodic_repeat_count | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 4.5 | toggles:GPIO_LEDS_USER_LED_1>=2 nofault
+timx_timer_mode_capture_duty_and_period | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | var:pwmPeriod=999 var:pwmDuty=49 wire:PB15->PA12
+spi_controller_internal_loopback_poll | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.01 | var:gRxData=1 var:gTxData=1
+dma_block_transfer | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gVerifyResult=1 pin:GPIO_LEDS_USER_LED_1=0
+dma_fill_data | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gVerifyResult=1 pin:GPIO_LEDS_USER_LED_1=0
+dma_table_transfer | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gVerifyResult=1 pin:GPIO_LEDS_USER_LED_1=0
+uart_tx_multibyte_fifo_dma_interrupts | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | pin:GPIO_LEDS_USER_LED_1=0 var:gDMADone=1
+spi_controller_fifo_dma_interrupts | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | var:gDMARXDataTransferred=1 nofault
+crc_calculate_checksum | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+crc_calculate_checksum_dma | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+mathacl_mpy_div_op | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+mathacl_trig_op | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+trng_sample | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | pin:GPIO_LEDS_USER_LED_1=0
+aes_cbc_256_enc_dec | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gCorrectResults=1 pin:GPIO_LEDS_USER_LED_1=0
+aes_ofb_128_encrypt | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gCorrectResults=1 pin:GPIO_LEDS_USER_LED_1=0
+aes_cfb_256_decrypt | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gCorrectResults=1 pin:GPIO_LEDS_USER_LED_1=0
+wwdt_interval_timer_lfosc_standby | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 3 | toggles:GPIO_LEDS_USER_LED_1>=3 nofault
+rtc_calendar_alarm_standby | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 70 | toggles:GPIO_LEDS_USER_LED_1>=3 var:gAlarmTriggered=1
+wwdt_window_mode_periodic_reset | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 3 | toggles:GPIO_LEDS_USER_LED_1>=1 nofault
+adc12_single_conversion | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_2.5 pin:GPIO_LEDS_USER_LED_1=0 var:gAdcResult=0xC1E
+adc12_window_comparator | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | at:0:adc0_SetChannelVoltage_2_3.0 pin:GPIO_LEDS_USER_LED_1=0
+adc12_monitor_supply | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | pin:GPIO_LEDS_USER_LED_1=0
+adc12_internal_temp_sensor_mathacl | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | float:gTemperatureDegC=25~3
+adc12_max_freq_dma | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | at:0:adc0_SetChannelVoltage_4_1.0 var:gCheckADC=1
+comp_lp_dac_vref_internal | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | at:0.01:comp0_SetInputVoltage_0_true_3.0 pin:GPIO_LEDS_USER_LED_1=0
+mcan_loopback | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.2 | var:gMsgCount!=0 var:gError=0 pin:GPIO_LEDS_USER_LED_1=0 pin:GPIO_LEDS_USER_TEST=0
+# FLASHCTL: program/erase/verify, dynamic protection, ECC (the F021 code); error injection stops at
+# its first __BKPT (HardFault without a debugger) after the single-error read
+flashctl_blank_verify | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | var:gErrorType=0 toggles:GPIO_LEDS_USER_LED_1>=2
+flashctl_dynamic_memory_protection | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 1.2 | var:gErrorType=0 toggles:GPIO_LEDS_USER_LED_1>=2
+flashctl_multiple_size_write | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | var:gErrorType=0 toggles:GPIO_LEDS_USER_LED_1>=2
+flashctl_multiple_size_read_verify | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | var:gErrorType=0
+flashctl_program_with_ecc | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | var:gErrorType=0 toggles:GPIO_LEDS_USER_LED_1>=2
+flashctl_nonmain_memory_write | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.1 | toggles:GPIO_LEDS_USER_LED_1>=2 nofault
+flashctl_ecc_error_injection | LP_MSPM0G3507 | platforms/cpus/ti/mspm0g3507.repl | 0.05 | var:gECCCode=0xD5 var:gUncorrectedData=0xABCDEF01 var:gCorrectedData=0xABCDEF00 var:gFaultStatus=2

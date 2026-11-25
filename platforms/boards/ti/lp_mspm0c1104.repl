@@ -1,14 +1,13 @@
-// TI LP-MSPM0C1104 — MSPM0C1104 LaunchPad
-// Cortex-M0+ @ 24 MHz, 16 KB Flash, 1 KB SRAM
-// Ultra-low-cost, 8/16/20-pin packages
-// User LED (PA26), user button (PA14)
+// TI LP-MSPM0C1104 LaunchPad: LED1 PA22, USER_TEST PA2 (SDK examples), button S1 PA16 (active
+// low, pull-up). Pins are iomux numbers (PA n = n).
 
 using "platforms/cpus/ti/mspm0c1104.repl"
 
-gpioA:
-    26 -> userLed@0
+led1: Miscellaneous.LED @ iomux 22
 
-userLed: Miscellaneous.LED @ gpioA 26
+iomux:
+    22 -> led1@0
 
-s1: Miscellaneous.Button @ gpioA
-    -> gpioA@14
+s1: Miscellaneous.Button @ iomux 16
+    invert: true
+    -> iomux@16

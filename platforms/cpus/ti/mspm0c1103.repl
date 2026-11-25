@@ -1,0 +1,132 @@
+// MSPM0C1103: Arm Cortex-M0+ up to 24 MHz, 8 KB flash, 1 KB SRAM.
+// References: SLASF90 (MSPM0C1104/C1103 datasheet), SLAU893 (MSPM0 C-series technical reference
+// manual), MSPM0 SDK device header mspm0c110x.h (addresses, IRQs, pin functions).
+// NVIC IRQ 0 = INT_GROUP0 (WWDT0 0, DEBUGSS 2, FLASHCTL 3, SYSCTL 6); the others are direct
+// (GPIOA 1, TIMG8 2, ADC0 4, SPI0 9, UART0 15, TIMG14 16, TIMA0 18, I2C0 24, DMA 31).
+// One DMA channel; the only peripheral DMA trigger is ADC0 (3). All peripherals are in PD0.
+// Pins: iomux GPIO 0-31 = PA0-31.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 24000000
+    -> cpu@0
+
+// ---- memory ----
+flash: Memory.MappedMemory @ sysbus 0x00000000    // ECC corrected view
+    size: 0x2000
+    ResetByte: 0xFF
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x1000                                    // 1 KB on the part, page-sized here
+
+nonmain: Memory.MappedMemory @ sysbus 0x41C00000   // NONMAIN configuration (512 B, page-sized here), erased
+    size: 0x400
+    ResetByte: 0xFF
+
+factory: MSPM0.MSPM0_FactoryRegion @ sysbus 0x41C40000
+    partNumber: 0xBBA1
+    userPart: 0xD2B6
+    variant: 0x04
+    flashKB: 8
+    sramKB: 1
+
+// ---- system ----
+cpuss: MSPM0.MSPM0_CPUSS @ sysbus 0x40400000
+    GROUP0 -> nvic@0
+
+sysctl: MSPM0.MSPM0_SYSCTL @ sysbus 0x400AF000
+    family: "c"
+    cpu: cpu
+    nmi: nvic
+    IRQ -> cpuss@6
+
+flashctl: MSPM0.MSPM0_FLASHCTL @ sysbus 0x400CD000
+    flash: flash
+    nonmain: nonmain
+    sysctl: sysctl
+    IRQ -> cpuss@3
+
+flashUncorrected: MSPM0.MSPM0_FlashWindow @ sysbus 0x00400000    // ECC uncorrected view
+    flashctl: flashctl
+    kind: "uncorrected"
+    size: 0x4000
+
+wuc: MSPM0.MSPM0_Simple @ sysbus 0x40424000
+
+debugss: MSPM0.MSPM0_Simple @ sysbus 0x400C7000
+    IRQ -> cpuss@2
+
+iomux: MSPM0.MSPM0_IOMUX @ sysbus 0x40428000
+    device: "mspm0c110x"
+
+gpioa: MSPM0.MSPM0_GPIO @ sysbus 0x400A0000
+    name: "GPIOA"
+    IRQ -> nvic@1
+
+// ---- serial (no DMA triggers) ----
+uart0: MSPM0.MSPM0_UART @ sysbus 0x40108000        // UART0 (extend: LIN, IrDA, Manchester)
+    Name: "UART0"
+    powerDomain: 0
+    IRQ -> nvic@15
+
+spi0: MSPM0.MSPM0_SPI @ sysbus 0x40468000
+    Name: "SPI0"
+    powerDomain: 0
+    IRQ -> nvic@9
+
+i2c0: MSPM0.MSPM0_I2C @ sysbus 0x400F0000
+    Name: "I2C0"
+    IRQ -> nvic@24
+
+// ---- timers (cross trigger map: datasheet table 8-10) ----
+timg14: MSPM0.MSPM0_Timer @ sysbus 0x40084000      // 4 CCP
+    Name: "TIMG14"
+    powerDomain: 0
+    channels: 4
+    crossTriggerSources: "TIMA0,TIMG14,TIMG8"
+    IRQ -> nvic@16
+
+timg8: MSPM0.MSPM0_Timer @ sysbus 0x40090000       // QEI
+    Name: "TIMG8"
+    powerDomain: 0
+    qei: true
+    crossTriggerSources: "TIMA0,TIMG14,TIMG8"
+    IRQ -> nvic@2
+
+tima0: MSPM0.MSPM0_Timer @ sysbus 0x40860000       // 4 CCP + CC4/CC5, dead band, fault
+    Name: "TIMA0"
+    powerDomain: 0
+    channels: 4
+    advanced: true
+    crossTriggerSources: "TIMA0,TIMG14,TIMG8"
+    IRQ -> nvic@18
+
+dma: MSPM0.MSPM0_DMA @ sysbus 0x4042A000           // 1 channel; triggers: 0 SW, 1/2 FSUB, 3 ADC0
+    channels: 1
+    IRQ -> nvic@31
+
+crc: MSPM0.MSPM0_CRC @ sysbus 0x40440000           // CRC16 only
+    crc32: false
+
+wwdt0: MSPM0.MSPM0_WWDT @ sysbus 0x40080000
+    instance: 0
+    IRQ -> cpuss@0
+
+// ---- analog (adc0 SetChannelVoltage <ch> <V>; 11 temperature, 12 VREF, 15 VDD/3) ----
+adc0: MSPM0.MSPM0_ADC @ sysbus 0x40004000          // DMA trigger 3 (EVENT2)
+    memories: 24
+    internalChannels: "11:TEMP,12:VREF,15:SUPPLY"
+    referenceBuffer: true
+    DmaTriggerTx: 3
+    PowerDomain: 0          // ADC clocked from ULPCLK (PD0 part)
+    IRQ -> nvic@4
+    EVENT2 -> dma@3
+
+adc0svt: MSPM0.MSPM0_ADCResults @ sysbus 0x4055A000
+    adc: adc0
+
+vref: MSPM0.MSPM0_VREF @ sysbus 0x40030000
