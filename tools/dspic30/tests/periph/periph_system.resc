@@ -1,0 +1,74 @@
+mach create "sys"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic30f5011.repl
+sysbus LoadBinary $ORIGIN/out/periph_system_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph_system_f80000.bin 0x2f00000
+sysbus LoadBinary $ORIGIN/out/periph_system_8005c0.bin 0x2000b80
+emulation RunFor "0.05"
+echo "PWRT: r[0] at 50 ms (expect 0: held by the 64 ms power-up timer)"
+sysbus ReadWord 0xA00
+emulation RunFor "0.05"
+echo "START: r0 step (expect 3), r1 RCON (POR|BOR 0x0003), r3 DEVID, r4 DEVREV, r5 NVMCON (WRERR 0x2000), r15 FUID0 (0x00A5)"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA02
+sysbus ReadWord 0xA06
+sysbus ReadWord 0xA08
+sysbus ReadWord 0xA0A
+sysbus ReadWord 0xA1E
+system SupplyVoltage 4.4
+emulation RunFor "0.01"
+echo "LVD: r0 (expect 4), r6 RCON (LVDEN|LVDL=14|BGST 0x3E00), r7 lvdhits"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA0C
+sysbus ReadWord 0xA0E
+system SupplyVoltage 5.0
+portb OnGPIO 6 true
+emulation RunFor "0.001"
+portb OnGPIO 6 false
+emulation RunFor "0.01"
+echo "OC fault: r0 (expect 5), r8 OC1CON (OCFLT 0x0010 | mode 7)"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA10
+system FailOscillator
+emulation RunFor "0.01"
+echo "Clock fail: r0 (expect 7), r9 OSCCON (COSC=FRC 0x1000, CF 0x0008), r10 trap count"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA12
+sysbus ReadWord 0xA14
+system CpuFrequency
+can1 InjectTransmitErrors 12
+emulation RunFor "0.001"
+echo "CAN warn: TEC 96 -> r12 C1INTF (EWARN|TXWARN 0x0500, ERRIF 0x0020), r13 C1EC"
+sysbus ReadWord 0xA18
+sysbus ReadWord 0xA1A
+can1 AcknowledgePresent false
+sysbus WriteWord 0x36E 0x0008
+emulation RunFor "0.002"
+echo "CAN no ACK: TEC stops at 128 (error passive TXBP 0x1000), TXERR in r14"
+sysbus ReadWord 0xA18
+sysbus ReadWord 0xA1A
+sysbus ReadWord 0xA1C
+can1 TransmitErrorCount
+can1 InjectTransmitErrors 20
+echo "CAN bus-off: TEC > 255 (TXBO 0x2000)"
+can1 TransmitErrorCount
+emulation RunFor "0.0001"
+sysbus ReadWord 0xA18
+can1 AcknowledgePresent true
+emulation RunFor "0.02"
+echo "CAN recovered: TEC 0"
+can1 TransmitErrorCount
+sysbus ReadWord 0xA18
+system SupplyVoltage 1.5
+emulation RunFor "0.01"
+echo "Brown-out: CPU halted"
+cpu IsHalted
+system SupplyVoltage 5.0
+emulation RunFor "0.15"
+echo "After brown-out: r0 (expect 3: back at the LVD wait), r1 RCON (BOR 0x0002)"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA02
+system ExternalReset
+emulation RunFor "0.05"
+echo "After MCLR: r1 RCON (EXTR 0x0080)"
+sysbus ReadWord 0xA02
+quit

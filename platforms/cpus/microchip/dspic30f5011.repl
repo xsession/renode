@@ -17,8 +17,9 @@
 //
 // Pins: drive a pin from outside with `portX OnGPIO n level`; the port forwards it to the
 // peripheral inputs below through its mirror outputs (16+n, 32+n). OC1-OC8 drive RD0-RD7.
-// Not wired (connect in a board file when used): OCFA (RB6) / OCFB (RB15) fault inputs of
-// oc1-oc4 / oc5-oc8 (GPIO input 0), CSCK.
+// OCFA (RB6) / OCFB (RB15) feed the fault inputs of oc1-oc4 / oc5-oc8 (PWM mode 111: a falling
+// edge is a fault). Not wired: CSCK (external DCI bit clock is not modelled).
+// Supply: `system SupplyVoltage 3.0` (brown-out, low-voltage detect); `system FailOscillator`.
 
 cpu: CPU.dsPIC33 @ sysbus
     cpuType: "dspic30f5011"
@@ -30,11 +31,23 @@ flash: Memory.MappedMemory @ sysbus 0x01000000
     size: 0x16000
 
 // data EEPROM: ISA 0x7FFC00-0x7FFFFE
-eeprom: Memory.MappedMemory @ sysbus 0x01FFF800
+// erased cells read as all ones (ArrayMemory keeps its contents across resets)
+eeprom: Memory.ArrayMemory @ sysbus 0x01FFF800
     size: 0x800
+    initialValue: 0xFF
 
 // configuration words: ISA 0xF80000-0xF8000E
-config: Memory.MappedMemory @ sysbus 0x02F00000
+config: Memory.ArrayMemory @ sysbus 0x02F00000
+    size: 0x400
+    initialValue: 0xFF
+
+// unit ID FUID0-3: ISA 0x8005C0-0x8005C6
+fuid: Memory.ArrayMemory @ sysbus 0x02000800
+    size: 0x400
+    initialValue: 0xFF
+
+// device ID DEVID/DEVREV: ISA 0xFF0000-0xFF0002 (written by `system` at start)
+devid: Memory.MappedMemory @ sysbus 0x02FE0000
     size: 0x400
 
 intc: dsPIC30.dsPIC30_InterruptController @ sysbus 0x0082
@@ -44,7 +57,9 @@ intc: dsPIC30.dsPIC30_InterruptController @ sysbus 0x0082
 system: dsPIC30.dsPIC30_SystemControl @ sysbus 0x0740
     cpu: cpu
     oscillatorFrequency: 7372800
+    LvdInput: adc
     IRQ -> intc@12
+    LvdIRQ -> intc@42
 
 cn: dsPIC30.dsPIC30_ChangeNotification @ sysbus 0x00C0
     IRQ -> intc@15
@@ -259,6 +274,14 @@ portb: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02C6
     18 -> spi1@0
     20 -> ic7@0
     21 -> ic8@0
+    22 -> oc1@0
+    38 -> oc2@0
+    54 -> oc3@0
+    70 -> oc4@0
+    31 -> oc5@0
+    47 -> oc6@0
+    63 -> oc7@0
+    79 -> oc8@0
 
 portc: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02CC
     implementedPins: 0xE006

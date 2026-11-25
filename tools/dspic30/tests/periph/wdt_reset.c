@@ -3,6 +3,7 @@
 #include <xc.h>
 _FOSC(CSW_FSCM_OFF & XT_PLL8);
 _FWDT(WDT_ON & WDTPSA_1 & WDTPSB_1);
+_FBORPOR(PBOR_OFF & PWRT_OFF & MCLR_EN);      /* blank silicon would be PWRT_64 */
 volatile unsigned int r[4] __attribute__((address(0x0A00)));
 int main(void)
 {

@@ -130,6 +130,37 @@ the watchdog, the clock and the power state.
   interrupt is raised. Flash writes invalidate translated code.
 * **Power.** PWRSAV #1 enters Idle and PWRSAV #0 enters Sleep. The CPU's first instruction or
   interrupt after waking returns to Run (`PowerChanged`).
+* **Supply, brown-out and power-up timer.** `system SupplyVoltage v` sets VDD (default 5.0 V).
+  * With FBORPOR.BOREN, a supply below BORV (4.5, 4.2, 2.7 or 2.0 V) holds the device in reset.
+    When the supply recovers, the power-up timer runs and the device restarts with RCON.BOR.
+  * The power-up timer (FBORPOR.PWRT: 0, 4, 16 or 64 ms) also delays the first start. Blank
+    silicon reads FBORPOR erased, which is PWRT_64, so firmware without an `_FBORPOR` setting
+    starts 64 ms late, as on the chip.
+  * MCLR (`system ExternalReset`) resets with RCON.EXTR, and is ignored when FBORPOR.MCLREN is
+    clear.
+* **Low-voltage detect.** RCON.LVDEN enables it, and BGST then reads 1. LvdIRQ (vector 42) fires
+  when the supply falls below the LVDL level (`lvdLevels`: 1.92 V for 0000 up to 4.55 V for
+  1110). With LVDL = 1111 the input is LVDIN (AN2 of the `LvdInput` ADC, polled at 1 kHz),
+  compared with the 1.24 V band gap. The levels are the data sheet's typical values.
+* **Fail-safe clock monitor.** `system FailOscillator` stops the primary oscillator.
+  * With FCKSM = 00 (`CSW_FSCM_ON`), the clock switches to FRC, OSCCON.COSC reads FRC, OSCCON.CF
+    and INTCON1.OSCFAIL set, and the oscillator-fail trap is taken.
+  * Without the monitor, the CPU stops until `system RestoreOscillator`.
+  * The internal oscillators (FRC, LPRC) never fail.
+* **CodeGuard write protection.** FGS.GWRP, FBS.BWRP and FSS.SWRP = 0 protect the general, boot
+  or secure segment. A flash row erase or program there fails with NVMCON.WRERR (the NVM
+  interrupt still fires).
+  * The boot and secure segment sizes come from FBS.BSS and FSS.SSS: small, medium or large =
+    `segmentSizes` instructions (256, 2048, 4096) after the vector tables.
+  * Read protection (GCP, BSS/SSS read bits) has no effect on running firmware and is not
+    modelled.
+* **IDs.** At start, DEVID (ISA 0xFF0000) = `deviceId` and DEVREV (0xFF0002) = `revisionId` are
+  written into the `devid` memory. The defaults (0x0080, 0x1003) are placeholders, not verified
+  against silicon: set the real values when firmware checks them. The unit ID words FUID0–3
+  (ISA 0x8005C0) are ordinary memory loaded from the HEX file (hex2prog.py writes them as their
+  own image).
+* **Erased memories.** The configuration words, FUID and data EEPROM are `ArrayMemory` filled with
+  0xFF, so unprogrammed cells read as all ones and keep their contents across resets.
 
 ## Timers (`dsPIC30_Timer1` at 0x0100, `dsPIC30_TimerPair` at 0x0106 and 0x0114)
 
@@ -305,8 +336,18 @@ Control CAN.
   * In disable mode, bus activity sets WAKIF (wake-up) instead.
 * **Interrupt.** ICODE follows the highest-priority active flag. The IRQ fires on a new enabled
   flag.
-* **Not modelled.** Bus errors and error counters (CxEC stays 0, so no error-passive or bus-off),
-  the TXERR and TXLARB conditions, and CANCAP.
+* **Errors (fault injection).** No bus errors arise by themselves; they are injected:
+  * `canX InjectTransmitErrors n` adds 8 per error to TEC, and `canX InjectReceiveErrors n` adds
+    1 per error to REC.
+  * `canX AcknowledgePresent false` makes every transmission an ACK error: TXERR is set and the
+    frame is retried. TEC grows by 8 per attempt until error-passive (128), where, as the CAN
+    rules say, an ACK error no longer counts.
+  * Each successful transmission or reception decrements its counter.
+  * CxEC holds TEC (high byte) and REC (low byte). CxINTF shows EWARN, TXWARN and RXWARN (≥ 96),
+    TXBP and RXBP (≥ 128) and TXBO (TEC > 255). ERRIF is set on every state change.
+  * Bus-off stops transmission. After 128 × 11 bit times the node recovers, with both counters
+    back to 0. `TransmitErrorCount` and `ReceiveErrorCount` read the counters from the monitor.
+* **Not modelled.** TXLARB (lost arbitration: there is no bus contention) and CANCAP.
 
 ## DCI codec interface (`dsPIC30_DCI`, 0x0240)
 
@@ -337,23 +378,28 @@ at 0x00C0: CNEN1/2, CNPU1/2.
 
 * **Inputs.** Inputs 0–15 are the pins driven from outside (`portd OnGPIO 8 true`). Inputs 16–31
   are a peripheral output on pin n−16: once it drives, it overrides TRIS and LAT for that pin.
-* **Outputs.** Outputs 0–15 carry the pin level while the MCU drives it. Outputs 16–31 and 32–47
-  mirror every pin's level in two banks, which the platform uses to wire pins to peripheral
-  inputs:
+* **Outputs.** Outputs 0–15 carry the pin level while the MCU drives it. Outputs 16–79 mirror
+  every pin's level in four banks (A = 16+n, B = 32+n, C = 48+n, D = 64+n), which the platform
+  uses to wire one pin to up to four peripheral inputs:
 
-  | Pin | Mirror bank A | Mirror bank B |
-  |---|---|---|
-  | RF6 | INT0 (`intc@64`) | ADC INT0 trigger |
-  | RD8–RD11 | INT1–INT4 | IC1–IC4 |
-  | RD4, RD5 | IC5, IC6 | |
-  | RB4, RB5 | IC7, IC8 | |
-  | RC14 | T1CK | |
-  | RC1 | T2CK | |
-  | RC2 | T3CK | |
-  | RC13 | T4CK | |
-  | RB2 | SS1 | |
-  | RG9 | SS2 | |
-  | RG15 | COFS | |
+  | Pin | Bank A | Bank B | Bank C | Bank D |
+  |---|---|---|---|---|
+  | RF6 | INT0 (`intc@64`) | ADC INT0 trigger | | |
+  | RD8–RD11 | INT1–INT4 | IC1–IC4 | | |
+  | RD4, RD5 | IC5, IC6 | | | |
+  | RB4, RB5 | IC7, IC8 | | | |
+  | RB6 (OCFA) | OC1 fault | OC2 fault | OC3 fault | OC4 fault |
+  | RB15 (OCFB) | OC5 fault | OC6 fault | OC7 fault | OC8 fault |
+  | RC14 | T1CK | | | |
+  | RC1 | T2CK | | | |
+  | RC2 | T3CK | | | |
+  | RC13 | T4CK | | | |
+  | RB2 | SS1 | | | |
+  | RG9 | SS2 | | | |
+  | RG15 | COFS | | | |
+
+  A fault pin only acts on OC modules in mode 111. A fault is a falling edge, so drive the pin
+  high first (`portb OnGPIO 6 true`, then `false`).
 
 * **Reading PORTx.** For each pin, PORTx reads:
   * the level driven by the MCU or a peripheral, if any;
@@ -374,9 +420,6 @@ at 0x00C0: CNEN1/2, CNPU1/2.
   | 5 | RB3 | 12 | RB15 | | |
   | 6 | RB4 | 13 | RD4 | | |
 
-* **Not wired in the platform.** The OCFA (RB6) and OCFB (RB15) fault inputs go to four OC
-  modules each; connect them in a board file when used.
-
 ## Tests
 
 `tests/build_firmware.sh` builds the firmware. Run the scripts from the Renode root with
@@ -389,15 +432,22 @@ at 0x00C0: CNEN1/2, CNPU1/2.
 | `periph/periph_all.resc` | ADC; PWM 25 %; toggle compare captured by IC; CAN1 → CAN2 through a hub; I²C NACK; SPI; EEPROM and flash programming; RCON |
 | `periph/periph_detail.resc` | UART buffer and timing; lazy Timer3 flag; Sleep (timer frozen, INT0 wake); Idle (Timer1 wake); PMD; SPI and I²C busy timing; DCI loopback; INT1 + IC1 from one pin; CN; analog pins; clock switch to FRC; CAN bit rate |
 | `periph/wdt_reset.resc` | watchdog reset, RCON.WDTO, CLRWDT |
+| `periph/periph_system.resc` | power-up timer delay; DEVID/DEVREV and FUID0 by table read; CodeGuard WRERR; LVD interrupt and BGST; OC fault (OCFLT); fail-safe clock monitor (trap, COSC = FRC, CF); CAN warning, error-passive with missing ACK, bus-off and recovery; brown-out reset (RCON.BOR); MCLR reset (RCON.EXTR) |
+
+The test firmware sets `_FBORPOR(... PWRT_OFF ...)` so that its scripted stimuli line up; only
+`periph_system` exercises the 64 ms power-up timer.
 
 ## Known limits
 
-* **Bus errors.** None are modelled: no CAN error counters or bus-off, no I²C arbitration loss.
+* **Bus errors.** They don't arise from bus activity. CAN errors are injected (see CAN); there is
+  no I²C arbitration loss.
 * **Framed and alternate modes.** SPI framed mode, I²C slave mode, UART 9-bit address detection
   and auto-baud are not modelled.
 * **Analog front end.** There is no real sample-and-hold settling: a conversion uses the input
   voltage at its end.
-* **Not modelled at all.** Low-voltage detect (LVD) and the fail-safe clock monitor.
+* **IDs.** The DEVID/DEVREV defaults are placeholders (see System control).
+* **Analog levels.** Brown-out and LVD use typical thresholds, with no hysteresis or tolerance.
 * **CPU rate.** It is rounded to whole MIPS; see "Clock".
 * **Speed.** Firmware that toggles port pins in tight loops costs one call from the CPU into C#
-  per access: about 5 MIPS on the development host, against about 18 MIPS for compute-bound code.
+  per access. On the development host, compute-bound code runs at about 19 MIPS, and a
+  port-heavy firmware at 1.5 to 4.7 MIPS depending on host load.

@@ -4,6 +4,7 @@
 #include <libpic30.h>
 _FOSC(CSW_FSCM_OFF & XT_PLL8);
 _FWDT(WDT_OFF);
+_FBORPOR(PBOR_OFF & PWRT_OFF & MCLR_EN);      /* blank silicon would be PWRT_64 */
 
 volatile unsigned int r[32] __attribute__((address(0x0A00)));
 unsigned int ee_word __attribute__((space(eedata), aligned(2))) = 0x1234;
