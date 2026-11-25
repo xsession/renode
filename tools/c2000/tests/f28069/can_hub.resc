@@ -1,0 +1,21 @@
+# can_hub: two F28069 nodes running can_test on one CANHub; part B exchanges ID 0x300
+emulation CreateCANHub "canHub"
+mach create "nodeA"
+machine LoadPlatformDescription @platforms/cpus/ti/tms320f28069.repl
+cpu LoadTIProgram $ORIGIN/out/can_test.out
+connector Connect sysbus.ecana canHub
+mach create "nodeB"
+machine LoadPlatformDescription @platforms/cpus/ti/tms320f28069.repl
+cpu LoadTIProgram $ORIGIN/out/can_test.out
+connector Connect sysbus.ecana canHub
+emulation RunFor "0.05"
+echo "expected per node: 0x0D0E | 0x0B0B0B0B 0x10"
+mach set "nodeA"
+sysbus ReadWord 0x1C082
+sysbus ReadDoubleWord 0x1C02C
+sysbus ReadDoubleWord 0x1C030
+mach set "nodeB"
+sysbus ReadWord 0x1C082
+sysbus ReadDoubleWord 0x1C02C
+sysbus ReadDoubleWord 0x1C030
+quit

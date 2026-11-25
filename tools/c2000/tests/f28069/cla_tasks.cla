@@ -1,0 +1,44 @@
+/* CLA tasks in C (TI CLA compiler). Task 1: arithmetic, loop, compare, conversions.
+ * Task 8: counts CPU timer 0 interrupts. */
+#include "cla_shared.h"
+
+__interrupt void Cla1Task1(void)
+{
+    float a, b, c, s = 0.0f, mx = -1.0e30f, mn = 1.0e30f, v;
+    int32_t i;
+    __asm(" MSETFLG RNDF32=1");
+    a = cla_in.a;
+    b = cla_in.b;
+    c = cla_in.c;
+    cla_out.f[0] = a * b + c;
+    cla_out.f[1] = a - b * c;
+    for(i = 0; i < 8; i++) {
+        v = cla_in.arr[i];
+        s += v * v;
+        if(v > mx) {
+            mx = v;
+        }
+        if(v < mn) {
+            mn = v;
+        }
+    }
+    cla_out.f[2] = s;
+    cla_out.f[3] = mx;
+    cla_out.f[4] = mn;
+    cla_out.f[5] = (float)cla_in.n;
+    cla_out.f[6] = a / b;
+    cla_out.f[7] = (a < 0.0f) ? -a : a;
+    cla_out.i[0] = (int32_t)(a * 1000.0f);
+    cla_out.i[1] = (cla_in.n << 2) - cla_in.n + 7;
+    cla_out.i[2] = cla_in.n >> 3;
+    cla_out.i[3] = (int32_t)((cla_in.u >> 5) ^ 0x5A5AUL);
+    cla_out.i[4] = (int32_t)(uint32_t)(b * 3.0f);
+    cla_out.i[5] = cla_in.n > 100 ? 1 : 2;
+}
+
+__interrupt void Cla1Task2(void);      /* assembly, cla_pipe.asm */
+
+__interrupt void Cla1Task8(void)
+{
+    cla_out.ticks++;
+}

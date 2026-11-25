@@ -1,138 +1,370 @@
-// TMS320F28069 platform description
-// Texas Instruments TMS320F28069 — Single-core C28x (Piccolo series)
-// Reference: SPRS698, TMS320F2806x Technical Reference Manual (SPRUH18)
-//
-// Memory map:
-//   0x000000–0x0003FF  M0 SARAM (1 KB)
-//   0x000400–0x0007FF  M1 SARAM (1 KB)
-//   0x008000–0x00BFFF  L0-L3 SARAM (16 KB, 4 × 4 KB)
-//   0x00C000–0x00DFFF  L4-L5 SARAM (8 KB, 2 × 4 KB — CLA-accessible)
-//   0x3D7800–0x3F7FFF  OTP + Flash (256 KB: Sectors A-H)
-//   0x3F8000–0x3FFFFF  Boot ROM (8 KB) + reset vector at 0x3FFFC0
-//
-// Peripheral Frames:
-//   PF0: 0x000000–0x0003FF (CPU system regs)
-//   PF1: 0x006000–0x006FFF
-//   PF3: 0x004000–0x005FFF
+// TMS320F28069 (Piccolo, C28x + FPU32 + VCU-I + CLA), 90 MHz.
+// The C28x is word addressed: every address here is the BUS address = 2 x the word address
+// of the datasheet (e.g. SysCtrl at word 0x7010 is at 0xE020). Sizes are in bytes.
+// References: SPRS698 (datasheet), SPRUH18 (technical reference manual).
 
 cpu: CPU.C2000 @ sysbus
     cpuType: "tms320f28069"
 
-// ---- SARAM ----
-m0m1saram: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x000800    // M0+M1 merged (2 KB)
+// ---- memory (word ranges in comments) ----
+m0m1: Memory.MappedMemory @ sysbus 0x0           // M0/M1 0x0000-0x07FF
+    size: 0x1000
+lram: Memory.MappedMemory @ sysbus 0x10000       // L0-L8 0x8000-0x13FFF (L0 CLA data, L3 CLA program)
+    size: 0x18000
+clamsg: Memory.ArrayMemory @ sysbus 0x2900      // CLA message RAMs 0x1480-0x157F
+    size: 0x200
+otp: Memory.MappedMemory @ sysbus 0x7AF000       // user OTP 0x3D7800-0x3D7BFF (erased)
+    size: 0x800
+    ResetByte: 0xFF
+tiotp: Memory.MappedMemory @ sysbus 0x7AF800     // TI OTP 0x3D7C00-0x3D7FFF (erased, Device_cal stub)
+    size: 0x800
+    ResetByte: 0xFF
+flash: Memory.MappedMemory @ sysbus 0x7B0000     // flash 0x3D8000-0x3F7FFF (256 KB, erased)
+    size: 0x40000
+    ResetByte: 0xFF
+bootrom: Memory.MappedMemory @ sysbus 0x7F0000   // boot ROM 0x3F8000-0x3FFFFF
+    size: 0x10000
+bootimage: TIC2000.C2000_BootROM @ none          // generated InitBoot, vectors (boot mode: flash, ram, otp, wait)
+    memory: bootrom
+    kind: "bootrom"
+    bootMode: "flash"
+tiotpimage: TIC2000.C2000_BootROM @ none
+    memory: tiotp
+    kind: "tiotp"
 
-l0l3saram: Memory.MappedMemory @ sysbus 0x008000
-    size: 0x004000    // L0–L3: 16 KB
+// ---- system ----
+sysctrl: TIC2000.C2000_SysCtrl @ sysbus 0xE020   // 0x7010
+    cpu: cpu
+    WakeInterrupt -> pie@7                        // WAKEINT, PIE 1.8
 
-l4l5saram: Memory.MappedMemory @ sysbus 0x00C000
-    size: 0x002000    // L4–L5: 8 KB (CLA accessible)
+pievect: TIC2000.C2000_PIEVectors @ sysbus 0x1A00     // 0x0D00
+pie: TIC2000.C2000_PIE @ sysbus 0x19C0                // 0x0CE0
+    cpu: cpu
+    vectors: pievect
+    [0-11] -> cpu@[0-11]
 
-// ---- Flash ----
-flash: Memory.MappedMemory @ sysbus 0x3D8000
-    size: 0x020000    // 128 KB Flash (page-aligned; OTP region omitted)
+timer0: TIC2000.C2000_CpuTimer @ sysbus 0x1800        // 0x0C00, TINT0 = PIE 1.7
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 8
+    IRQ -> pie@6 | adc@1 | dma@11 | cla@16
+timer1: TIC2000.C2000_CpuTimer @ sysbus 0x1810        // 0x0C08, TINT1 = CPU INT13
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 9
+    IRQ -> cpu@12 | adc@2 | dma@12
+timer2: TIC2000.C2000_CpuTimer @ sysbus 0x1820        // 0x0C10, TINT2 = CPU INT14
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 10
+    IRQ -> cpu@13 | adc@3 | dma@13
 
-// ---- Boot ROM ----
-bootrom: Memory.MappedMemory @ sysbus 0x3F8000
-    size: 0x008000    // 32 KB (includes math tables + boot loader)
+gpio: TIC2000.C2000_GPIO @ sysbus 0xDF00              // 0x6F80-0x6FFF
+    System: sysctrl
 
-// ---- CPU Timer 0 ----
-timer0: Timers.C2000_CPUTimer @ sysbus <0x000C00, +0x08>
-    baseFrequency: 90000000
-    -> cpu@0
+xint: TIC2000.C2000_XINT @ sysbus 0xE0E0              // 0x7070
+    gpio: gpio
+    System: sysctrl
+    XINT1 -> pie@3 | dma@3                            // PIE 1.4
+    XINT2 -> pie@4 | adc@4 | dma@4                            // PIE 1.5, ADC XINT2SOC
+    XINT3 -> pie@88 | dma@5                            // PIE 12.1
 
-// ---- CPU Timer 1 ----
-timer1: Timers.C2000_CPUTimer @ sysbus <0x000C08, +0x08>
-    baseFrequency: 90000000
-    -> cpu@0
+nmiwd: TIC2000.C2000_NMIWatchdog @ sysbus 0xE0C0      // 0x7060
+    sysctrl: sysctrl
+    System: sysctrl
+    NMI -> cpu@16
 
-// ---- CPU Timer 2 ----
-timer2: Timers.C2000_CPUTimer @ sysbus <0x000C10, +0x08>
-    baseFrequency: 90000000
-    -> cpu@0
+cla: TIC2000.C2000_CLA @ sysbus 0x2800                // 0x1400, program memory L3 at 0x9000
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 14
+    INT1 -> pie@80                                    // CLA1_INT1-8 = PIE 11.1-11.8
+    INT2 -> pie@81
+    INT3 -> pie@82
+    INT4 -> pie@83
+    INT5 -> pie@84
+    INT6 -> pie@85
+    INT7 -> pie@86
+    INT8 -> pie@87
+    LVF -> pie@94                                     // CLA1 LVF 12.7, LUF 12.8
+    LUF -> pie@95
 
-// ---- SCI-A (UART-A) @ 0x7050 ----
-uart_a: UART.C2000_SCI @ sysbus <0x007050, +0x10>
-    -> cpu@0
+dma: TIC2000.C2000_DMA @ sysbus 0x2000                // 0x1000, DINTCH1-6 = PIE 7.1-7.6
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 11
+    CH1 -> pie@48
+    CH2 -> pie@49
+    CH3 -> pie@50
+    CH4 -> pie@51
+    CH5 -> pie@52
+    CH6 -> pie@53
 
-// ---- SCI-B (UART-B) @ 0x7750 ----
-uart_b: UART.C2000_SCI @ sysbus <0x007750, +0x10>
-    -> cpu@0
+// ---- register files (wait states, security, IDs) ----
+usb0: TIC2000.C2000_Registers @ sysbus 0x8000       // 0x4000 USB0 registers: storage only (no USB device model)
+    words: 0x1000
+    protectedWrites: false
+devemu: TIC2000.C2000_Registers @ sysbus 0x1100       // 0x0880 DEVICECNF, CLASSID, REVID
+    words: 0x105
+    resetValues: "0=0008,1=0000,2=009F,3=0000"
+    protectedWrites: true
+syspwr: TIC2000.C2000_Registers @ sysbus 0x130A       // 0x0985 BORCFG
+    words: 3
+    resetValues: "0=0001"
+flashregs: TIC2000.C2000_Registers @ sysbus 0x1500    // 0x0A80 FOPT, FPWR, FSTATUS, wait states
+    words: 0x60
+    resetValues: "2=0003,4=01FF,5=01FF,6=0F0F,7=001F"
+csm: TIC2000.C2000_Registers @ sysbus 0x15C0          // 0x0AE0 KEY0-7, CSMSCR (unsecured)
+    words: 0x20
+    resetValues: "f=002E"
 
-// ---- SPI-A @ 0x7040 ----
-spi_a: SPI.C2000_SPI @ sysbus <0x007040, +0x10>
-    -> cpu@0
+// ---- serial ----
+mcbspa: TIC2000.C2000_McBSP @ sysbus 0xA000            // 0x5000, MRINTA 6.5, MXINTA 6.6
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 12
+    MRINT -> pie@44
+    MXINT -> pie@45
+    MXEVT -> dma@14
+    MREVT -> dma@15
+scia: TIC2000.C2000_SCI @ sysbus 0xE0A0               // 0x7050, SCIRXINTA 9.1, SCITXINTA 9.2
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 10
+    RXINT -> pie@64
+    TXINT -> pie@65
+scib: TIC2000.C2000_SCI @ sysbus 0xEEA0               // 0x7750, 9.3, 9.4
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 11
+    RXINT -> pie@66
+    TXINT -> pie@67
+spia: TIC2000.C2000_SPI @ sysbus 0xE080               // 0x7040, SPIRXINTA 6.1, SPITXINTA 6.2
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 8
+    RXINT -> pie@40
+    TXINT -> pie@41
+spib: TIC2000.C2000_SPI @ sysbus 0xEE80               // 0x7740, 6.3, 6.4
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 9
+    RXINT -> pie@42
+    TXINT -> pie@43
+i2ca: TIC2000.C2000_I2C @ sysbus 0xF200               // 0x7900, I2CINT1A 8.1, I2CINT2A 8.2
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 4
+    INT1 -> pie@56
+    INT2 -> pie@57
+ecana: TIC2000.C2000_ECAN @ sysbus 0xC000             // 0x6000, ECAN0INTA 9.5, ECAN1INTA 9.6
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 14
+    INT0 -> pie@68
+    INT1 -> pie@69
 
-// ---- SPI-B @ 0x7740 ----
-spi_b: SPI.C2000_SPI @ sysbus <0x007740, +0x10>
-    -> cpu@0
+// ---- analog ----
+adc: TIC2000.C2000_ADC @ sysbus 0xE200                // 0x7100; inputs 0-7 ADCINA0-7, 8-15 ADCINB0-7
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 3
+    INT1 -> pie@0 | dma@1 | cla@0                            // ADCINT1 1.1
+    INT2 -> pie@1 | dma@2 | cla@1                            // ADCINT2 1.2
+    INT9 -> pie@5                                     // ADCINT9 1.6
+    INT1B -> pie@72                                   // 10.1
+    INT2B -> pie@73                                   // 10.2
+    INT3 -> pie@74 | cla@2                                    // ADCINT3 10.3
+    INT4 -> pie@75 | cla@3                                    // ADCINT4 10.4
+    INT5 -> pie@76 | cla@4                                    // ADCINT5 10.5
+    INT6 -> pie@77 | cla@5                                    // ADCINT6 10.6
+    INT7 -> pie@78 | cla@6                                    // ADCINT7 10.7
+    INT8 -> pie@79 | cla@7                                    // ADCINT8 10.8
+adcresults: TIC2000.C2000_ADCResults @ sysbus 0x1600  // 0x0B00
+    adc: adc
+comp1: TIC2000.C2000_Comparator @ sysbus 0xC800    // 0x6400, A = ADCINA2, B = ADCINB2
+    adc: adc
+    inputA: 2
+    inputB: 10
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 0
+    OUT -> gpio@144 | epwm1@8 | epwm2@8 | epwm3@8 | epwm4@8 | epwm5@8 | epwm6@8 | epwm7@8 | epwm8@8
+comp2: TIC2000.C2000_Comparator @ sysbus 0xC840    // 0x6420, A = ADCINA4, B = ADCINB4
+    adc: adc
+    inputA: 4
+    inputB: 12
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 1
+    OUT -> gpio@145 | epwm1@9 | epwm2@9 | epwm3@9 | epwm4@9 | epwm5@9 | epwm6@9 | epwm7@9 | epwm8@9
+comp3: TIC2000.C2000_Comparator @ sysbus 0xC880    // 0x6440, A = ADCINA6, B = ADCINB6
+    adc: adc
+    inputA: 6
+    inputB: 14
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 2
+    OUT -> gpio@146 | epwm1@10 | epwm2@10 | epwm3@10 | epwm4@10 | epwm5@10 | epwm6@10 | epwm7@10 | epwm8@10
 
-// ---- I2C-A @ 0x7900 ----
-i2c_a: I2C.C2000_I2C @ sysbus <0x007900, +0x18>
-    -> cpu@0
+// ---- control peripherals ----
+epwm1: TIC2000.C2000_EPWM @ sysbus 0xD000           // 0x6800, EPWM1_TZINT 2.1, EPWM1_INT 3.1
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 0
+    A -> gpio@128
+    B -> gpio@129
+    TZINT -> pie@8
+    INT -> pie@16 | cla@8
+    SOCA -> adc@5
+    SOCB -> adc@6
+    SYNCO -> epwm2@0
+epwm2: TIC2000.C2000_EPWM @ sysbus 0xD080           // 0x6840, EPWM2_TZINT 2.2, EPWM2_INT 3.2
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 1
+    A -> gpio@130
+    B -> gpio@131
+    TZINT -> pie@9
+    INT -> pie@17 | cla@9
+    SOCA -> adc@7 | dma@18
+    SOCB -> adc@8 | dma@19
+    SYNCO -> epwm3@0
+epwm3: TIC2000.C2000_EPWM @ sysbus 0xD100           // 0x6880, EPWM3_TZINT 2.3, EPWM3_INT 3.3
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 2
+    A -> gpio@132
+    B -> gpio@133
+    TZINT -> pie@10
+    INT -> pie@18 | cla@10
+    SOCA -> adc@9 | dma@20
+    SOCB -> adc@10 | dma@21
+    SYNCO -> epwm4@0
+epwm4: TIC2000.C2000_EPWM @ sysbus 0xD180           // 0x68C0, EPWM4_TZINT 2.4, EPWM4_INT 3.4
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 3
+    A -> gpio@134
+    B -> gpio@135
+    TZINT -> pie@11
+    INT -> pie@19 | cla@11
+    SOCA -> adc@11 | dma@22
+    SOCB -> adc@12 | dma@23
+    SYNCO -> epwm5@0
+epwm5: TIC2000.C2000_EPWM @ sysbus 0xD200           // 0x6900, EPWM5_TZINT 2.5, EPWM5_INT 3.5
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 4
+    A -> gpio@136
+    B -> gpio@137
+    TZINT -> pie@12
+    INT -> pie@20 | cla@12
+    SOCA -> adc@13 | dma@24
+    SOCB -> adc@14 | dma@25
+    SYNCO -> epwm6@0
+epwm6: TIC2000.C2000_EPWM @ sysbus 0xD280           // 0x6940, EPWM6_TZINT 2.6, EPWM6_INT 3.6
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 5
+    A -> gpio@138
+    B -> gpio@139
+    TZINT -> pie@13
+    INT -> pie@21 | cla@13
+    SOCA -> adc@15 | dma@26
+    SOCB -> adc@16 | dma@27
+    SYNCO -> epwm7@0
+epwm7: TIC2000.C2000_EPWM @ sysbus 0xD300           // 0x6980, EPWM7_TZINT 2.7, EPWM7_INT 3.7
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 6
+    A -> gpio@140
+    B -> gpio@141
+    TZINT -> pie@14
+    INT -> pie@22 | cla@14
+    SOCA -> adc@17 | dma@28
+    SOCB -> adc@18 | dma@29
+    SYNCO -> epwm8@0
+epwm8: TIC2000.C2000_EPWM @ sysbus 0xD380           // 0x69C0, EPWM8_TZINT 2.8, EPWM8_INT 3.8
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 7
+    A -> gpio@142
+    B -> gpio@143
+    TZINT -> pie@15
+    INT -> pie@23 | cla@15
+    SOCA -> adc@19
+    SOCB -> adc@20
+    SYNCO -> gpio@148
+ecap1: TIC2000.C2000_ECAP @ sysbus 0xD400           // 0x6A00, ECAP1_INT 4.1
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 8
+    INT -> pie@24 | cla@18
+    APWM -> gpio@163
+    SYNCO -> ecap2@1
+ecap2: TIC2000.C2000_ECAP @ sysbus 0xD440           // 0x6A20, ECAP2_INT 4.2
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 9
+    INT -> pie@25
+    APWM -> gpio@164
+    SYNCO -> ecap3@1
+ecap3: TIC2000.C2000_ECAP @ sysbus 0xD480           // 0x6A40, ECAP3_INT 4.3
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 10
+    INT -> pie@26
+    APWM -> gpio@165
+hrcap1: TIC2000.C2000_HRCAP @ sysbus 0xD580          // 0x6AC0, HRCAP1_INT
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 4
+    INT -> pie@30
+hrcap2: TIC2000.C2000_HRCAP @ sysbus 0xD5C0          // 0x6AE0, HRCAP2_INT
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 5
+    INT -> pie@31
+hrcap3: TIC2000.C2000_HRCAP @ sysbus 0xD900          // 0x6C80, HRCAP3_INT
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 6
+    INT -> pie@35
+hrcap4: TIC2000.C2000_HRCAP @ sysbus 0xD940          // 0x6CA0, HRCAP4_INT
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 7
+    INT -> pie@36
+eqep1: TIC2000.C2000_EQEP @ sysbus 0xD600           // 0x6B00, EQEP1_INT 5.1
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 14
+    INT -> pie@32 | cla@17
+eqep2: TIC2000.C2000_EQEP @ sysbus 0xD680           // 0x6B40, EQEP2_INT 5.2
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 15
+    INT -> pie@33
 
-// ---- ADC (12-bit) @ 0x0B00 ----
-adc: Analog.C2000_ADC12 @ sysbus <0x000B00, +0x80>
-    -> cpu@0
-
-// ---- ePWM1 @ 0x6800 ----
-epwm1: Timers.C2000_ePWM @ sysbus <0x006800, +0x40>
-    -> cpu@0
-
-// ---- ePWM2 @ 0x6840 ----
-epwm2: Timers.C2000_ePWM @ sysbus <0x006840, +0x40>
-    -> cpu@0
-
-// ---- ePWM3 @ 0x6880 ----
-epwm3: Timers.C2000_ePWM @ sysbus <0x006880, +0x40>
-    -> cpu@0
-
-// ---- ePWM4 @ 0x68C0 ----
-epwm4: Timers.C2000_ePWM @ sysbus <0x0068C0, +0x40>
-    -> cpu@0
-
-// ---- ePWM5 @ 0x6900 ----
-epwm5: Timers.C2000_ePWM @ sysbus <0x006900, +0x40>
-    -> cpu@0
-
-// ---- ePWM6 @ 0x6940 ----
-epwm6: Timers.C2000_ePWM @ sysbus <0x006940, +0x40>
-    -> cpu@0
-
-// ---- ePWM7 @ 0x6980 ----
-epwm7: Timers.C2000_ePWM @ sysbus <0x006980, +0x40>
-    -> cpu@0
-
-// ---- eCAP1 @ 0x6A00 ----
-ecap1: Timers.C2000_eCAP @ sysbus <0x006A00, +0x40>
-    -> cpu@0
-
-// ---- eCAP2 @ 0x6A40 ----
-ecap2: Timers.C2000_eCAP @ sysbus <0x006A40, +0x40>
-    -> cpu@0
-
-// ---- eCAP3 @ 0x6A80 ----
-ecap3: Timers.C2000_eCAP @ sysbus <0x006A80, +0x40>
-    -> cpu@0
-
-// ---- eCAN-A (CAN 2.0B, 32 mailboxes) @ 0x6000 ----
-ecan_a: CAN.C2000_eCAN @ sysbus <0x006000, +0x200>
-    IRQ0 -> cpu@0
-    IRQ1 -> cpu@0
-
-// ---- GPIO ----
-gpio: GPIOPort.C2000_GPIO @ sysbus <0x006F80, +0x60>
-    numberOfPorts: 2
-
-// ---- Watchdog ----
-wdt: Timers.C2000_Watchdog @ sysbus <0x007022, +0x08>
-    baseFrequency: 90000000
-
-// ---- DMA ----
-dma: DMA.C2000_DMA @ sysbus <0x001000, +0x1C0>
-
-// ---- PIE (Peripheral Interrupt Expansion) ----
-pie: Miscellaneous.C2000_PIE @ sysbus <0x000D00, +0x200>
-
-// ---- Flash Control ----
-flashCtrl: Miscellaneous.C2000_Flash @ sysbus <0x000A80, +0x0E>
+// pin signals -> peripheral inputs (GPIO connection 128 + signal index)
+gpio:
+    147 -> epwm1@0
+    166 -> epwm1@1 | epwm2@1 | epwm3@1 | epwm4@1 | epwm5@1 | epwm6@1 | epwm7@1 | epwm8@1
+    167 -> epwm1@2 | epwm2@2 | epwm3@2 | epwm4@2 | epwm5@2 | epwm6@2 | epwm7@2 | epwm8@2
+    168 -> epwm1@3 | epwm2@3 | epwm3@3 | epwm4@3 | epwm5@3 | epwm6@3 | epwm7@3 | epwm8@3
+    163 -> ecap1@0
+    164 -> ecap2@0
+    165 -> ecap3@0
+    169 -> eqep1@0
+    170 -> eqep1@1
+    172 -> eqep1@2
+    171 -> eqep1@3
+    173 -> eqep2@0
+    174 -> eqep2@1
+    176 -> eqep2@2
+    175 -> eqep2@3
+    187 -> hrcap1@0
+    188 -> hrcap2@0
+    189 -> hrcap3@0
+    190 -> hrcap4@0
