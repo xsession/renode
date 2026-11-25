@@ -422,6 +422,8 @@ at 0x00C0: CNEN1/2, CNPU1/2.
 
 ## Tests
 
+The dsPIC33FJ128MC802 models and tests are described in [PERIPHERALS_33F.md](PERIPHERALS_33F.md).
+
 `tests/build_firmware.sh` builds the firmware. Run the scripts from the Renode root with
 `include @tools/dspic30/tests/...`.
 

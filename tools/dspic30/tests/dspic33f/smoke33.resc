@@ -1,0 +1,12 @@
+mach create "d33"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic33fj128mc802.repl
+sysbus LoadBinary $ORIGIN/out/smoke33_0000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/smoke33_1f0000c.bin 0x2f0000c
+uart1 CreateFileBackend $ORIGIN/out/uart1.txt true
+emulation RunFor "0.05"
+echo "smoke33: r0 (expect 0x0D0E), OSCCON (COSC = NOSC = FRC+PLL, LOCK: 0x1120), Timer1 ticks (expect 10), Fcy (expect 39613750 = 0x25C7536)"
+sysbus ReadWord 0x1000
+sysbus ReadWord 0x1002
+sysbus ReadWord 0x1004
+system CpuFrequency
+quit

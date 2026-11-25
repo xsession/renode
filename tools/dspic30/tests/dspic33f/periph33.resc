@@ -1,0 +1,38 @@
+mach create "d33p"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic33fj128mc802.repl
+sysbus LoadBinary $ORIGIN/out/periph33_0000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph33_1f0000c.bin 0x2f0000c
+adc1 SetVoltage 1000000 2
+adc1 SetVoltage 2000000 3
+adc1 SetVoltage 500000 4
+adc1 SetVoltage 2500000 5
+emulation RunFor "0.03"
+qei1 Move 100
+emulation RunFor "0.01"
+portb OnGPIO 2 true
+emulation RunFor "1.46"
+echo "periph33 expected: r0 0x000A | ADC 12-bit AN2..AN5: 0x04D9 0x09B2 0x026C 0x0C1E | ECAN loopback: SID 0x048C, DLC 0x0002, data 0xBEEF, RXFUL 0x0002, ICODE 0x0045 | P1TPER 0x07BB | RB0 0x0001 | CRC-8 0x00F4 | CMCON 0x3CC1 | PMP busy 0x0001, PMADDR 0x0001 | INT1 0x0001 | POS1CNT 0x0064 | RB0 0x0000 | RTCC 0x3457"
+sysbus ReadWord 0x1000
+sysbus ReadWord 0x1002
+sysbus ReadWord 0x1004
+sysbus ReadWord 0x1006
+sysbus ReadWord 0x1008
+sysbus ReadWord 0x100A
+sysbus ReadWord 0x100C
+sysbus ReadWord 0x100E
+sysbus ReadWord 0x1010
+sysbus ReadWord 0x1012
+sysbus ReadWord 0x1014
+sysbus ReadWord 0x1016
+sysbus ReadWord 0x1018
+sysbus ReadWord 0x101A
+sysbus ReadWord 0x101C
+sysbus ReadWord 0x101E
+sysbus ReadWord 0x1020
+sysbus ReadWord 0x1022
+sysbus ReadWord 0x1024
+sysbus ReadWord 0x1026
+echo "pwm1 duty (0.25) and frequency (20006.9 Hz)"
+pwm1 DutyCycle 1
+pwm1 Frequency
+quit
