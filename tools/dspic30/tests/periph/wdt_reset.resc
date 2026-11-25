@@ -1,0 +1,11 @@
+mach create "wdt"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic30f5011.repl
+sysbus LoadBinary $ORIGIN/out/wdt_reset_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/wdt_reset_f80000.bin 0x2f00000
+emulation RunFor "0.02"
+echo "WDT: r[0] (expect 0x0D06 after the watchdog reset) RCON (WDTO 0x0010) r[2] r[3]"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA02
+sysbus ReadWord 0xA04
+sysbus ReadWord 0xA06
+quit

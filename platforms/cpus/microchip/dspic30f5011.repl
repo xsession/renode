@@ -2,14 +2,23 @@
 //
 // Bus layout (see dsPIC33.cs): data space at 0x0000-0xFFFF (SFRs below 0x0800, RAM 0x0800-0x17FF);
 // program word at ISA address a at 0x01000000 + 2*a, 4 bytes per instruction as in XC16 HEX files
-// (load with `sysbus LoadBinary` of the hex2prog.py images, or LoadHEX with an offset).
-// The core registers 0x0000-0x0053 and INTCON1 (0x0080) are inside the CPU.
+// (tools/dspic30/hex2prog.py writes the LoadBinary images). The core registers 0x0000-0x0053 and
+// INTCON1 (0x0080) are inside the CPU.
+//
+// Clock: `system` derives Fcy from the FOSC configuration word and OSCCON (primary oscillator
+// `oscillatorFrequency`, 7.3728 MHz here; boards override it, or set cpuFrequency to fix Fcy).
+// Every clocked peripheral follows it.
 //
 // Interrupt sources (vector order, intc inputs): 0 INT0, 1 IC1, 2 OC1, 3 T1, 4 IC2, 5 OC2, 6 T2, 7 T3,
 // 8 SPI1, 9 U1RX, 10 U1TX, 11 ADC, 12 NVM, 13 SI2C, 14 MI2C, 15 CN, 16 INT1, 17 IC7, 18 IC8,
 // 19 OC3, 20 OC4, 21 T4, 22 T5, 23 INT2, 24 U2RX, 25 U2TX, 26 SPI2, 27 C1, 28 IC3, 29 IC4,
 // 30 IC5, 31 IC6, 32 OC5, 33 OC6, 34 OC7, 35 OC8, 36 INT3, 37 INT4, 38 C2, 41 DCI.
-// INT0-INT4 pins: intc inputs 64-68 (RF6, RD8, RD9, RD10, RD11).
+// INT0-INT4 pin inputs of intc: 64-68.
+//
+// Pins: drive a pin from outside with `portX OnGPIO n level`; the port forwards it to the
+// peripheral inputs below through its mirror outputs (16+n, 32+n). OC1-OC8 drive RD0-RD7.
+// Not wired (connect in a board file when used): OCFA (RB6) / OCFB (RB15) fault inputs of
+// oc1-oc4 / oc5-oc8 (GPIO input 0), CSCK.
 
 cpu: CPU.dsPIC33 @ sysbus
     cpuType: "dspic30f5011"
@@ -34,143 +43,257 @@ intc: dsPIC30.dsPIC30_InterruptController @ sysbus 0x0082
 
 system: dsPIC30.dsPIC30_SystemControl @ sysbus 0x0740
     cpu: cpu
-    cpuFrequency: 30000000
+    oscillatorFrequency: 7372800
     IRQ -> intc@12
 
 cn: dsPIC30.dsPIC30_ChangeNotification @ sysbus 0x00C0
     IRQ -> intc@15
 
 timer1: dsPIC30.dsPIC30_Timer1 @ sysbus 0x0100
-    frequency: 30000000
+    system: system
+    intc: intc
+    source: 3
+    Pmd: system
+    PmdBit: 11
     IRQ -> intc@3
 
 timer23: dsPIC30.dsPIC30_TimerPair @ sysbus 0x0106
-    frequency: 30000000
+    system: system
+    intc: intc
     name: "timer23"
+    sourceB: 6
+    sourceC: 7
+    Pmd: system
+    PmdBit: 12
     [0, 1] -> intc@[6, 7]
 
 timer45: dsPIC30.dsPIC30_TimerPair @ sysbus 0x0114
-    frequency: 30000000
+    system: system
+    intc: intc
     name: "timer45"
+    sourceB: 21
+    sourceC: 22
+    Pmd: system
+    PmdBit: 14
     [0, 1] -> intc@[21, 22]
 
+// Output compare OC1-OC8 on RD0-RD7 (time base Timer2 or Timer3 of timer23)
+oc1: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0180
+    timer: timer23
+    name: "oc1"
+    Pmd: system
+    PmdBit: 16
+    IRQ -> intc@2
+    Pin -> portd@16
+
+oc2: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0186
+    timer: timer23
+    name: "oc2"
+    Pmd: system
+    PmdBit: 17
+    IRQ -> intc@5
+    Pin -> portd@17
+
+oc3: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x018C
+    timer: timer23
+    name: "oc3"
+    Pmd: system
+    PmdBit: 18
+    IRQ -> intc@19
+    Pin -> portd@18
+
+oc4: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0192
+    timer: timer23
+    name: "oc4"
+    Pmd: system
+    PmdBit: 19
+    IRQ -> intc@20
+    Pin -> portd@19
+
+oc5: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0198
+    timer: timer23
+    name: "oc5"
+    Pmd: system
+    PmdBit: 20
+    IRQ -> intc@32
+    Pin -> portd@20
+
+oc6: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x019E
+    timer: timer23
+    name: "oc6"
+    Pmd: system
+    PmdBit: 21
+    IRQ -> intc@33
+    Pin -> portd@21
+
+oc7: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x01A4
+    timer: timer23
+    name: "oc7"
+    Pmd: system
+    PmdBit: 22
+    IRQ -> intc@34
+    Pin -> portd@22
+
+oc8: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x01AA
+    timer: timer23
+    name: "oc8"
+    Pmd: system
+    PmdBit: 23
+    IRQ -> intc@35
+    Pin -> portd@23
+
+// Input capture IC1-IC8 (pins RD8-RD11, RD4, RD5, RB4, RB5 via the port mirrors)
+ic1: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0140
+    timer: timer23
+    Pmd: system
+    PmdBit: 24
+    IRQ -> intc@1
+
+ic2: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0144
+    timer: timer23
+    Pmd: system
+    PmdBit: 25
+    IRQ -> intc@4
+
+ic3: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0148
+    timer: timer23
+    Pmd: system
+    PmdBit: 26
+    IRQ -> intc@28
+
+ic4: dsPIC30.dsPIC30_InputCapture @ sysbus 0x014C
+    timer: timer23
+    Pmd: system
+    PmdBit: 27
+    IRQ -> intc@29
+
+ic5: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0150
+    timer: timer23
+    Pmd: system
+    PmdBit: 28
+    IRQ -> intc@30
+
+ic6: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0154
+    timer: timer23
+    Pmd: system
+    PmdBit: 29
+    IRQ -> intc@31
+
+ic7: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0158
+    timer: timer23
+    Pmd: system
+    PmdBit: 30
+    IRQ -> intc@17
+
+ic8: dsPIC30.dsPIC30_InputCapture @ sysbus 0x015C
+    timer: timer23
+    Pmd: system
+    PmdBit: 31
+    IRQ -> intc@18
+
+// 12-bit ADC, AN0-AN15 (IADC channels in microvolts; External Control `adc` sets them)
+adc: dsPIC30.dsPIC30_ADC12 @ sysbus 0x0280
+    system: system
+    referenceVoltage: 5.0
+    timer: timer23
+    Pmd: system
+    PmdBit: 0
+    IRQ -> intc@11
+
 uart1: dsPIC30.dsPIC30_UART @ sysbus 0x020C
-    frequency: 30000000
+    system: system
+    Pmd: system
+    PmdBit: 5
     RxIRQ -> intc@9
     TxIRQ -> intc@10
 
 uart2: dsPIC30.dsPIC30_UART @ sysbus 0x0216
-    frequency: 30000000
+    system: system
+    Pmd: system
+    PmdBit: 6
     RxIRQ -> intc@24
     TxIRQ -> intc@25
 
+spi1: dsPIC30.dsPIC30_SPI @ sysbus 0x0220
+    system: system
+    Pmd: system
+    PmdBit: 3
+    IRQ -> intc@8
+
+spi2: dsPIC30.dsPIC30_SPI @ sysbus 0x0226
+    system: system
+    Pmd: system
+    PmdBit: 4
+    IRQ -> intc@26
+
+i2c: dsPIC30.dsPIC30_I2C @ sysbus 0x0200
+    system: system
+    Pmd: system
+    PmdBit: 7
+    MasterIRQ -> intc@14
+    SlaveIRQ -> intc@13
+
+can1: dsPIC30.dsPIC30_CAN @ sysbus 0x0300
+    system: system
+    Pmd: system
+    PmdBit: 1
+    IRQ -> intc@27
+
+can2: dsPIC30.dsPIC30_CAN @ sysbus 0x03C0
+    system: system
+    Pmd: system
+    PmdBit: 2
+    IRQ -> intc@38
+
+dci: dsPIC30.dsPIC30_DCI @ sysbus 0x0240
+    system: system
+    Pmd: system
+    PmdBit: 8
+    IRQ -> intc@41
+
+// I/O ports: CN numbers per pin (cnMap), mirror outputs (bank 16+n and 32+n) to peripheral inputs
 portb: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02C6
     changeNotification: cn
     cnMap: "0:2,1:3,2:4,3:5,4:6,5:7,15:12"
+    analog: adc
+    18 -> spi1@0
+    20 -> ic7@0
+    21 -> ic8@0
 
 portc: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02CC
     implementedPins: 0xE006
     changeNotification: cn
     cnMap: "13:1,14:0"
+    17 -> timer23@0
+    18 -> timer23@1
+    29 -> timer45@0
+    30 -> timer1@0
 
 portd: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02D2
     implementedPins: 0x0FFF
     changeNotification: cn
     cnMap: "4:13,5:14,6:15,7:16"
+    20 -> ic5@0
+    21 -> ic6@0
+    24 -> intc@65
+    25 -> intc@66
+    26 -> intc@67
+    27 -> intc@68
+    40 -> ic1@0
+    41 -> ic2@0
+    42 -> ic3@0
+    43 -> ic4@0
 
 portf: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02DE
     implementedPins: 0x007F
     changeNotification: cn
     cnMap: "4:17,5:18"
+    22 -> intc@64
+    38 -> adc@0
 
 portg: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02E4
     implementedPins: 0xF3CF
     changeNotification: cn
     cnMap: "6:8,7:9,8:10,9:11"
-
-// Output compare OC1-OC8 (pins RD0-RD7; OCFA fault on RB6 -> GPIO input 0 of oc1-oc4, OCFB on RB15 -> oc5-oc8)
-oc1: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0180
-    timer: timer23
-    name: "oc1"
-    IRQ -> intc@2
-oc2: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0186
-    timer: timer23
-    name: "oc2"
-    IRQ -> intc@5
-oc3: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x018C
-    timer: timer23
-    name: "oc3"
-    IRQ -> intc@19
-oc4: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0192
-    timer: timer23
-    name: "oc4"
-    IRQ -> intc@20
-oc5: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0198
-    timer: timer23
-    name: "oc5"
-    IRQ -> intc@32
-oc6: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x019E
-    timer: timer23
-    name: "oc6"
-    IRQ -> intc@33
-oc7: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x01A4
-    timer: timer23
-    name: "oc7"
-    IRQ -> intc@34
-oc8: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x01AA
-    timer: timer23
-    name: "oc8"
-    IRQ -> intc@35
-
-// Input capture IC1-IC8 (pins RD8-RD11, RD4, RD5, RB4, RB5): GPIO input 0
-ic1: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0140
-    timer: timer23
-    IRQ -> intc@1
-ic2: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0144
-    timer: timer23
-    IRQ -> intc@4
-ic3: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0148
-    timer: timer23
-    IRQ -> intc@28
-ic4: dsPIC30.dsPIC30_InputCapture @ sysbus 0x014C
-    timer: timer23
-    IRQ -> intc@29
-ic5: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0150
-    timer: timer23
-    IRQ -> intc@30
-ic6: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0154
-    timer: timer23
-    IRQ -> intc@31
-ic7: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0158
-    timer: timer23
-    IRQ -> intc@17
-ic8: dsPIC30.dsPIC30_InputCapture @ sysbus 0x015C
-    timer: timer23
-    IRQ -> intc@18
-
-// 12-bit ADC, AN0-AN15 (IADC channels in microvolts)
-adc: dsPIC30.dsPIC30_ADC12 @ sysbus 0x0280
-    frequency: 30000000
-    referenceVoltage: 5.0
-    timer: timer23
-    IRQ -> intc@11
-
-spi1: dsPIC30.dsPIC30_SPI @ sysbus 0x0220
-    IRQ -> intc@8
-
-spi2: dsPIC30.dsPIC30_SPI @ sysbus 0x0226
-    IRQ -> intc@26
-
-i2c: dsPIC30.dsPIC30_I2C @ sysbus 0x0200
-    MasterIRQ -> intc@14
-    SlaveIRQ -> intc@13
-
-can1: dsPIC30.dsPIC30_CAN @ sysbus 0x0300
-    IRQ -> intc@27
-
-can2: dsPIC30.dsPIC30_CAN @ sysbus 0x03C0
-    IRQ -> intc@38
-
-// DCI (codec interface) registers are kept but not modelled
-dci: Memory.ArrayMemory @ sysbus 0x0240
-    size: 0x20
+    25 -> spi2@0
+    31 -> dci@0

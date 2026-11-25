@@ -86,9 +86,12 @@ sysbus LoadBinary @out/firmware_f80000.bin 0x2f00000
 emulation RunFor "0.1"
 ```
 
-Peripheral models are in `src/Infrastructure/src/Emulator/Peripherals/Peripherals/dsPIC30/`
-(interrupt controller, system control with NVM and watchdog, timers, output compare,
-input capture, 12-bit ADC, UART, SPI, I2C, CAN, GPIO and change notification).
-`platforms/boards/microchip/dspic30f5011-bodycontour.repl` is the body-contour board (Fcy 20 MHz).
-Firmware tests: `tests/renode/smoke.c` (core only), `tests/periph/*.c` with their `.resc`
-scripts.
+Peripheral models are in `src/Infrastructure/src/Emulator/Peripherals/Peripherals/dsPIC30/`:
+interrupt controller, system control (clock from the configuration fuses, power states, reset
+causes, watchdog, NVM), timers, output compare, input capture, 12-bit ADC, UART, SPI, I2C, CAN,
+DCI, GPIO and change notification. Every register, mode, timing rule and limit is described in
+[PERIPHERALS.md](PERIPHERALS.md).
+`platforms/boards/microchip/dspic30f5011-bodycontour.repl` is the body-contour board (10 MHz
+external clock, so Fcy is 20 MHz from its ECIO_PLL8 fuses).
+Firmware tests: `tests/build_firmware.sh` builds them; `tests/renode/smoke.resc` (core only) and
+`tests/periph/*.resc` (peripherals) run from the Renode root with `include @tools/dspic30/tests/...`.

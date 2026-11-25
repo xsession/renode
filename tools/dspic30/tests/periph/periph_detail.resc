@@ -1,0 +1,44 @@
+mach create "detail"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic30f5011.repl
+sysbus LoadBinary $ORIGIN/out/periph_detail_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph_detail_f80000.bin 0x2f00000
+emulation RunFor "0.03"
+portf OnGPIO 6 true
+emulation RunFor "0.03"
+portd OnGPIO 8 true
+emulation RunFor "0.01"
+portb OnGPIO 0 true
+emulation RunFor "0.03"
+echo "RESULTS r[0..23]"
+sysbus ReadWord 0xA00
+sysbus ReadWord 0xA02
+sysbus ReadWord 0xA04
+sysbus ReadWord 0xA06
+sysbus ReadWord 0xA08
+sysbus ReadWord 0xA0A
+sysbus ReadWord 0xA0C
+sysbus ReadWord 0xA0E
+sysbus ReadWord 0xA10
+sysbus ReadWord 0xA12
+sysbus ReadWord 0xA14
+sysbus ReadWord 0xA16
+sysbus ReadWord 0xA18
+sysbus ReadWord 0xA1A
+sysbus ReadWord 0xA1C
+sysbus ReadWord 0xA1E
+sysbus ReadWord 0xA20
+sysbus ReadWord 0xA22
+sysbus ReadWord 0xA24
+sysbus ReadWord 0xA26
+sysbus ReadWord 0xA28
+sysbus ReadWord 0xA2A
+sysbus ReadWord 0xA2C
+sysbus ReadWord 0xA2E
+echo "FCY"
+system CpuFrequency
+echo "CAN bit rate (expect Fcy / 8 = 230312.5)"
+sysbus WriteWord 0x390 0x0C80
+sysbus WriteWord 0x392 0x0000
+sysbus WriteWord 0x394 0x0080
+can1 BitRate
+quit
