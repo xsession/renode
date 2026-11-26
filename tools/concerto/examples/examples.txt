@@ -1,0 +1,109 @@
+# controlSUITE F28M35x v220 examples on platforms/cpus/ti/f28m35h52c1.repl (run_examples.py).
+# kind/example | seconds | checks
+# Control examples run TI's setup_m3 on the M3 (RAM-Standalone: PLL to 150 MHz, GPIOs to the C28, C28 boot
+# from RAM). Board wiring from each example's header is reproduced with "pins Wire" / "pins OnGPIO".
+
+Control/blinky | 0.3 | toggles:70>=4 noestop
+# ADCINA0 = 1.0 V, ADCINA2 = 2.0 V, sampled on ePWM1 SOCA
+Control/adc_soc | 0.05 | setup:adc1_SetVoltage_1000000_0 setup:adc1_SetVoltage_2000000_2 c28:Voltage1=1241~2 c28:Voltage2=2482~2 c28:LoopCount>=1 noestop
+Control/epwm_adc_soc | 0.05 | setup:adc1_SetVoltage_1000000_0 setup:adc1_SetVoltage_2000000_2 c28:Voltage1=1241~2 c28:Voltage2=2482~2 c28:LoopCount>=1 noestop
+# The example writes COMPCTL without EALLOW (SPRUH22 table 10-36: COMPCTL is EALLOW protected), so COMP1 stays
+# disabled and never changes: only DACVAL (unprotected) is set. Moving COMP1A across the DAC level changes nothing.
+Control/comp_dac | 0.05 | at:0.01:adc1_SetVoltage_2500000_2 at:0.02:adc1_SetVoltage_1000000_2 c28:comp_high=0 c28:comp_low=0 noestop
+# 1 s periods: two interrupts of each timer in 2.2 s (CPUTIMER_VARS.InterruptCount is word 2)
+Control/cpu_timers | 2.2 | c28l:CpuTimer0+2>=2 c28l:CpuTimer1+2>=2 c28l:CpuTimer2+2>=2 noestop
+# 1024 words per DMA block, triggered by TINT0; the ISR checks every word
+Control/dma_ram_to_ram | 0.2 | c28l:transfer_count>=2048 noestop
+# eCAP1 APWM on GPIO5: period 20,000,000 SYSCLKs (133 ms), changing
+Control/ecap_apwm | 0.6 | toggles:5>=4 noestop
+# EPWM3A (GPIO4) wired to ECAP1 (GPIO5): the captured periods must match TBPRD (ePWM3 starts at a 10-TBCLK period,
+# below the platform's minEdgePeriod, so its pin edges are switched on)
+Control/ecap_capture_pwm | 0.1 | setup:pins_Wire_4_5 setup:epwm3_MinEdgePeriod_0 c28l:ECap1PassCount>=2 noestop
+# TZ1/TZ2 = GPIO16/17 tied high, TZ1 pulled low at 20 ms
+Control/epwm_blanking_window | 0.05 | setup:pins_OnGPIO_16_true setup:pins_OnGPIO_17_true at:0.02:pins_OnGPIO_16_false c28l:EPwm1TZIntCount>=1 noestop
+Control/epwm_dcevent_trip | 0.05 | setup:pins_OnGPIO_16_true setup:pins_OnGPIO_17_true at:0.02:pins_OnGPIO_16_false c28l:EPwm1TZIntCount>=1 c28l:EPwm2TZIntCount>=1 noestop
+# COMP2OUT ("A.GPIO3" = GPIO131) wired to GPIO18 (trip input 10); COMPSOURCE = 1: COMP2A (ADC1INA4) against
+# COMP2B (ADC1INB4 = 1.5 V); COMP2A starts at 3.0 V and drops to 0.1 V at 20 ms
+Control/epwm_dcevent_trip_comp | 0.05 | setup:pins_Wire_131_18 setup:adc1_SetVoltage_1500000_12 setup:adc1_SetVoltage_3000000_4 at:0.02:adc1_SetVoltage_100000_4 c28l:EPwm1TZIntCount>=1 noestop
+Control/epwm_deadband | 0.05 | c28l:EPwm1TimerIntCount>=10 c28l:EPwm2TimerIntCount>=10 c28l:EPwm3TimerIntCount>=10 noestop
+Control/epwm_real-time_interrupts | 0.05 | c28l:EPwm1TimerIntCount>=10 noestop
+Control/epwm_timer_interrupts | 0.05 | c28l:EPwm1TimerIntCount>=10 c28l:EPwm2TimerIntCount>=10 c28l:EPwm3TimerIntCount>=10 c28l:EPwm4TimerIntCount>=10 noestop
+Control/epwm_trip_zone | 0.05 | setup:pins_OnGPIO_16_true setup:pins_OnGPIO_17_true at:0.02:pins_OnGPIO_16_false c28l:EPwm1TZIntCount>=1 c28l:EPwm3TZIntCount>=1 noestop
+# EPWM1A/2A/3A on GPIO0/2/4 (the ISR's EPwmTimerIntCount wraps every 10 interrupts, so the outputs are checked)
+Control/epwm_updown_aq | 0.05 | toggles:0>=20 toggles:2>=20 toggles:4>=20 noestop
+# EPWM1A (GPIO0, 5 kHz) wired to EQEP1A (GPIO20): freqhz_pr (FREQCAL word 8) and freqhz_fr (word 14) = 5000 Hz.
+# v220 sets QUPRD/UPPS and the ePWM only under DSP28_F28M35Hx, which nothing defines (the device header defines
+# DSP28_F28M35Hx_150MHZ); as shipped, the unit timer never runs (0 Hz / clamped 10 kHz, on silicon too). Built with it:
+Control/eqep_freq_cal | 0.1 | define:DSP28_F28M35Hx=1 setup:pins_Wire_0_20 c28l:freq+8=5000~50 c28l:freq+14=5000~50 noestop
+# EPWM1A/B and GPIO4 simulate a 1000-line encoder at 300 rpm: SpeedRpm_pr (word 16) and SpeedRpm_fr (word 22)
+Control/eqep_pos_speed | 0.2 | define:DSP28_F28M35Hx=1 setup:pins_Wire_0_20 setup:pins_Wire_1_21 setup:pins_Wire_4_23 c28l:qep_posspeed+16=300~10 c28l:qep_posspeed+22=300~10 noestop
+# GPIO30 -> GPIO0 (XINT1, falling), GPIO31 -> GPIO1 (XINT2, rising): one of each per loop
+Control/external_interrupt | 0.05 | setup:pins_Wire_30_0 setup:pins_Wire_31_1 c28l:Xint1Count>=2 c28l:Xint2Count>=2 c28l:LoopCount>=2 noestop
+# SFO() calibrates the MEP scale factor through ePWM1's calibration counter (44 steps per 150 MHz cycle)
+Control/hrpwm_duty_sfo_v7 | 0.01 | c28:MEP_ScaleFactor=44 noestop
+Control/hrpwm_prdupdown_sfo_v7 | 0.01 | c28:MEP_ScaleFactor=44 noestop
+Control/hrpwm_slider | 0.01 | noestop
+Control/mcbsp_loopback | 0.05 | c28:sdata1>=10 noestop
+Control/mcbsp_loopback_dma | 0.05 | c28l:ChannelOneCount>=1 c28l:ChannelTwoCount>=1 noestop
+Control/mcbsp_loopback_interrupts | 0.05 | c28:sdata1>=10 noestop
+Control/mcbsp_spi_loopback | 0.05 | c28:sdata1>=10 noestop
+Control/scia_loopback | 0.05 | c28:LoopCount>=10 c28:ErrorCount=0 noestop
+Control/scia_loopback_interrupts | 0.05 | c28:rdata_pointA>=3 noestop
+Control/spia_loopback | 0.05 | c28:sdata>=10 noestop
+# Sets TXFFIL = RXFFIL = 8 and writes 8 words per TX interrupt, but the F28M35x SPI FIFOs hold 4 words (SPRUH22
+# SPIFFTX/SPIFFRX: "4 words, the maximum"): RXFFST never reaches 8, so the RX interrupt never fires (on silicon too)
+# while the TX interrupt keeps refilling. Checked as such: TX ISR runs (sdata[0] advances), rdata_point stays 0.
+Control/spia_loopback_interrupts | 0.05 | c28:sdata>=10 c28:rdata_point=0 noestop
+# The example is built with TEST 2: group 2 interrupts 1-8 forced at once, then ESTOP0 by design (PauseOnEstop
+# stops there). Completion order per F28M35x_SWPrioritizedIsrLevels.h: PL1 2.4, 2.8; PL2 2.3, 2.7; PL3 2.2, 2.5; PL4 2.1; PL5 2.6
+Control/sw_prioritized_interrupts | 0.01 | setup:c28_PauseOnEstop_true estop c28:ISRTrace=0x24 c28:ISRTrace+1=0x28 c28:ISRTrace+2=0x23 c28:ISRTrace+3=0x27 c28:ISRTrace+4=0x22 c28:ISRTrace+5=0x25 c28:ISRTrace+6=0x21 c28:ISRTrace+7=0x26 c28:ISRTrace+8=0
+
+# Master (M3) examples, built with GNU Arm from a ported copy of MWare (see build_example.py); UART0 output is
+# captured. Not run: ucrc (needs TI ARM's linker-generated crc_tbl.h), USB, Ethernet, EPI, SD card (not modelled).
+# Dual flash_exe/flash_prog (Flash API not modelled) and Sleep_Low_Power_Mode_Wakeup are not run either.
+Master/blinky | 1.0 | toggles:71>=2
+Master/can_loopback | 3.5 | m3:g_ulMsgCount>=3 m3:g_bErrFlag=0 uart:total_count
+Master/i2c_loopback | 0.2 | uart:Done.
+Master/ssi_loopback | 0.2 | uart:Test_Passed.
+# SSI1 (master, fed by the uDMA) jumpered to SSI0 (slave, interrupt-driven RX), 32 words at 1 Mbit/s (16 us
+# each). The slave ISR empties 4 words per RX-half-full interrupt: a 10 us time quantum keeps the CPU in step
+# with the frames (with the default 100 us, 6-7 frames arrive between CPU slices and overrun the 8-word FIFO).
+Master/ssi_dma_loopback | 0.05 | setup:emulation_SetGlobalQuantum_"0.00001" setup:ssi1_WireSlave_sysbus.ssi0 m3:SSI0_RxTableIndex=32 uart:Success!
+# SSI0 (master) jumpered to SSI1 (slave): 8 bytes sent and compared
+Master/ssi_external_dual_loopback | 0.1 | setup:ssi0_WireSlave_sysbus.ssi1 uart:Test_Passed.
+# SSI0-3 masters with TX jumpered to RX, full-duplex uDMA of 512 words each, restarted from the done interrupts
+# (SSI_TxTable[i] = i; a mismatch stops at BKPT)
+Master/ssi_dma_quad_fullduplex | 0.05 | setup:ssi0_ExternalLoopback_true setup:ssi1_ExternalLoopback_true setup:ssi2_ExternalLoopback_true setup:ssi3_ExternalLoopback_true m3h:SSI0_RxTable+2=1 m3h:SSI1_RxTable+1022=511 m3h:SSI2_RxTable+1022=511 m3h:SSI3_RxTable+1022=511
+# Timer0 (1 s) toggles flag bit 0, Timer1 (0.5 s) bit 1: after 1.6 s both are set
+Master/timers | 1.6 | m3:g_ulFlags=3
+Master/uart_echo | 0.05 | uart:Enter_text:
+# memory-to-memory software transfers restarted from the uDMA interrupt, and UART0 in loopback (115200 baud)
+# with uDMA TX and ping-pong RX buffers of 256 bytes (22 ms each)
+Master/udma_demo | 0.2 | m3:g_ulMemXferCount>=10 m3:g_ulRxBufACount>=2 m3:g_ulRxBufBCount>=2 m3:g_uluDMAErrCount=0 m3:g_ulBadISR=0
+# WDT0 reload = 1 s of M3 clock: the ISR feeds it (clears the interrupt) and toggles PC6 (GPIO70) every second
+Master/watchdog | 2.5 | m3:g_InterruptCount>=2 toggles:70>=2
+
+# Dual examples: both projects, the M3 in its "RAM-Standalone" configuration (it boots the C28 from RAM over IPC).
+# The checks are each example's final state: the values only its last steps produce, and its error counters.
+# LED_0 (GPIO70, given to the C28) and LED_1 (GPIO71, M3) blink
+Dual/blinky | 1.0 | toggles:70>=2 toggles:71>=2 noestop
+# M3 drives the C28 through the IPC driver: data/bit writes and reads, a block through S0, then two function calls
+# whose results end in usRWord16 = 1 and ulRWord32 = 0x12345678
+Dual/mtoc_ipcdrivers | 0.1 | m3h:usRWord16=1 m3:ulRWord32=0x12345678 m3h:ErrorCount=0 m3h:ErrorFlag=0 c28:ErrorFlag=0 noestop
+Dual/ctom_ipcdrivers | 0.1 | c28:usRWord16=1 c28l:ulRWord32=0x12345678 m3h:ErrorFlag=0 noestop
+# IPC lite: the results are locals; the last steps leave PCLKCR0 = 0x1510 (protected write) and FnCallFlag = 1 on the
+# C28 (mtoc), SRCR0 = 0x10000008 and FnCallFlag = 1 on the M3 (ctom)
+Dual/mtoc_ipcdrivers_lite | 0.1 | c28:SysCtrlRegs+12=0x1510 c28:FnCallFlag=1 c28:ErrorFlag=0 noestop
+Dual/ctom_ipcdrivers_lite | 0.1 | m3:0x400FE040=0x10000008 m3h:FnCallFlag=1 m3h:ErrorFlag=0 noestop
+# protected IPC writes: the last read copies C28 values into M3 SRCR0 (mtoc) or M3 values into C28 PCLKCR1 and
+# GPADIR (ctom)
+Dual/mtoc_ipcdrivers_wrprotect | 0.3 | m3:0x400FE040=0x10000008 m3h:ErrorFlag=0 c28:ErrorFlag=0 noestop
+Dual/ctom_ipcdrivers_wrprotect | 0.3 | c28:SysCtrlRegs+13=1 c28l:GpioCtrlRegs+10=0xFF c28:ErrorFlag=0 m3h:ErrorFlag=0 noestop
+# SERPLOOP internal loopbacks (results are locals, so the C28 receive registers are checked): UART4 <-> SCI-A
+# bounce the byte 1 (SCIRXBUF, word 0x7057); SPI-A master sends 0xA5/0x5A and the SSI3 slave answers 'T'
+# (SPIRXBUF, word 0x7047); SSI3 master sends 0xA5 and the SPI-A slave echoes it
+Dual/Internal_Loopback_Serial | 0.1 | c28:0x7057=1 noestop
+Dual/Internal_Loopback_SPI_Master | 0.1 | c28:0x7047=0x54 noestop
+Dual/Internal_Loopback_SSI_Master | 0.1 | c28:0x7047=0xA5 noestop
+# S0/S1 given to the C28, which fills S0 with 70000 + i (32-bit); the M3 sees the same words as m3_r_array
+Dual/RAM_management | 0.1 | c28l:c28_r_w_array=70000 c28l:c28_r_w_array+4094=72047 m3:m3_r_array=70000 m3:m3_r_array+8188=72047 noestop

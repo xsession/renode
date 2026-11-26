@@ -35,10 +35,10 @@ link such tables into RAM/flash, or load a ROM dump with `bootimage LoadImage @f
 |---|---|---|---|
 | System control | 0x7010 | `C2000_SysCtrl` | INTOSC1/2 or external clock, PLL (locks at once), DIVSEL, LOSPCP, PCLKCR0-3, LPMCR0 (IDLE/STANDBY/HALT), watchdog (WDKEY, WDCHK, WDFLAG survives the reset, WDENINT -> WAKEINT), missing clock (`FailOscillator`, limp mode) |
 | PIE | 0x0CE0, vectors 0x0D00 | `C2000_PIE`, `C2000_PIEVectors` | 12 groups x 8, PIEACK, ENPIE; input (group-1)*8 + (channel-1) |
-| CPU timers 0-2 | 0x0C00 | `C2000_CpuTimer` | TINT0 -> PIE 1.7, TINT1 -> INT13, TINT2 -> INT14; also ADC, DMA and CLA triggers |
+| CPU timers 0-2 | 0x0C00 | `C2000_CpuTimer` | TINT0 -> PIE 1.7, TINT1 -> INT13, TINT2 -> INT14; also ADC, DMA and CLA triggers. `resetValue` (PRD/TIM after reset, default 0xFFFFFFFF). Periods under 256 cycles without TIE are coalesced (no event per period; TIM and TIF are still exact when read) |
 | XINT1-3 | 0x7070 | `C2000_XINT` | polarity, counters; pin from GPIOXINTnSEL |
 | NMI watchdog | 0x7060 | `C2000_NMIWatchdog` | clock-fail NMI, NMIWDPRD reset |
-| GPIO | 0x6F80 | `C2000_GPIO` | full F28069 mux table, qualification, pull-ups, AIO; connections 0-58 pins, 64-79 AIO, 128+s peripheral signals |
+| GPIO | 0x6F80 | `C2000_GPIO` | full F28069 mux table, qualification, pull-ups, AIO; connections 0-58 pins, 64-79 AIO, 128+s peripheral signals. GPxDAT reads pin levels; GPxSET/CLEAR/TOGGLE read 0 |
 | Register files | 0x0880, 0x0985, 0x0A80, 0x0AE0 | `C2000_Registers` | device ID/emulation, BOR, flash wait states, CSM (unsecured) |
 | USB0 | 0x4000 | `C2000_Registers` | register storage only: no USB device model |
 
@@ -46,8 +46,8 @@ link such tables into RAM/flash, or load a ROM dump with `bootimage LoadImage @f
 
 | Peripheral | Words | Model | Notes |
 |---|---|---|---|
-| SCI-A/B | 0x7050, 0x7750 | `C2000_SCI` (IUART) | baud from LSPCLK, character timing, 4-level FIFOs, loopback, `InjectError` |
-| SPI-A/B | 0x7040, 0x7740 | `C2000_SPI` | master and slave (`SlaveTransfer`), 1-16 bit, FIFOs, loopback |
+| SCI-A/B | 0x7050, 0x7750 | `C2000_SCI` (IUART) | baud from LSPCLK, character timing, 4-level FIFOs, loopback, `InjectError`. FIFO interrupts are level-based: after TX/RXFFINTCLR they come back while the level condition holds |
+| SPI-A/B | 0x7040, 0x7740 | `C2000_SPI` | master and slave (`SlaveTransfer`), 1-16 bit, 4-level FIFOs, loopback; FIFO interrupts level-based as on the SCI |
 | I2C-A | 0x7900 | `C2000_I2C` | master TX/RX with attached II2CPeripherals, FIFOs, repeat mode, NACK, loopback |
 | eCAN-A | 0x6000 | `C2000_ECAN` (ICAN) | see below |
 | McBSP-A | 0x5000 | `C2000_McBSP` | see below |
@@ -74,17 +74,17 @@ external clocks and frame syncs.
 | Peripheral | Words | Model | Notes |
 |---|---|---|---|
 | ADC | 0x7100, results 0x0B00 | `C2000_ADC`, `C2000_ADCResults` | 16 SOCs, triggers, priorities, simultaneous mode, ADCINT1-9 (also DMA/CLA triggers); `SetVoltage(µV, channel)` |
-| COMP1-3 | 0x6400 | `C2000_Comparator` | 10-bit DAC, qualification; output to ePWM DC/TZ and GPIO |
-| ePWM1-8 | 0x6800 | `C2000_EPWM` | time base, sync chain, counter compare, action qualifier, dead band, trip zone + DC events, event trigger (INT, SOCA/SOCB to ADC and DMA), `DutyCycleA/B`, `Frequency` |
-| eCAP1-3 | 0x6A00 | `C2000_ECAP` | capture and APWM modes |
-| eQEP1-2 | 0x6B00 | `C2000_EQEP` | quadrature decoder, unit timer, capture unit, watchdog; `Move(counts)` |
+| COMP1-3 | 0x6400 | `C2000_Comparator` | 10-bit DAC, qualification; output to ePWM DC/TZ and GPIO. Registers need EALLOW except DACVAL |
+| ePWM1-8 | 0x6800 | `C2000_EPWM` | time base, sync chain, counter compare, action qualifier, dead band, trip zone + DC events, event trigger (INT, SOCA/SOCB to ADC and DMA), `DutyCycleA/B`, `Frequency`. MEP calibration registers as TI's SFO V7 library uses them (`mepStepsPerCycle`, 44). `minEdgePeriod` (TBCLKs, 0 = always) stops simulating pin edges for faster PWMs |
+| eCAP1-3 | 0x6A00 | `C2000_ECAP` | capture and APWM modes; APWMEN output is set in APWM mode; a delta-mode (CTRRST) capture reads the edge distance - 1 |
+| eQEP1-2 | 0x6B00 | `C2000_EQEP` | quadrature decoder (XCR: 2x or 1x resolution in up/direction-count modes), unit timer, capture unit, watchdog; `Move(counts)` |
 | HRCAP1-4 | 0x6AC0, 0x6AE0, 0x6C80, 0x6CA0 | `C2000_HRCAP` | pulse widths in capture clocks |
 
 ## DMA
 
 `C2000_DMA` (0x1000), 6 channels: the state machine of SPRUH18 figure 11-5 (shadow/active
 pointers, burst and transfer loops with signed steps, wrap, one-shot, continuous, CHINTMODE,
-overflow), 16/32-bit, triggers by PERINTSEL (ADCINT1/2, XINT1-3, TINT0-2, McBSP MXEVTA/MREVTA,
+overflow), 16/32-bit (a 32-bit word uses two BURST_SIZE counts), triggers by PERINTSEL (ADCINT1/2, XINT1-3, TINT0-2, McBSP MXEVTA/MREVTA,
 ePWM2-7 SOCA/SOCB) or PERINTFRC; DINTCH1-6 -> PIE 7.1-7.6. Bursts complete instantly when
 triggered (no bus cycles, stalls or arbitration) and may reach any address (the hardware is
 limited to L5-L8, ADC results, McBSP and ePWM registers). Not modelled: ADC sync (SYNCE),

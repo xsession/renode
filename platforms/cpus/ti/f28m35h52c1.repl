@@ -63,6 +63,11 @@ c28otp: Memory.MappedMemory @ sysbus new Bus.BusPointRegistration { address: 0x4
     ResetByte: 0xFF
 c28bootrom: Memory.MappedMemory @ sysbus new Bus.BusPointRegistration { address: 0x7F0000; cpu: c28 }  // C-Boot ROM words 0x3F8000 (behavioural, see ipc)
     size: 0x10000
+advisory: Memory.ArrayMemory @ sysbus new Bus.BusPointRegistration { address: 0x9CB0; cpu: c28 }  // word 0x4E58: InitSysCtrl writes 7 here (InitAnalogSystemClock advisory workaround); storage only
+    size: 0x4
+cboot: Concerto.Concerto_CBootROM @ none
+    bootRom: c28bootrom
+    otp: c28otp
 
 // ---- shared system blocks ----
 clocks: Concerto.Concerto_Clocks @ sysbus new Bus.BusPointRegistration { address: 0x400FB800; cpu: m3 }    // SYSPLL, dividers; C28 view at word 0x4400
@@ -76,6 +81,10 @@ sysctl: Concerto.Concerto_SysCtl @ sysbus new Bus.BusPointRegistration { address
 sysconfig: Concerto.Concerto_SysConfig @ sysbus new Bus.BusPointRegistration { address: 0x400FB880; cpu: m3 }     // LPM, reset, device config, MWRALLOW, M3 NMI
     nmi: nvic
     Ipc: ipc
+    Uart4: uart4
+    Scia: scia
+    Ssi3: ssi3
+    Spia: spia
 ipc: Concerto.Concerto_IPC @ sysbus new Bus.BusPointRegistration { address: 0x400FB700; cpu: m3 }
     c28: c28
     clocks: clocks
@@ -209,15 +218,20 @@ wdt1: Concerto.Concerto_WDT @ sysbus new Bus.BusPointRegistration { address: 0x4
 // ---- M3 uDMA, SSI, I2C, uCRC ----
 udma: Concerto.Concerto_UDMA @ sysbus new Bus.BusPointRegistration { address: 0x400FF000; cpu: m3 }      // requests: input 4 x channel + CHMAP encoding
     cpu: m3
+    clocks: clocks
     SoftwareIRQ -> nvic@46
     ErrorIRQ -> nvic@47
 ssi0: Concerto.Concerto_SSI @ sysbus new Bus.BusPointRegistration { address: 0x40008000; cpu: m3 }
+    clocks: clocks
     IRQ -> nvic@7
 ssi1: Concerto.Concerto_SSI @ sysbus new Bus.BusPointRegistration { address: 0x40009000; cpu: m3 }
+    clocks: clocks
     IRQ -> nvic@34
 ssi2: Concerto.Concerto_SSI @ sysbus new Bus.BusPointRegistration { address: 0x4000A000; cpu: m3 }
+    clocks: clocks
     IRQ -> nvic@57
 ssi3: Concerto.Concerto_SSI @ sysbus new Bus.BusPointRegistration { address: 0x4000B000; cpu: m3 }
+    clocks: clocks
     IRQ -> nvic@58
 i2c0: Concerto.Concerto_I2C @ sysbus new Bus.BusPointRegistration { address: 0x40020000; cpu: m3 }
     IRQ -> nvic@8
@@ -244,6 +258,12 @@ ucrcRam: Concerto.Concerto_UCRCWindow @ sysbus new Bus.BusPointRegistration { ad
     cpu: m3
     target: 0x20000000
     size: 0x80000
+bitbandRam: Concerto.Concerto_BitBand @ sysbus new Bus.BusPointRegistration { address: 0x22000000; cpu: m3 }
+    cpu: m3
+    target: 0x20000000
+bitbandPeriph: Concerto.Concerto_BitBand @ sysbus new Bus.BusPointRegistration { address: 0x42000000; cpu: m3 }
+    cpu: m3
+    target: 0x40000000
 uart0:
     DmaRx -> udma@32
     DmaTx -> udma@36
@@ -327,20 +347,26 @@ pie: TIC2000.C2000_PIE @ sysbus new Bus.BusPointRegistration { address: 0x19C0; 
     vectors: pievect
     [0-11] -> c28@[0-11]
 ctimer0: TIC2000.C2000_CpuTimer @ sysbus new Bus.BusPointRegistration { address: 0x1800; cpu: c28 }
+    resetValue: 0
     System: c28sysctrl
     ClockRegister: 3
     ClockBit: 8
     IRQ -> pie@6
+    TINT -> dma@11
 ctimer1: TIC2000.C2000_CpuTimer @ sysbus new Bus.BusPointRegistration { address: 0x1810; cpu: c28 }
+    resetValue: 0
     System: c28sysctrl
     ClockRegister: 3
     ClockBit: 9
     IRQ -> c28@12
+    TINT -> dma@12
 ctimer2: TIC2000.C2000_CpuTimer @ sysbus new Bus.BusPointRegistration { address: 0x1820; cpu: c28 }
+    resetValue: 0
     System: c28sysctrl
     ClockRegister: 3
     ClockBit: 10
     IRQ -> c28@13
+    TINT -> dma@13
 c28gpio: Concerto.Concerto_C28GPIO @ sysbus new Bus.BusPointRegistration { address: 0xBF00; cpu: c28 }     // group 1, word 0x5F80
     pins: pins
 c28gpio2: Concerto.Concerto_C28GPIO2 @ sysbus new Bus.BusPointRegistration { address: 0xDF00; cpu: c28 }    // group 2, word 0x6F80
@@ -393,6 +419,9 @@ mcbspa: TIC2000.C2000_McBSP @ sysbus new Bus.BusPointRegistration { address: 0xA
 
 // ---- C28 control peripherals (signals via c28gpio connection 128 + index) ----
 epwm1: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA200; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 0
@@ -402,6 +431,9 @@ epwm1: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA20
     INT -> pie@16
     SYNCO -> epwm2@0
 epwm2: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA300; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 1
@@ -411,6 +443,9 @@ epwm2: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA30
     INT -> pie@17
     SYNCO -> epwm3@0
 epwm3: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA400; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 2
@@ -420,6 +455,9 @@ epwm3: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA40
     INT -> pie@18
     SYNCO -> epwm4@0
 epwm4: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA500; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 3
@@ -429,6 +467,9 @@ epwm4: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA50
     INT -> pie@19
     SYNCO -> epwm5@0
 epwm5: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA600; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 4
@@ -438,6 +479,9 @@ epwm5: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA60
     INT -> pie@20
     SYNCO -> epwm6@0
 epwm6: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA700; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 5
@@ -447,6 +491,9 @@ epwm6: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA70
     INT -> pie@21
     SYNCO -> epwm7@0
 epwm7: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA800; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 6
@@ -456,6 +503,9 @@ epwm7: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA80
     INT -> pie@22
     SYNCO -> epwm8@0
 epwm8: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA900; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 1
     ClockBit: 7
@@ -465,6 +515,9 @@ epwm8: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xA90
     INT -> pie@23
     SYNCO -> epwm9@0
 epwm9: TIC2000.C2000_EPWM @ sysbus new Bus.BusPointRegistration { address: 0xAA00; cpu: c28 }
+    minEdgePeriod: 64
+    size: 0x80
+    tripInputSelect: true
     System: c28sysctrl
     ClockRegister: 2
     ClockBit: 0
@@ -479,6 +532,7 @@ ecap1: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB40
     ClockBit: 8
     INT -> pie@24
     APWM -> c28gpio@146
+    APWMEN -> c28gpio@274
     SYNCO -> ecap2@1
 ecap2: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB440; cpu: c28 }
     System: c28sysctrl
@@ -486,6 +540,7 @@ ecap2: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB44
     ClockBit: 9
     INT -> pie@25
     APWM -> c28gpio@147
+    APWMEN -> c28gpio@275
     SYNCO -> ecap3@1
 ecap3: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB480; cpu: c28 }
     System: c28sysctrl
@@ -493,6 +548,7 @@ ecap3: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB48
     ClockBit: 10
     INT -> pie@26
     APWM -> c28gpio@148
+    APWMEN -> c28gpio@276
     SYNCO -> ecap4@1
 ecap4: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB4C0; cpu: c28 }
     System: c28sysctrl
@@ -500,6 +556,7 @@ ecap4: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB4C
     ClockBit: 11
     INT -> pie@27
     APWM -> c28gpio@149
+    APWMEN -> c28gpio@277
     SYNCO -> ecap5@1
 ecap5: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB500; cpu: c28 }
     System: c28sysctrl
@@ -507,6 +564,7 @@ ecap5: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB50
     ClockBit: 12
     INT -> pie@28
     APWM -> c28gpio@150
+    APWMEN -> c28gpio@278
     SYNCO -> ecap6@1
 ecap6: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB540; cpu: c28 }
     System: c28sysctrl
@@ -514,6 +572,7 @@ ecap6: TIC2000.C2000_ECAP @ sysbus new Bus.BusPointRegistration { address: 0xB54
     ClockBit: 13
     INT -> pie@29
     APWM -> c28gpio@151
+    APWMEN -> c28gpio@279
 eqep1: TIC2000.C2000_EQEP @ sysbus new Bus.BusPointRegistration { address: 0xB600; cpu: c28 }
     System: c28sysctrl
     ClockRegister: 1
@@ -675,6 +734,15 @@ c28gpio:
     194 -> ecap4@0
     195 -> ecap5@0
     196 -> ecap6@0
+    197 -> epwm1@20 | epwm2@20 | epwm3@20 | epwm4@20 | epwm5@20 | epwm6@20 | epwm7@20 | epwm8@20 | epwm9@20
+    198 -> epwm1@21 | epwm2@21 | epwm3@21 | epwm4@21 | epwm5@21 | epwm6@21 | epwm7@21 | epwm8@21 | epwm9@21
+    199 -> epwm1@22 | epwm2@22 | epwm3@22 | epwm4@22 | epwm5@22 | epwm6@22 | epwm7@22 | epwm8@22 | epwm9@22
+    200 -> epwm1@23 | epwm2@23 | epwm3@23 | epwm4@23 | epwm5@23 | epwm6@23 | epwm7@23 | epwm8@23 | epwm9@23
+    201 -> epwm1@24 | epwm2@24 | epwm3@24 | epwm4@24 | epwm5@24 | epwm6@24 | epwm7@24 | epwm8@24 | epwm9@24
+    202 -> epwm1@25 | epwm2@25 | epwm3@25 | epwm4@25 | epwm5@25 | epwm6@25 | epwm7@25 | epwm8@25 | epwm9@25
+    203 -> epwm1@26 | epwm2@26 | epwm3@26 | epwm4@26 | epwm5@26 | epwm6@26 | epwm7@26 | epwm8@26 | epwm9@26
+    204 -> epwm1@27 | epwm2@27 | epwm3@27 | epwm4@27 | epwm5@27 | epwm6@27 | epwm7@27 | epwm8@27 | epwm9@27
+    205 -> epwm1@28 | epwm2@28 | epwm3@28 | epwm4@28 | epwm5@28 | epwm6@28 | epwm7@28 | epwm8@28 | epwm9@28
     152 -> eqep1@0
     153 -> eqep1@1
     154 -> eqep1@3
@@ -699,8 +767,7 @@ emac0: Concerto.Concerto_Registers @ sysbus new Bus.BusPointRegistration { addre
     size: 0x1000
 usb0: Concerto.Concerto_Registers @ sysbus new Bus.BusPointRegistration { address: 0x40050000; cpu: m3 }
     size: 0x1000
-ramcfg: Concerto.Concerto_Registers @ sysbus new Bus.BusPointRegistration { address: 0x400FB200; cpu: m3 }      // RAM configuration + error logs (shared)
-    size: 0x200
+ramcfg: Concerto.Concerto_RAMConfig @ sysbus new Bus.BusPointRegistration { address: 0x400FB200; cpu: m3 }      // RAM configuration (shared; RAMINIT -> INITDONE)
 ramcfgC28: Concerto.Concerto_C28Window @ sysbus new Bus.BusPointRegistration { address: 0x9200; cpu: c28 }
     target: ramcfg
     size: 0x200

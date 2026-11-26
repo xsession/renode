@@ -54,13 +54,15 @@ w("c28lram: Memory.MappedMemory @ %s     // L0-L3 words 0x8000-0xBFFF\n    size:
 w("c28flash: Memory.MappedMemory @ %s    // words 0x100000-0x13FFFF (512 KB)\n    size: 0x80000\n    ResetByte: 0xFF" % c28(0x100000))
 w("c28otp: Memory.MappedMemory @ %s      // TI OTP words 0x240200\n    size: 0x400\n    ResetByte: 0xFF" % c28(0x240200))
 w("c28bootrom: Memory.MappedMemory @ %s  // C-Boot ROM words 0x3F8000 (behavioural, see ipc)\n    size: 0x10000" % c28(0x3F8000))
+w("advisory: Memory.ArrayMemory @ %s  // word 0x4E58: InitSysCtrl writes 7 here (InitAnalogSystemClock advisory workaround); storage only\n    size: 0x4" % c28(0x4E58))
+w("cboot: Concerto.Concerto_CBootROM @ none\n    bootRom: c28bootrom\n    otp: c28otp")
 w()
 
 w("// ---- shared system blocks ----")
 w("clocks: Concerto.Concerto_Clocks @ %s    // SYSPLL, dividers; C28 view at word 0x4400\n    oscillatorFrequency: 20000000\n    m3: m3\n    c28: c28" % m3(0x400FB800))
 w("clocksC28: Concerto.Concerto_C28Window @ %s\n    target: clocks" % c28(0x4400))
 w("sysctl: Concerto.Concerto_SysCtl @ %s\n    Config: sysconfig" % m3(0x400FE000))
-w("sysconfig: Concerto.Concerto_SysConfig @ %s     // LPM, reset, device config, MWRALLOW, M3 NMI\n    nmi: nvic\n    Ipc: ipc" % m3(0x400FB880))
+w("sysconfig: Concerto.Concerto_SysConfig @ %s     // LPM, reset, device config, MWRALLOW, M3 NMI\n    nmi: nvic\n    Ipc: ipc\n    Uart4: uart4\n    Scia: scia\n    Ssi3: ssi3\n    Spia: spia" % m3(0x400FB880))
 w("ipc: Concerto.Concerto_IPC @ %s\n    c28: c28\n    clocks: clocks\n    CtoMIPC1 -> nvic@80\n    CtoMIPC2 -> nvic@81\n    CtoMIPC3 -> nvic@82\n    CtoMIPC4 -> nvic@83\n    MtoCIPC1 -> pie@80\n    MtoCIPC2 -> pie@81\n    MtoCIPC3 -> pie@82\n    MtoCIPC4 -> pie@83" % m3(0x400FB700))
 w("ipcC28: Concerto.Concerto_C28Window @ %s\n    target: ipc" % c28(0x4E00))
 w("pins: Concerto.Concerto_Pins @ %s   // GPIO0-135; a handle in reserved space (no registers). LEDs: pins@n" % m3(0x4FFF0000))
@@ -87,15 +89,18 @@ w("wdt1: Concerto.Concerto_WDT @ %s      // clocked by OSCCLK\n    clocks: clock
 w()
 
 w("// ---- M3 uDMA, SSI, I2C, uCRC ----")
-w("udma: Concerto.Concerto_UDMA @ %s      // requests: input 4 x channel + CHMAP encoding\n    cpu: m3\n    SoftwareIRQ -> nvic@46\n    ErrorIRQ -> nvic@47" % m3(0x400FF000))
+w("udma: Concerto.Concerto_UDMA @ %s      // requests: input 4 x channel + CHMAP encoding\n    cpu: m3\n    clocks: clocks\n    SoftwareIRQ -> nvic@46\n    ErrorIRQ -> nvic@47" % m3(0x400FF000))
 for n, (addr, irq) in enumerate([(0x40008000, 7), (0x40009000, 34), (0x4000A000, 57), (0x4000B000, 58)]):
-    w("ssi%d: Concerto.Concerto_SSI @ %s\n    IRQ -> nvic@%d" % (n, m3(addr), irq))
+    w("ssi%d: Concerto.Concerto_SSI @ %s\n    clocks: clocks\n    IRQ -> nvic@%d" % (n, m3(addr), irq))
 for n, (addr, irq) in enumerate([(0x40020000, 8), (0x40021000, 37)]):
     w("i2c%d: Concerto.Concerto_I2C @ %s\n    IRQ -> nvic@%d" % (n, m3(addr), irq))
 w("ucrc: Concerto.Concerto_UCRC @ %s" % m3(0x400FB600))
 for name, base, size in [("Rom", 0x0, 0x10000), ("Flash", 0x200000, 0x80000), ("Otp", 0x680000, 0x1000), ("Ram", 0x20000000, 0x80000)]:
     w("ucrc%s: Concerto.Concerto_UCRCWindow @ %s   // mirror for the uCRC\n    crc: ucrc\n    cpu: m3\n    target: 0x%X\n    size: 0x%X"
       % (name, m3((0x04000000 if base < 0x20000000 else 0x24000000) + (base & 0x0FFFFFFF if base < 0x20000000 else base - 0x20000000)), base, size))
+# Cortex-M3 bit-band aliases (SRAM, peripherals)
+for name, alias, base in (("bitbandRam", 0x22000000, 0x20000000), ("bitbandPeriph", 0x42000000, 0x40000000)):
+    w("%s: Concerto.Concerto_BitBand @ %s\n    cpu: m3\n    target: 0x%X" % (name, m3(alias), base))
 # uDMA request (4 c + e) and done wiring
 dma = {"uart0": ([32], [36]), "uart1": ([33, 88], [37, 92]), "uart2": ([1, 49], [5, 53]), "uart3": ([66], [70]), "uart4": ([74], [78]),
        "ssi0": ([40], [44]), "ssi1": ([41, 96], [45, 100]), "ssi2": ([50], [54]), "ssi3": ([58], [62])}
@@ -117,7 +122,7 @@ w("c28sysctrl: Concerto.Concerto_C28SysCtrl @ %s     // word 0x7010\n    clocks:
 w("pievect: TIC2000.C2000_PIEVectors @ %s" % c28(0x0D00))
 w("pie: TIC2000.C2000_PIE @ %s\n    cpu: c28\n    vectors: pievect\n    [0-11] -> c28@[0-11]" % c28(0x0CE0))
 for n, (word, dest) in enumerate([(0x0C00, "pie@6"), (0x0C08, "c28@12"), (0x0C10, "c28@13")]):
-    w("ctimer%d: TIC2000.C2000_CpuTimer @ %s\n    System: c28sysctrl\n    ClockRegister: 3\n    ClockBit: %d\n    IRQ -> %s" % (n, c28(word), 8 + n, dest))
+    w("ctimer%d: TIC2000.C2000_CpuTimer @ %s\n    resetValue: 0\n    System: c28sysctrl\n    ClockRegister: 3\n    ClockBit: %d\n    IRQ -> %s\n    TINT -> dma@%d" % (n, c28(word), 8 + n, dest, 11 + n))
 w("c28gpio: Concerto.Concerto_C28GPIO @ %s     // group 1, word 0x5F80\n    pins: pins" % c28(0x5F80))
 w("c28gpio2: Concerto.Concerto_C28GPIO2 @ %s    // group 2, word 0x6F80\n    gpio: c28gpio" % c28(0x6F80))
 w("xint: TIC2000.C2000_XINT @ %s\n    gpio: c28gpio\n    System: c28sysctrl\n    XINT1 -> pie@3 | dma@3\n    XINT2 -> pie@4 | dma@4\n    XINT3 -> pie@88 | dma@5" % c28(0x7070))
@@ -139,7 +144,8 @@ sig = ["EPWM1A", "EPWM1B", "EPWM2A", "EPWM2B", "EPWM3A", "EPWM3B", "EPWM4A", "EP
        "SPISIMOA", "SPISOMIA", "SPICLKA", "SPISTEA", "SCIRXDA", "SCITXDA", "SDAA", "SCLA",
        "MDXA", "MDRA", "MCLKXA", "MFSXA", "MCLKRA", "MFSRA", "EPWMSYNCO", "ADCSOCAO", "ADCSOCBO", "XCLKOUT",
        "COMP1OUT", "COMP2OUT", "COMP3OUT", "COMP4OUT", "COMP5OUT", "COMP6OUT",
-       "TZ1", "TZ2", "TZ3", "ECAP1IN", "ECAP2IN", "ECAP3IN", "ECAP4IN", "ECAP5IN", "ECAP6IN"]
+       "TZ1", "TZ2", "TZ3", "ECAP1IN", "ECAP2IN", "ECAP3IN", "ECAP4IN", "ECAP5IN", "ECAP6IN",
+       "TRIPIN4", "TRIPIN5", "TRIPIN6", "TRIPIN7", "TRIPIN8", "TRIPIN9", "TRIPIN10", "TRIPIN11", "TRIPIN12"]
 S = lambda n: 128 + sig.index(n)
 for n in range(1, 10):
     word = 0x5100 + 0x80 * (n - 1)
@@ -147,12 +153,12 @@ for n in range(1, 10):
     sync = "\n    SYNCO -> epwm%d@0" % (n + 1) if n < 9 else "\n    SYNCO -> c28gpio@%d" % S("EPWMSYNCO")
     tz = (n - 1) if n < 9 else 31
     it = 16 + (n - 1) if n < 9 else 39
-    w("epwm%d: TIC2000.C2000_EPWM @ %s\n    System: c28sysctrl\n    %s\n    A -> c28gpio@%d\n    B -> c28gpio@%d\n    TZINT -> pie@%d\n    INT -> pie@%d%s"
+    w("epwm%d: TIC2000.C2000_EPWM @ %s\n    minEdgePeriod: 64\n    size: 0x80\n    tripInputSelect: true\n    System: c28sysctrl\n    %s\n    A -> c28gpio@%d\n    B -> c28gpio@%d\n    TZINT -> pie@%d\n    INT -> pie@%d%s"
       % (n, c28(word), clk, S("EPWM%dA" % n), S("EPWM%dB" % n), 8 + tz, it, sync))
 for n in range(1, 7):
     word = 0x5A00 + 0x20 * (n - 1)
-    w("ecap%d: TIC2000.C2000_ECAP @ %s\n    System: c28sysctrl\n    ClockRegister: 1\n    ClockBit: %d\n    INT -> pie@%d\n    APWM -> c28gpio@%d%s"
-      % (n, c28(word), 8 + n - 1, 24 + n - 1, S("ECAP%d" % n), "\n    SYNCO -> ecap%d@1" % (n + 1) if n < 6 else ""))
+    w("ecap%d: TIC2000.C2000_ECAP @ %s\n    System: c28sysctrl\n    ClockRegister: 1\n    ClockBit: %d\n    INT -> pie@%d\n    APWM -> c28gpio@%d\n    APWMEN -> c28gpio@%d%s"
+      % (n, c28(word), 8 + n - 1, 24 + n - 1, S("ECAP%d" % n), 128 + S("ECAP%d" % n), "\n    SYNCO -> ecap%d@1" % (n + 1) if n < 6 else ""))
 for n in range(1, 4):
     word = 0x5B00 + 0x40 * (n - 1)
     clk = "ClockRegister: 1\n    ClockBit: %d" % (14 + n - 1) if n < 3 else "ClockRegister: 2\n    ClockBit: 8"
@@ -189,6 +195,8 @@ for n in range(1, 4):
     links.append("    %d -> %s" % (S("TZ%d" % n), " | ".join("epwm%d@%d" % (e, n) for e in range(1, 10))))
 for n in range(1, 7):
     links.append("    %d -> ecap%d@0" % (S("ECAP%dIN" % n), n))
+for n in range(4, 13):
+    links.append("    %d -> %s" % (S("TRIPIN%d" % n), " | ".join("epwm%d@%d" % (e, 16 + n) for e in range(1, 10))))
 for n in range(1, 4):
     for i, s in enumerate(["A", "B", "S", "I"]):
         links.append("    %d -> eqep%d@%d" % (S("EQEP%d%s" % (n, s)), n, [0, 1, 3, 2][i]))
@@ -199,7 +207,7 @@ w("// ---- register storage (no behaviour): flash control, RAM configuration, CS
 for name, addr, size, rv in [("m3flashregs", 0x400FA000, 0x800, ""), ("m3csm", 0x400FB400, 0x200, ""),
                              ("epi0", 0x400D0000, 0x1000, ""), ("emac0", 0x40048000, 0x1000, ""), ("usb0", 0x40050000, 0x1000, "")]:
     w("%s: Concerto.Concerto_Registers @ %s\n    size: 0x%X%s" % (name, m3(addr), size, "\n    resetValues: \"%s\"" % rv if rv else ""))
-w("ramcfg: Concerto.Concerto_Registers @ %s      // RAM configuration + error logs (shared)\n    size: 0x200" % m3(0x400FB200))
+w("ramcfg: Concerto.Concerto_RAMConfig @ %s      // RAM configuration (shared; RAMINIT -> INITDONE)" % m3(0x400FB200))
 w("ramcfgC28: Concerto.Concerto_C28Window @ %s\n    target: ramcfg\n    size: 0x200" % c28(0x4900))
 w("c28flashregs: TIC2000.C2000_Registers @ %s     // flash control + ECC log, words 0x4000-0x43FF\n    words: 0x400\n    protectedWrites: true" % c28(0x4000))
 w("c28csm: TIC2000.C2000_Registers @ %s           // CSM (unsecured)\n    words: 0x10" % c28(0x0AE0))

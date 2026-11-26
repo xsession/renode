@@ -18,8 +18,11 @@ and `.../TIC2000/` (the C28 peripherals shared with the other C2000 platforms). 
 |---|---|
 | The M-Boot ROM at 0x0 (and 0x01000000) | `Concerto_MBootROM` writes a stub: vector table (SP 0x20004000), unlock MWRALLOW, CRESCNF = 0x30000 (releases the C28 and the analog subsystem), branch to the flash entry 0x00200030 |
 | The C-Boot ROM | `Concerto_IPC` (behavioural): once released, the C28 is held with CTOMIPCBOOTSTS = 2 (ready). MTOCIPCCOM = 0x13 with MTOCIPCBOOTMODE 1 (RAM, word 0x0) or 2 (flash, word 0x13FFF0) and MTOCIPCSET bits 0 and 31 start it and acknowledge the flags. Other commands are NAKed (not supported). |
+| C-Boot ROM analog functions | `Concerto_CBootROM`: C28 code at word 0x3F8100 and the OTP function pointers that TI's `F28M35x_GlobalPrototypes.h` calls: AnalogClockEnable/Disable, ReadAnalogClockStatus, InitAnalogSystemClock (returns 0xA005) and Device_Cal (returns at once; no ADC trims). Written when the platform is created; memory keeps them over `machine Reset`. |
 
-Load an M3 ELF with `sysbus LoadELF @m3.elf false m3` followed by `m3 VectorTableOffset 0` (the boot runs through the ROM). Load a C28 program with `c28 LoadTIProgram @c28.out false` (the M3 starts it), or `ipc StartC28 <word>` to start it directly.
+Load an M3 ELF with `sysbus LoadELF @m3.elf false m3` followed by `m3 VectorTableOffset 0` (the boot runs through the ROM). Load a C28 program with `c28 LoadTIProgram @c28.out false` (the M3 starts it), or `ipc StartC28 <word>` to start it directly. `LoadTIProgram` reads TI COFF (cl2000 `.out`) as well as ELF: it loads the initialized sections at their word addresses and skips `NOLOAD`/`DSECT`/`COPY` sections.
+
+On silicon the IQmath tables (`IQmathTables`, `IQmathTablesRam`/`IQNexpTable`, `IQNasinTable`) are in the C28 boot ROM. The examples builder links a separate image with them at their ROM addresses (`c28_rom_iqtables.out`); load it the same way when IQmath code reads them.
 
 ## Shared system blocks
 
@@ -27,9 +30,10 @@ Load an M3 ELF with `sysbus LoadELF @m3.elf false m3` followed by `m3 VectorTabl
 |---|---|---|---|
 | Clocks | 0x400FB800 / 0x4400 | `Concerto_Clocks` | PLLSYSCLK = OSCCLK × (IMULT + FMULT/4) / 2 / SYSDIVSEL when the PLL is enabled and in the path; C28 = PLLSYSCLK (CCLKOFF), M3 = PLLSYSCLK / M3SSDIVSEL. Locks at once. The clock semaphore decides which core may write the PLL registers. OSCCLK 20 MHz (`oscillatorFrequency`). |
 | M3 system control | 0x400FE000 | `Concerto_SysCtl` | DID0/1, DC1–DC10, SRCR0–3 (resets peripherals registered with `RegisterReset`), MRESC, RCC, GPIOHBCTL, RCGC/SCGC/DCGC (stored: peripherals work with their gate off), DSLPCLKCFG. MWRALLOW-protected. |
-| M3 configuration | 0x400FB880 | `Concerto_SysConfig` | CLPMSTAT, CRESCNF/CRESSTS (C28 and ACIB reset), MCNF, SERPLOOP, MCIBSTATUS, CCNF0–4, MEMCNF, MWRALLOW/MLOCK, M3 NMI flags (NMI to the NVIC). The NMI watchdog counter is not modelled. |
+| M3 configuration | 0x400FB880 | `Concerto_SysConfig` | CLPMSTAT, CRESCNF/CRESSTS (C28 and ACIB reset), MCNF, SERPLOOP, MCIBSTATUS, CCNF0–4, MEMCNF, MWRALLOW (reads back the value written)/MLOCK, M3 NMI flags (NMI to the NVIC). SERPLOOP connects UART4 ↔ SCI-A (bit 8; UART4 then sends at its baud rate) and SSI3 ↔ SPI-A (bits 1:0 = 10 SSI3 master, 11 SPI-A master). The NMI watchdog counter is not modelled. |
 | IPC | 0x400FB700 / 0x4E00 | `Concerto_IPC` | 32 flags each way. Flags 1–4 are interrupts: CTOMIPC1–4 go to M3 IRQ 80–83, MTOCIPC1–4 to C28 PIE 11.1–11.4. Also COM/ADDR/DATAW/DATAR, BOOTSTS/BOOTMODE, the 64-bit MIPCCOUNTER (PLLSYSCLK), and the flash pump and clock semaphores with their keys. |
-| Pins | (handle at 0x4FFF0000) | `Concerto_Pins` | GPIO0–71 (M3 ports A, B, D, E, F, G, H, J, C) and GPIO128–135. The owner is per GPIOCSEL, and GPIO128–135 are always the C28's. Pin level = owner's output, else external level, else pull. Recorder: `pins RecordPin n`, `PinEdges`, `PinFrequency`, `PinDuty`, `PinLevel`. LEDs attach as `pins@n`. |
+| Pins | (handle at 0x4FFF0000) | `Concerto_Pins` | GPIO0–71 (M3 ports A, B, D, E, F, G, H, J, C) and GPIO128–135. The owner is per GPIOCSEL, and GPIO128–135 are always the C28's. Pin level = owner's output, else external level, else pull. Recorder: `pins RecordPin n`, `PinEdges`, `PinFrequency`, `PinDuty`, `PinLevel`. External level: `pins OnGPIO n true/false`, `pins Release n`. Jumper wire: `pins Wire <from> <to>` (pin `to` follows pin `from`'s level). LEDs attach as `pins@n`. |
+| RAM configuration | 0x400FB200 / 0x4900 | `Concerto_RAMConfig` (C28 through `Concerto_C28Window`) | Register storage (MSxMSEL is the C28's CSxMSEL). RAMINIT bits of CxRTESTINIT1, MSxRTESTINIT1 and MTOCCRTESTINIT1 set the matching INITDONE bits at once (the RAM is not cleared). Ownership is not enforced. |
 | C28 system control | 0x7010 | `Concerto_C28SysCtrl` | CLKCTL, PCLKCR0–3, HISPCP, LOSPCP, LPMCR0, CWIR, CRESC. SYSCLKOUT is the C28 clock. |
 | Analog control | 0x1700 | `Concerto_AnalogCtrl` | TRIG1–8SEL route the timer, ADCEXTTRIG and ePWM SOCA/SOCB/SYNC sources to ADCTRIG1–8 of both ADCs. Also INTOVF, TRIGOVF, CCIBSTATUS (ready) and CCLKCTL. |
 
@@ -38,15 +42,16 @@ Load an M3 ELF with `sysbus LoadELF @m3.elf false m3` followed by `m3 VectorTabl
 | Peripheral | Address | Model | Notes |
 |---|---|---|---|
 | GPIO A–J | APB and AHB apertures | `Concerto_GPIO` | Masked DATA, DIR, edge/level interrupts, AFSEL, ODR, PUR, DEN, LOCK/CR commit, AMSEL, PCTL, APSEL, CSEL (core select). Alternate functions are stored; peripheral signals are not routed through the mux. |
-| UART0–4 | 0x4000C000 | `Concerto_UART` | 16-entry FIFOs and levels, baud rate from IBRD/FBRD (HSE), loopback, receive time-out, error flags, µDMA requests (DmaRx/DmaTx). Characters leave at once. LIN registers are stored. |
-| SSI0–3 | 0x40008000 | `Concerto_SSI` | Master exchange with an attached `ISPIPeripheral`, loopback, 4–16-bit frames, RX FIFO, µDMA. Slave mode and the Fss line are not modelled. |
+| UART0–4 | 0x4000C000 | `Concerto_UART` | 16-entry FIFOs and levels, baud rate from IBRD/FBRD (HSE), loopback, receive time-out, error flags, µDMA requests (DmaRx/DmaTx). Characters leave at once, except in loopback (LBE), where they come back one per frame time at the baud rate. LIN registers are stored. |
+| SSI0–3 | 0x40008000 | `Concerto_SSI` | Master exchange with an attached `ISPIPeripheral`, loopback, 4–16-bit frames, RX FIFO, µDMA. Slave mode (MS): TX FIFO sent as the master clocks. `ssiN WireSlave sysbus.ssiM` jumpers two SSIs (master N, slave M); such a master sends one frame per bit-rate frame time. The Fss line is not modelled. |
 | I2C0–1 | 0x40020000 | `Concerto_I2C` | Master to attached `II2CPeripheral` devices, slave registers, loopback master ↔ own slave. Clock stretching, arbitration and timing are not modelled. |
 | GPTM0–3 | 0x40030000 | `Concerto_GPTM` | 32-bit, 16-bit with prescaler, RTC; one-shot/periodic, count up/down, match interrupts, snapshot, PWM (outputs CcpA/CcpB), edge-count and edge-time capture (inputs 0/1), wait-on-trigger. Time-outs feed the µDMA. |
-| Watchdog 0/1 | 0x40000000 / 0x40001000 | `Concerto_WDT` | Interrupt on the first time-out, reset (MRESC) on the second with RESEN, lock key 0x1ACCE551. WDT1 runs from OSCCLK. Both share IRQ 18. |
-| µDMA | 0x400FF000 | `Concerto_UDMA` | PL230 control table: basic, auto, ping-pong, memory and peripheral scatter-gather, arbitration size, CHMAP/CHALT channel mapping. Peripheral requests are inputs 4 × channel + mapping. Completion pulses the peripheral (or the software IRQ 46); errors go to IRQ 47. Transfers are instant. |
+| Watchdog 0/1 | 0x40000000 / 0x40001000 | `Concerto_WDT` | Interrupt on the first time-out, reset (MRESC) on the second with RESEN, lock key 0x1ACCE551 (WDTICR, the feed, stays writable while locked, as TI's watchdog example needs). WDT1 runs from OSCCLK. Both share IRQ 18. |
+| µDMA | 0x400FF000 | `Concerto_UDMA` | PL230 control table: basic, auto, ping-pong, memory and peripheral scatter-gather, arbitration size, CHMAP/CHALT channel mapping. Peripheral requests are inputs 4 × channel + mapping. Completion pulses the peripheral (or the software IRQ 46, 2 M3 cycles per item after a software request); errors go to IRQ 47. Data moves at once. End pointers naming the last byte (TI driverlib) are aligned to the item size. |
 | CAN0/1 | 0x40070000 / 0x40074000 | `Concerto_DCAN` | D_CAN with 32 message objects, IF1/IF2, acceptance masks, FIFO buffers, remote frames, loopback and silent test modes, INT0/INT1. Connect to a CAN hub. Bit timing and error counters are not modelled. |
+| Bit-band | 0x22000000 / 0x42000000 | `Concerto_BitBand` | Cortex-M3 bit-band aliases of the SRAM (0x20000000) and the peripherals (0x40000000), accessed as the M3 (driverlib's `HWREGBITW`). |
 | µCRC | 0x400FB600 | `Concerto_UCRC` | CRC8/16/16/32 over byte reads through the mirror windows (`Concerto_UCRCWindow` at 0x04000000 ROM, 0x04200000 flash, 0x04680000 OTP, 0x24000000 RAM). |
-| EPI, EMAC, USB, flash control, CSM, RAM configuration | various | `Concerto_Registers` | Register storage only (no behaviour). Flash program/erase through the Flash API is not modelled. |
+| EPI, EMAC, USB, flash control, CSM | various | `Concerto_Registers` | Register storage only (no behaviour). Flash program/erase through the Flash API is not modelled. |
 
 ## C28 peripherals
 
@@ -55,14 +60,14 @@ These reuse the C2000 models (see `tools/c2000/PERIPHERALS.md` for their behavio
 | Peripheral | C28 word address | Model |
 |---|---|---|
 | PIE | 0x0CE0 (vectors 0x0D00) | `C2000_PIE`, `C2000_PIEVectors` |
-| CPU timers 0–2 | 0x0C00 | `C2000_CpuTimer` (timer 0 to PIE 1.7, timers 1/2 to INT13/14, also ADC triggers) |
+| CPU timers 0–2 | 0x0C00 | `C2000_CpuTimer` (timer 0 to PIE 1.7, timers 1/2 to INT13/14, also ADC and DMA triggers). PRD resets to 0 here. Short periods without TIE are coalesced, so a running timer costs no host time; reads stay exact. |
 | DMA | 0x1000 | `C2000_DMA` (uses the C28 address map) |
-| GPIO groups 1/2 | 0x5F80 / 0x6F80 | `Concerto_C28GPIO`, with the Concerto mux table. GPTRIP1–12SEL select TZ1–3, XINT1–3 and the eCAP inputs. The C28 drives a pin only while it owns it. |
+| GPIO groups 1/2 | 0x5F80 / 0x6F80 | `Concerto_C28GPIO`, with the Concerto mux table. GPTRIP1–12SEL select TZ1–3, XINT1–3, the eCAP inputs and the ePWM digital-compare trip inputs TRIPIN4–12. The C28 drives a pin only while it owns it. Bidirectional functions (eCAP) drive the pin only while the peripheral says so (eCAP APWM mode, input 256 + signal). Data registers read pin levels; SET/CLEAR/TOGGLE read 0. |
 | XINT1–3 | 0x7070 | `C2000_XINT` (pins from GPTRIP4–6SEL) |
 | NMI watchdog | 0x7060 | `C2000_NMIWatchdog` |
 | SCI-A, SPI-A, I2C-A, McBSP-A | 0x7050, 0x7040, 0x7900, 0x5000 | `C2000_SCI`, `C2000_SPI`, `C2000_I2C`, `C2000_McBSP` |
-| ePWM1–9 | 0x5100 + 0x80 n | `C2000_EPWM` (ePWM9 gated by PCLKCR2) |
-| eCAP1–6 | 0x5A00 + 0x20 n | `C2000_ECAP` |
+| ePWM1–9 | 0x5100 + 0x80 n | `C2000_EPWM` (ePWM9 gated by PCLKCR2). 0x80-word blocks: the mirror registers at 0x60–0x76 (`F28M35x_Epwm.h`) act on the base ones. `tripInputSelect`: DCTRIPSEL code n selects TRIPIN(n+1) (TZ1–3, then the GPTRIP4–12SEL pins). `minEdgePeriod: 64`: below a 64-TBCLK period the pin edges are not simulated (registers, events and interrupts still are; `epwmN MinEdgePeriod 0` turns edges back on). MEP calibration for TI's SFO V7 gives MEP_ScaleFactor = 44. |
+| eCAP1–6 | 0x5A00 + 0x20 n | `C2000_ECAP` (APWM output drives the pin; delta-mode captures read edge distance − 1, as on silicon) |
 | eQEP1–3 | 0x5B00 + 0x40 n | `C2000_EQEP` |
 | ADC1/ADC2 | 0x7100 / 0x7180, results 0x0B00 / 0x0B40 (M3 0x50001600 / 0x50001680) | `C2000_ADC`, `C2000_ADCResults`. Set inputs with `adc1 SetVoltage <µV> <channel>`. ADCINT1–8 of both ADCs are ORed to PIE 1.1/1.2 and 10.1–10.8 and to M3 IRQ 72–79. |
 | COMP1–6 | 0x6400 + 0x20 n | `C2000_Comparator` (COMP1–3 on ADC1 A/B 2/4/6, COMP4–6 on ADC2) |
@@ -77,3 +82,4 @@ These reuse the C2000 models (see `tools/c2000/PERIPHERALS.md` for their behavio
 - The ACIB timing.
 - Low-power modes beyond WFI/IDLE.
 - MSG RAM write protection (each core can write both message RAMs).
+- Shared RAM ownership (MSxMSEL is stored, but either core can write any Sx block) and the RAM initialisation itself (INITDONE is set, contents stay).

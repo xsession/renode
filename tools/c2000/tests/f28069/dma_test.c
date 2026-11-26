@@ -1,5 +1,6 @@
 /* DMA and McBSP test.
- * CH1: 32-bit one-shot RAM copy (16 x 4 longs), software trigger, interrupt at the end.
+ * CH1: 32-bit one-shot RAM copy (4 bursts of 16 longs: BURST_SIZE counts 16-bit words, so 31),
+ *      software trigger, interrupt at the end.
  * CH2: 16-bit, one word per CPU timer 0 trigger, source wraps over 4 words.
  * CH3/CH4: McBSP-A in digital loopback fed and drained by DMA (MXEVTA / MREVTA).
  * McBSP polled: 24-bit word with sign extension (RJUST = 1), receive interrupt via MFFINT. */
@@ -97,7 +98,7 @@ void main(void)
     DmaRegs.DMACTRL.bit.HARDRESET = 1;
     __asm(" NOP");
     /* ---- CH1: one-shot 32-bit copy ---- */
-    ch_setup(&DmaRegs.CH1, src32, dst32, 15, 2, 2, 3, 2, 2,
+    ch_setup(&DmaRegs.CH1, src32, dst32, 31, 2, 2, 3, 2, 2,
              0x8000 | 0x4000 | 0x0400 | 0x0200 | 0x0100);    /* CHINTE, 32 bit, ONESHOT, end, PERINTE */
     DmaRegs.CH1.CONTROL.bit.RUN = 1;
     DmaRegs.CH1.CONTROL.bit.PERINTFRC = 1;
