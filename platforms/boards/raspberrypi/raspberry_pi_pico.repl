@@ -1,9 +1,9 @@
-// Raspberry Pi Pico — RP2040, Dual Cortex-M0+ @ 133 MHz
-// 2 MB external QSPI flash, on-board LED on GPIO25
+// Raspberry Pi Pico: RP2040, 2 MiB QSPI flash, 12 MHz crystal, LED on GPIO25 (load the boot ROM, see
+// tools/rp2040/README.md)
 
 using "platforms/cpus/raspberrypi/rp2040.repl"
 
-gpio0:
+io_bank0:
     25 -> led@0
 
-led: Miscellaneous.LED @ gpio0 25
+led: Miscellaneous.LED @ io_bank0 25

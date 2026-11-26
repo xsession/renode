@@ -1,11 +1,6 @@
-// Raspberry Pi Pico W — RP2040 + CYW43439 WiFi/BLE
-// 2 MB external QSPI flash, LED controlled via CYW43 GPIO (not directly on RP2040 pin)
+// Raspberry Pi Pico W: RP2040 with a CYW43439 Wi-Fi/Bluetooth chip (not modelled), 2 MiB QSPI flash.
+// On the Pico W the LED hangs on a CYW43 GPIO; GPIO25 (the Pico's LED pin) carries the CYW43 SPI chip select,
+// so firmware that drives the LED through the CYW43 driver shows nothing here. Load the boot ROM as for the
+// Pico (tools/rp2040/README.md).
 
 using "platforms/cpus/raspberrypi/rp2040.repl"
-
-// On Pico W, the LED is on the CYW43 WiFi chip, not a direct GPIO pin
-// Modeled as connected to GPIO25 for compatibility
-gpio0:
-    25 -> led@0
-
-led: Miscellaneous.LED @ gpio0 25

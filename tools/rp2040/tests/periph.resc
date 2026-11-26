@@ -1,0 +1,8 @@
+# periph.c on the Pico board: renode -e "set elf @<built periph.elf>; include @tools/rp2040/tests/periph.resc"
+mach create "pico"
+machine LoadPlatformDescription @platforms/boards/raspberrypi/raspberry_pi_pico.repl
+sysbus LoadELF @tools/rp2040/bootrom/rp2040_bootrom.elf
+sysbus LoadELF $elf
+adc SetVoltage 0 1.65
+uart0 CreateFileBackend @uart0.txt true
+emulation RunFor "0.01"

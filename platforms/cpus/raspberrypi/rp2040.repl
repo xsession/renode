@@ -1,92 +1,250 @@
-// RP2040 (Raspberry Pi Pico) platform description
-// Dual ARM Cortex-M0+ @ 133 MHz
-// Reference: RP2040 Datasheet (Raspberry Pi Ltd.)
-//
-// Memory map:
-//   0x00000000–0x00FFFFFF  ROM (16 KB boot ROM)
-//   0x10000000–0x10FFFFFF  XIP (external flash via QSPI — up to 16 MB)
-//   0x20000000–0x20041FFF  SRAM (264 KB total, 6 banks: 4×64KB + 2×4KB)
-//   0x40000000–0x40FFFFFF  APB peripherals
-//   0x50000000–0x50FFFFFF  AHB-Lite peripherals
-//   0xD0000000–0xD0FFFFFF  SIO (single-cycle IO)
-//   0xE0000000             ARM PPB (SysTick, NVIC, etc.)
+// Raspberry Pi RP2040: dual Cortex-M0+ (up to 133 MHz), 264 KiB SRAM, external QSPI flash through XIP.
+// Models in src/Infrastructure/src/Emulator/Peripherals/Peripherals/RP2040 (RP2040 datasheet section numbers in
+// each class); the boot ROM is a behavioural replacement built from tools/rp2040/bootrom (load it at 0x0, see
+// tools/rp2040/README.md). Interrupts go to both cores' NVICs (IRQ numbers from the datasheet, 2.3.2).
 
 cpu0: CPU.CortexM @ sysbus
     cpuType: "cortex-m0+"
     nvic: nvic0
+    id: 0
+    // both cores start in the boot ROM
+    InitVectorTableOffset: 0x0
 
-nvic0: IRQControllers.NVIC @ sysbus 0xE000E000
+cpu1: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic1
+    id: 1
+    InitVectorTableOffset: 0x0
+
+nvic0: IRQControllers.NVIC @ {
+    sysbus new Bus.BusPointRegistration { address: 0xE000E000; cpu: cpu0 }
+}
+    systickFrequency: 125000000
+    priorityMask: 0xC0
     -> cpu0@0
 
-// ---- ROM (boot) ----
+nvic1: IRQControllers.NVIC @ {
+    sysbus new Bus.BusPointRegistration { address: 0xE000E000; cpu: cpu1 }
+}
+    systickFrequency: 125000000
+    priorityMask: 0xC0
+    -> cpu1@0
+
+// ---- memories ----
+// boot ROM (16 KiB on silicon; the behavioural ROM needs more, so 64 KiB are mapped)
 rom: Memory.MappedMemory @ sysbus 0x00000000
-    size: 0x4000    // 16 KB
+    size: 0x10000
 
-// ---- XIP Flash (external, memory-mapped) ----
-flash: Memory.MappedMemory @ sysbus 0x10000000
-    size: 0x200000  // 2 MB (typical W25Q16JV; up to 16 MB)
+// external flash (W25Q16JV on the Pico) seen through XIP: cached, no-allocate, no-cache and no-cache-no-allocate views
+flash: Memory.MappedMemory @ {
+        sysbus 0x10000000;
+        sysbus 0x11000000;
+        sysbus 0x12000000;
+        sysbus 0x13000000
+    }
+    size: 0x200000
 
-// ---- SRAM ----
+// the XIP cache used as RAM (when disabled in XIP_CTRL)
+xip_sram: Memory.MappedMemory @ sysbus 0x15000000
+    size: 0x4000
+
+// SRAM0-3 striped plus SRAM4/5
 sram: Memory.MappedMemory @ sysbus 0x20000000
-    size: 0x42000   // 264 KB (SRAM0-SRAM5 contiguous)
+    size: 0x42000
 
-// ---- UART0 (PL011) ----
-uart0: UART.RP2040_UART @ sysbus <0x40034000, +0x1000>
-    -> nvic0@20
+// ---- system ----
+sysinfo: RP2040.RP2040_Registers @ sysbus 0x40000000
+    count: 8
+    readOnly: "0, 4, 40"
+    resetValues: "0=20002927, 4=2"
 
-// ---- UART1 (PL011) ----
-uart1: UART.RP2040_UART @ sysbus <0x40038000, +0x1000>
-    -> nvic0@21
+syscfg: RP2040.RP2040_Registers @ sysbus 0x40004000
+    count: 8
+    resetBit: 18
+    resetValues: "8=10000000"
 
-// ---- SPI0 (PL022) ----
-spi0: SPI.RP2040_SPI @ sysbus <0x4003C000, +0x1000>
-    -> nvic0@18
+clocks: RP2040.RP2040_Clocks @ sysbus 0x40008000
+    xosc: xosc
+    rosc: rosc
+    pllSys: pll_sys
+    pllUsb: pll_usb
+    cpu0: cpu0
+    cpu1: cpu1
 
-// ---- SPI1 (PL022) ----
-spi1: SPI.RP2040_SPI @ sysbus <0x40040000, +0x1000>
-    -> nvic0@19
+resets: RP2040.RP2040_Resets @ sysbus 0x4000C000
 
-// ---- I2C0 (DW_apb_i2c) ----
-i2c0: I2C.RP2040_I2C @ sysbus <0x40044000, +0x1000>
-    -> nvic0@23
+psm: RP2040.RP2040_PSM @ sysbus 0x40010000
+    cpu1: cpu1
 
-// ---- I2C1 (DW_apb_i2c) ----
-i2c1: I2C.RP2040_I2C @ sysbus <0x40048000, +0x1000>
-    -> nvic0@24
+io_bank0: RP2040.RP2040_IOBank @ sysbus 0x40014000
+    pads: pads_bank0
+    IRQ0 -> nvic0@13
+    IRQ1 -> nvic1@13
 
-// ---- ADC (12-bit, 5 channels) ----
-adc: Analog.RP2040_ADC @ sysbus <0x4004C000, +0x1000>
-    -> nvic0@22
+io_qspi: RP2040.RP2040_IOQSPI @ sysbus 0x40018000
+    ssi: ssi
 
-// ---- PWM (8 slices × 2 channels) ----
-pwm: Timers.RP2040_PWM @ sysbus <0x40050000, +0x1000>
-    -> nvic0@4
+pads_bank0: RP2040.RP2040_Pads @ sysbus 0x4001C000
 
-// ---- System Timer (64-bit, 1 MHz) ----
-timer: Timers.RP2040_Timer @ sysbus <0x40054000, +0x1000>
-    -> nvic0@0
+pads_qspi: RP2040.RP2040_Registers @ sysbus 0x40020000
+    count: 7
+    resetBit: 9
+    resetValues: "4=56, 8=52, C=52, 10=52, 14=52, 18=5A"
 
-// ---- GPIO (SIO-side, 30 pins) ----
-gpio: GPIOPort.RP2040_GPIO @ sysbus <0xD0000000, +0x1000>
-    numberOfPins: 30
+xosc: RP2040.RP2040_XOSC @ sysbus 0x40024000
+    frequency: 12000000
 
-// ---- Watchdog ----
-watchdog: Timers.RP2040_Watchdog @ sysbus <0x40058000, +0x1000>
-    -> nvic0@0
+pll_sys: RP2040.RP2040_PLL @ sysbus 0x40028000
+    xosc: xosc
+    resetBit: 12
 
-// ---- DMA (12 channels) ----
-dma: DMA.RP2040_DMA @ sysbus <0x50000000, +0x1000>
-    IRQ0 -> nvic0@11
-    IRQ1 -> nvic0@12
+pll_usb: RP2040.RP2040_PLL @ sysbus 0x4002C000
+    xosc: xosc
+    resetBit: 13
 
-// ---- PIO0 (Programmable IO block 0) ----
-pio0: Miscellaneous.RP2040_PIO @ sysbus <0x50200000, +0x1000>
-    -> nvic0@7
+// bus fabric priorities and the four performance counters (PERFSELn reset to 0x1F: free; the counters stay 0)
+busctrl: RP2040.RP2040_Registers @ sysbus 0x40030000
+    count: 10
+    resetBit: 1
+    resetValues: "C=1F, 14=1F, 1C=1F, 24=1F"
 
-// ---- PIO1 (Programmable IO block 1) ----
-pio1: Miscellaneous.RP2040_PIO @ sysbus <0x50300000, +0x1000>
-    -> nvic0@9
+uart0: RP2040.RP2040_UART @ sysbus 0x40034000
+    clocks: clocks
+    gpio: io_bank0
+    index: 0
+    txDreq: 20
+    resetBit: 22
+    IRQ -> nvic0@20 | nvic1@20
 
-// ---- SSI (QSPI flash controller — XIP) ----
-ssi: SPI.RP2040_SSI @ sysbus <0x18000000, +0x1000>
-    -> nvic0@6
+uart1: RP2040.RP2040_UART @ sysbus 0x40038000
+    clocks: clocks
+    gpio: io_bank0
+    index: 1
+    txDreq: 22
+    resetBit: 23
+    IRQ -> nvic0@21 | nvic1@21
+
+spi0: RP2040.RP2040_SPI @ sysbus 0x4003C000
+    clocks: clocks
+    gpio: io_bank0
+    csPin: 17
+    txDreq: 16
+    resetBit: 16
+    IRQ -> nvic0@18 | nvic1@18
+
+spi1: RP2040.RP2040_SPI @ sysbus 0x40040000
+    clocks: clocks
+    gpio: io_bank0
+    csPin: 13
+    txDreq: 18
+    resetBit: 17
+    IRQ -> nvic0@19 | nvic1@19
+
+i2c0: RP2040.RP2040_I2C @ sysbus 0x40044000
+    clocks: clocks
+    txDreq: 32
+    resetBit: 3
+    IRQ -> nvic0@23 | nvic1@23
+
+i2c1: RP2040.RP2040_I2C @ sysbus 0x40048000
+    clocks: clocks
+    txDreq: 34
+    resetBit: 4
+    IRQ -> nvic0@24 | nvic1@24
+
+adc: RP2040.RP2040_ADC @ sysbus 0x4004C000
+    clocks: clocks
+    resetBit: 0
+    IRQ -> nvic0@22 | nvic1@22
+
+pwm: RP2040.RP2040_PWM @ sysbus 0x40050000
+    clocks: clocks
+    gpio: io_bank0
+    resetBit: 14
+    IRQ -> nvic0@4 | nvic1@4
+
+timer: RP2040.RP2040_Timer @ sysbus 0x40054000
+    resetBit: 21
+    0 -> nvic0@0 | nvic1@0
+    1 -> nvic0@1 | nvic1@1
+    2 -> nvic0@2 | nvic1@2
+    3 -> nvic0@3 | nvic1@3
+
+watchdog: RP2040.RP2040_Watchdog @ sysbus 0x40058000
+
+rtc: RP2040.RP2040_RTC @ sysbus 0x4005C000
+    clocks: clocks
+    resetBit: 15
+    IRQ -> nvic0@25 | nvic1@25
+
+rosc: RP2040.RP2040_ROSC @ sysbus 0x40060000
+
+vreg: RP2040.RP2040_Registers @ sysbus 0x40064000
+    count: 3
+    readOnly: "8"
+    resetValues: "0=10B1, 4=91, 8=100"
+
+tbman: RP2040.RP2040_Registers @ sysbus 0x4006C000
+    count: 1
+    readOnly: "0"
+    resetValues: "0=1"
+
+// ---- AHB ----
+dma: RP2040.RP2040_DMA @ sysbus 0x50000000
+    clocks: clocks
+    pio0: pio0
+    pio1: pio1
+    spi0: spi0
+    spi1: spi1
+    uart0: uart0
+    uart1: uart1
+    pwm: pwm
+    i2c0: i2c0
+    i2c1: i2c1
+    adc: adc
+    xip: xip_ctrl
+    ssi: ssi
+    resetBit: 2
+    IRQ0 -> nvic0@11 | nvic1@11
+    IRQ1 -> nvic0@12 | nvic1@12
+
+pio0: RP2040.RP2040_PIO @ sysbus 0x50200000
+    gpio: io_bank0
+    clocks: clocks
+    index: 0
+    resetBit: 10
+    IRQ0 -> nvic0@7 | nvic1@7
+    IRQ1 -> nvic0@8 | nvic1@8
+
+pio1: RP2040.RP2040_PIO @ sysbus 0x50300000
+    gpio: io_bank0
+    clocks: clocks
+    index: 1
+    resetBit: 11
+    IRQ0 -> nvic0@9 | nvic1@9
+    IRQ1 -> nvic0@10 | nvic1@10
+
+// USB controller: registers and DPRAM only (no USB device model)
+usb_dpram: Memory.MappedMemory @ sysbus 0x50100000
+    size: 0x1000
+
+usbctrl: RP2040.RP2040_Registers @ sysbus 0x50110000
+    count: 40
+    resetBit: 24
+
+xip_ctrl: RP2040.RP2040_XIPCtrl @ sysbus 0x14000000
+    flash: flash
+
+xip_aux: RP2040.RP2040_XIPAux @ sysbus 0x50400000
+    xip: xip_ctrl
+    ssi: ssi
+
+ssi: RP2040.RP2040_SSI @ sysbus 0x18000000
+    flash: flash
+
+// ---- single-cycle IO (per core) ----
+sio: RP2040.RP2040_SIO @ sysbus 0xD0000000
+    gpio: io_bank0
+    cpu1: cpu1
+    IRQ0 -> nvic0@15
+    IRQ1 -> nvic1@16

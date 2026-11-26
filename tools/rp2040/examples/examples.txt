@@ -1,0 +1,92 @@
+# pico-examples (SDK 2.1.1, PICO_BOARD=pico) on platforms/boards/raspberrypi/raspberry_pi_pico.repl.
+# example | seconds of virtual time | checks (see run_examples.py; '~' is a space)
+# Jumper wires the examples ask for are made with io_bank0 Wire; I2C sensors are Renode's own models.
+
+# ---- basics ----
+hello_world/serial                        | 0.2 | uart:Hello,~world! nofault
+blink                                     | 1.2 | toggles:25>=4 nofault
+blink_simple                              | 1.2 | toggles:25>=4
+binary_info/blink_any                     | 1.2 | toggles:25>=4
+picoboard/blinky                          | 3.0 | toggles:25>=6
+cmake/build_variants:build_variant1       | 0.2 | uart:The~binary~local~thing~is~456
+cmake/build_variants:build_variant2       | 0.2 | uart:The~binary~local~thing~is~789 uart:A~little~extra
+reset/hello_reset                         | 0.2 | uart:Hello,~reset!
+system/narrow_io_write                    | 0.2 | uart:Should~be~0xa5a5a5a5:~0xa5a5a5a5 uart:Should~be~0x3c3c3c3c:~0x3c3c3c3c uart:Should~be~0xf00df00d:~0xf00df00d
+system/unique_board_id                    | 0.2 | uart:Unique~identifier:~e6~61~41~03~e7~45~2d~2f
+system/rand                               | 1.0 | uart:Random~128bits~ uart:Generating~500000~random~numbers
+
+# ---- clocks ----
+clocks/hello_48MHz                        | 0.5 | uart:pll_sys~~=~125000kHz uart:clk_sys~~=~48000kHz uart:Hello,~48MHz
+clocks/detached_clk_peri                  | 1.0 | uart:Setting~system~clock~divisor~to~1
+clocks/hello_gpout                        | 0.3 | uart:Hello~gpout
+clocks/hello_resus                        | 0.3 | uart:Hello~resus
+
+# ---- SIO: divider, interpolators, multicore ----
+divider                                   | 0.3 | uart:123456/-321~=~-384~remainder~192 uart:Working~backwards!~Result~123456~should~equal~123456!
+interp/hello_interp                       | 0.3 | uart:9\n18\n27\n36\n45\n54\n63\n72\n81\n90 uart:Nibble~1:~000000c0 uart:Nibble~7:~10000000 uart:Nibble~3:~ffffa000 uart:PEEK0,~POP1:~457,~124 uart:500\n582\n666\n748\n832\n914\n998 uart:0x00004000\n0x0000e800\n0xffffe800 uart:-512\t0\n-256\t0\n0\t0\n256\t64
+multicore/hello_multicore                 | 0.2 | uart:It's~all~gone~well~on~core~0! uart:Its~all~gone~well~on~core~1!
+multicore/multicore_fifo_irqs             | 0.2 | uart:core~0~got~123,~core~1~got~321
+multicore/multicore_runner                | 0.3 | uart:Factorial~10~is~3628800 uart:Fibonacci~10~is~55
+multicore/multicore_runner_queue          | 0.3 | uart:Factorial~10~is~3628800 uart:Fibonacci~10~is~55
+
+# ---- timer, RTC, watchdog ----
+timer/hello_timer                         | 13.0 | uart:fired! uart:Repeat~at uart:cancelled...~1 uart:Done
+timer/timer_lowlevel                      | 4.5 | uart:Alarm~IRQ~fired\nAlarm~IRQ~fired
+timer/periodic_sampler                    | 0.5 | uart:Got~9:~1000
+rtc/hello_rtc                             | 3.0 | uart:Friday~5~June~15:45:02~2020
+rtc/rtc_alarm                             | 7.0 | uart:Alarm~Fired~At~Wednesday~13~January~11:20:05~2020
+rtc/rtc_alarm_repeat                      | 61.5 | uart:Alarm~Fired~At~Wednesday~13~January~11:21:00~2020
+watchdog/hello_watchdog                   | 1.5 | uart:Clean~boot uart:Rebooted~by~Watchdog!
+
+# ---- GPIO, ADC, PWM ----
+gpio/hello_gpio_irq                       | 0.3 | at:0.1:io_bank0~OnGPIO~2~true at:0.2:io_bank0~OnGPIO~2~false uart:GPIO~2~EDGE_RISE uart:GPIO~2~EDGE_FALL
+adc/hello_adc                             | 0.6 | setup:adc~SetVoltage~0~1.65 uart:Raw~value:~0x800,~voltage:~1.650000~V
+adc/onboard_temperature                   | 0.3 | setup:adc~Temperature~40 uart:Onboard~temperature~=~39.
+adc/read_vsys                             | 0.3 | setup:adc~SetVoltage~3~1.5 uart:Power~BATTERY,~4.50V
+adc/dma_capture                           | 1.5 | setup:adc~SetVoltage~0~1.0 uart:Starting~capture uart:Capture~finished
+adc/adc_console                           | 0.5 | setup:adc~SetVoltage~1~2.0 input:c1@0.1 input:s@0.2 uart:RP2040~ADC~and~Test~Console uart:0x9b2
+pwm/hello_pwm                             | 0.2 | mon:pwm~DutyCycle~0~0=0.25 mon:pwm~DutyCycle~0~1=0.75
+pwm/led_fade                              | 1.0 | toggles:25>=100
+pwm/measure_duty_cycle                    | 0.5 | setup:io_bank0~Wire~2~5 uart:Output~duty~cycle~=~0.0%,~measured~input~duty~cycle~=~0.0% uart:=~10.0%,~measured~input~duty~cycle~=~10.0% uart:=~90.0%,~measured~input~duty~cycle~=~89.9% uart:=~100.0%,~measured~input~duty~cycle~=~100.0%   # levels are fractions of 1001: 90 % is 900/1001 = 89.9 %, 50 % is 49.95 % (either rounding)
+
+# ---- DMA, flash ----
+dma/hello_dma                             | 0.2 | uart:Hello,~world!~(from~DMA)
+dma/control_blocks                        | 0.3 | uart:DMA~finished.
+dma/channel_irq                           | 1.0 | toggles:25>=10
+dma/sniff_crc                             | 0.2 | uart:CRC32~check~is~good
+flash/program                             | 0.5 | uart:Programming~successful!
+flash/ssi_dma                             | 0.5 | uart:Data~check~ok
+flash/xip_stream                          | 0.3 | uart:Data~check~OK
+
+# ---- UART, SPI, I2C ----
+uart/hello_uart                           | 0.2 | uart:AB~Hello,~UART!
+uart/uart_advanced                        | 0.3 | input:abc@0.1 uart:bcd
+spi/spi_dma                               | 0.3 | uart:All~good
+spi/spi_flash                             | 0.5 | setup:machine~LoadPlatformDescriptionFromString~"flashmem:~Memory.MappedMemory~@~sysbus~0x90000000~{~size:~0x200000~};~w25q:~SPI.GenericSpiFlash~@~spi0~{~underlyingMemory:~flashmem;~manufacturerId:~0xEF;~memoryType:~0x40;~capacityCode:~0x15~}" uart:After~program: nouart:Error
+i2c/bus_scan                              | 1.0 | setup:machine~LoadPlatformDescriptionFromString~"bmp:~Sensors.BMP280~@~i2c0~0x76" uart:70~.~~.~~.~~.~~.~~.~~@
+i2c/bmp280_i2c                            | 0.5 | setup:machine~LoadPlatformDescriptionFromString~"bmp:~Sensors.BMP280~@~i2c0~0x76" uart:Hello,~BMP280! uart:Pressure~=~
+i2c/lis3dh_i2c                            | 0.5 | setup:machine~LoadPlatformDescriptionFromString~"lis:~Sensors.LIS3DH~@~i2c0~0x18" uart:ACCELERATION~VALUES
+i2c/mma8451_i2c                           | 0.5 | setup:machine~LoadPlatformDescriptionFromString~"mma:~Sensors.MMA8451~@~i2c0~0x1D" uart:ACCELERATION~VALUES
+i2c/mpu6050_i2c                           | 0.5 | setup:machine~LoadPlatformDescriptionFromString~"mpu:~Sensors.MPU6050~@~i2c0~0x68" uart:Acc.~X~=
+i2c/slave_mem_i2c:slave_mem_i2c           | 0.5 | setup:i2c0~SharedBus~true setup:i2c1~SharedBus~true uart:Read~~at~0x00:~'Hello' uart:Read~~at~0x05:~',~I2C~slave!~-~0x00' nouart:PANIC
+i2c/slave_mem_i2c:slave_mem_i2c_burst     | 0.5 | setup:i2c0~SharedBus~true setup:i2c1~SharedBus~true uart:Read~~at~0x00:~'Hello,~I2C~slave!~-~0x00' nouart:PANIC
+
+# ---- PIO ----
+pio/hello_pio                             | 2.5 | toggles:25>=4
+pio/pio_blink                             | 1.5 | toggles:3>=10 toggles:6>=2
+pio/squarewave:pio_squarewave             | 0.1 | toggles:0>=100
+pio/squarewave:pio_squarewave_div_sync    | 0.3 | toggles:2>=100 toggles:3>=100 toggles:4>=100
+pio/addition                              | 0.2 | uart:33~+~43~=~76 uart:69~+~32~=~101
+pio/pwm                                   | 0.5 | uart:Level~=~10 toggles:25>=10
+pio/manchester_encoding                   | 0.2 | setup:io_bank0~Wire~2~3 uart:00000000\n0ff0a55a\n12345678
+pio/differential_manchester               | 0.2 | setup:io_bank0~Wire~2~3 uart:00000000\n0ff0a55a\n12345678
+pio/uart_rx:pio_uart_rx                   | 0.5 | setup:io_bank0~Wire~4~3 uart:Hello,~world~from~PIO!~(Plus~2~UARTs~and~2~cores,~for~complex~reasons)
+pio/uart_rx:pio_uart_rx_intr              | 3.5 | setup:io_bank0~Wire~4~3 uart:Hello,~world~from~PIO~with~interrupts!~0
+pio/uart_tx                               | 0.3 | pinuart:0:115200:Hello,~world!~(from~PIO!)
+pio/uart_pio_dma                          | 0.3 | setup:io_bank0~Wire~4~5 uart:dma_rx~done
+pio/logic_analyser                        | 0.3 | uart:16:~ uart:____________----____________----____________ uart:------------____------------____
+pio/spi:pio_spi_loopback                  | 0.3 | uart:CPHA~=~1,~CPOL~=~1 uart:OK nouart:Nope
+pio/ws2812:pio_ws2812                     | 0.3 | toggles:2>=200
+pio/ws2812:pio_ws2812_parallel            | 0.3 | toggles:2>=200
+pio/quadrature_encoder                    | 0.5 | at:0.1:io_bank0~OnGPIO~10~false at:0.11:io_bank0~OnGPIO~11~false at:0.12:io_bank0~OnGPIO~10~true at:0.13:io_bank0~OnGPIO~11~true at:0.24:io_bank0~OnGPIO~11~false at:0.25:io_bank0~OnGPIO~10~false at:0.26:io_bank0~OnGPIO~11~true at:0.27:io_bank0~OnGPIO~10~true uart:position~~~~~~~-4 uart:position~~~~~~~~0,~delta~~~~~~4
+
