@@ -1,0 +1,22 @@
+// nRF51 Development Kit (PCA10028): nRF51422 (the nRF51822 with ANT), LEDs on P0.21-P0.24 (active low), buttons on
+// P0.17-P0.20 (active low, pull-ups set by the firmware), UART on P0.9 (TX) / P0.11 (RX).
+
+using "platforms/cpus/nordic/nrf51822.repl"
+
+gpio0:
+    21 -> led1@0
+    22 -> led2@0
+    23 -> led3@0
+    24 -> led4@0
+
+led1: Miscellaneous.LED @ gpio0 21
+    invert: true
+
+led2: Miscellaneous.LED @ gpio0 22
+    invert: true
+
+led3: Miscellaneous.LED @ gpio0 23
+    invert: true
+
+led4: Miscellaneous.LED @ gpio0 24
+    invert: true

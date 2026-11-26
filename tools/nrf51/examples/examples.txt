@@ -1,0 +1,41 @@
+# nRF5 SDK 12.3.0 peripheral examples for the nRF51-DK (PCA10028) on platforms/boards/nordic/nrf51dk.repl.
+# example | seconds of virtual time | checks (see run_examples.py; '~' is a space)
+# DK: LEDs P0.21-P0.24 and buttons P0.17-P0.20, all active low; a button press is OnGPIO <pin> false, release true.
+
+adc                       | 2.5 | setup:adc~SetVoltage~2~0.6 uart:ADC~example uart:Current~sample~value:~512 toggles:21>=10
+blinky                    | 2.0 | toggles:21>=2 toggles:22>=2 toggles:23>=2 toggles:24>=2
+blinky:s130               | 2.0 | setup:sysbus~LoadHEX~@$NRF5_SDK/components/softdevice/s130/hex/s130_nrf51_2.0.1_softdevice.hex toggles:21>=2 toggles:24>=2 nofault
+blinky_freertos           | 3.0 | toggles:21>=2 toggles:22>=2
+bsp                       | 1.5 | at:0.5:gpio0~OnGPIO~17~false at:0.65:gpio0~OnGPIO~17~true uart:BSP~example~started. uart:BSP_INDICATE_USER_STATE_ON
+clock                     | 2.5 | toggles:21>=2
+csense                    | 0.5 | uart:Capacitive~sensing~library~example. nofault
+csense_drv                | 0.5 | uart:Do~you~want~to~enter~configuration~mode~to~set~thresholds?(y/n) nofault
+fatfs                     | 4.0 | setup:machine~SdCardFromFile~@$TMPDIR/nrf51-nosys/sdcard.img~spi0~0x2000000~false~"sdcard" setup:spi0~CsPin~24 uart:Capacity:~32~MB uart:Listing~directory:~/ uart:18~bytes~written.
+flashwrite                | 1.0 | input:a@0.3 input:z@0.6 uart:'a'~was~written~to~flash uart:'a'~was~read~from~flash uart:'z'~was~read~from~flash
+gpiote                    | 1.0 | toggles:21>=2
+led_softblink             | 1.0 | toggles:21>=4
+low_power_pwm             | 1.0 | toggles:21>=4
+lpcomp                    | 1.5 | at:0.3:adc~SetVoltage~2~2.0 at:0.6:adc~SetVoltage~2~0.1 at:0.9:adc~SetVoltage~2~2.0 at:1.2:adc~SetVoltage~2~0.1 uart:#1~fall~detected uart:#2~fall~detected
+pin_change_int            | 1.0 | at:0.4:gpio0~OnGPIO~17~false at:0.55:gpio0~OnGPIO~17~true at:0.7:gpio0~OnGPIO~17~false toggles:21>=2
+ppi                       | 2.0 | uart:Current~count:~0 uart:Current~count:~4
+pwm_library               | 1.0 | toggles:21>=4
+pwr_mgmt                  | 2.0 | at:0.5:gpio0~OnGPIO~17~false at:0.65:gpio0~OnGPIO~17~true uart:Power~Management~example uart:Power~management~fed uart:System~is~ready~for~shutdown
+qdec                      | 3.0 | setup:gpio0~Wire~3~4 setup:gpio0~Wire~6~1 setup:gpio0~Wire~5~2 uart:QDEC~testing~started uart:**** nouart:ERROR
+radio/receiver            | 0.5 | uart:Wait~for~first~packet nofault
+radio/transmitter         | 1.0 | at:0.4:gpio0~OnGPIO~17~false at:0.55:gpio0~OnGPIO~17~true uart:The~packet~was~sent
+radio_test                | 1.0 | input:a@0.3 uart:RF~Test uart:Enter~start~channel nofault
+ram_retention             | 1.5 | at:0.8:gpio0~OnGPIO~17~false at:0.95:gpio0~OnGPIO~17~true level:22=0 mon:power~ReadDoubleWord~0x400=0x00010000
+rng                       | 1.0 | uart:Random~Vector: nofault
+rng:s130                  | 1.0 | setup:sysbus~LoadHEX~@$NRF5_SDK/components/softdevice/s130/hex/s130_nrf51_2.0.1_softdevice.hex nofault
+rtc                       | 2.0 | toggles:21>=2 toggles:22>=1
+simple_timer              | 2.0 | toggles:21>=2
+spi                       | 1.0 | toggles:21>=3
+spis                      | 0.5 | nofault
+temperature               | 1.0 | setup:temp~Temperature~30.5 uart:Actual~temperature:~30
+template_project          | 0.3 | nofault
+timer                     | 1.0 | toggles:21>=2
+twi_master_using_app_twi  | 1.5 | setup:machine~LoadPlatformDescriptionFromString~"lm75:~Sensors.LM75B~@~twi0~0x48" setup:machine~LoadPlatformDescriptionFromString~"mma:~Sensors.MMA7660~@~twi0~0x4C" uart:TWI~master~example uart:Temp:~25.00~|~X:~~~0,~Y:~~~0,~Z:~~21
+twi_scanner               | 0.5 | setup:machine~LoadPlatformDescriptionFromString~"lm75:~Sensors.LM75B~@~twi0~0x48" uart:TWI~device~detected~at~address~0x48.
+twi_sensor                | 1.5 | setup:machine~LoadPlatformDescriptionFromString~"lm75:~Sensors.LM75B~@~twi0~0x48" setup:machine~LoadPlatformDescriptionFromString~"mma:~Sensors.MMA7660~@~twi0~0x4C" setup:twi0.lm75~Temperature~31 uart:Temperature:~31~Celsius~degrees.
+uart                      | 0.6 | input:hello@0.2 input:q@0.4 uart:Start: uart:hello uart:Exit!
+wdt                       | 4.0 | mon:power~ReadDoubleWord~0x400=0x00000002 toggles:21>=1

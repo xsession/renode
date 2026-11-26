@@ -175,9 +175,9 @@ def run(example, seconds, checks):
             times[n] = [float(x) for x in text_.split() if re.match(r"^[0-9]+\.[0-9]+$", x)]
             edges[n] = len(times[n])
         elif k.startswith("level "):
-            m = re.search(r"\b(\d)\b", text_)
+            m = re.search(r"\b(0x[0-9A-Fa-f]+|\d)\b", text_)
             if m:
-                levels[int(k.split()[1])] = int(m.group(1))
+                levels[int(k.split()[1])] = int(m.group(1), 0)
         else:
             m = re.search(r"0x[0-9A-Fa-f]+", text_)
             if m:
@@ -256,7 +256,7 @@ def main():
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        ex, secs, checks = [x.strip() for x in line.split("|")]
+        ex, secs, checks = [x.strip() for x in line.split("|", 2)]
         if args and ex not in args and ex.split("/")[-1] not in args:
             continue
         entries.append((ex, float(secs), checks.split()))

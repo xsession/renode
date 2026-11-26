@@ -1,0 +1,148 @@
+// Nordic nRF51822 (xxAC): Cortex-M0 at 16 MHz, 256 KiB flash, 32 KiB RAM, 2.4 GHz radio (BLE/proprietary).
+// nRF51 Series Reference Manual v3.0 and nRF51822 Product Specification v3.3; models in Peripherals/NRF51
+// (tools/nrf51/PERIPHERALS.md). Interrupt numbers as in nrf51.h. For the 16 KiB xxAA parts set ram size 0x4000.
+// Run with `emulation SetGlobalQuantum "0.00001"`: code like the SDK's ADC example starts a 20-68 us conversion and
+// then sleeps with WFE; with the default quantum the CPU runs far enough ahead that the conversion is over before
+// it sleeps, and it never wakes (on silicon the conversion always ends during the WFE).
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 16000000
+    -> cpu@0
+    // SYSRESETREQ resets the chip through POWER (flash and RAM kept, RESETREAS.SREQ)
+    SystemResetRequest -> power@0
+
+// 16 MHz, about one instruction per cycle: SDK busy-wait delays (nrf_delay_us) then take their real time
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0"
+    nvic: nvic
+    PerformanceInMips: 16
+    // the Cortex-M0 has no VTOR: vectors are always at 0 (with a SoftDevice, the MBR's, which forwards them)
+    InitVectorTableOffset: 0x0
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x40000
+
+ram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x8000
+
+ficr: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x1000
+
+uicr: Memory.MappedMemory @ sysbus 0x10001000
+    size: 0x1000
+
+power: NRF51.NRF51_PowerClock @ sysbus 0x40000000
+    -> nvic@0
+
+radio: NRF51.NRF51_Radio @ sysbus 0x40001000
+    -> nvic@1
+
+uart0: NRF51.NRF51_UART @ sysbus 0x40002000
+    -> nvic@2
+
+// SPI0/TWI0 and SPI1/TWI1 share one address each; ENABLE picks the block. The models live at aliases.
+spi0: NRF51.NRF51_SPI @ sysbus 0x40103000
+    gpio: gpio0
+    PpiBase: 0x40003000
+    -> nvic@3
+
+twi0: NRF51.NRF51_TWI @ sysbus 0x40113000
+    PpiBase: 0x40003000
+    -> nvic@3
+
+serial0: NRF51.NRF51_SerialSelect @ sysbus 0x40003000
+    spi: spi0
+    twi: twi0
+
+spi1: NRF51.NRF51_SPI @ sysbus 0x40104000
+    gpio: gpio0
+    PpiBase: 0x40004000
+    -> nvic@4
+
+twi1: NRF51.NRF51_TWI @ sysbus 0x40114000
+    PpiBase: 0x40004000
+    -> nvic@4
+
+serial1: NRF51.NRF51_SerialSelect @ sysbus 0x40004000
+    spi: spi1
+    twi: twi1
+
+gpiote: NRF51.NRF51_GPIOTE @ sysbus 0x40006000
+    gpio: gpio0
+    power: power
+    -> nvic@6
+
+adc: NRF51.NRF51_ADC @ sysbus 0x40007000
+    -> nvic@7
+
+timer0: NRF51.NRF51_Timer @ sysbus 0x40008000
+    maxBits: 32
+    -> nvic@8
+
+timer1: NRF51.NRF51_Timer @ sysbus 0x40009000
+    maxBits: 16
+    -> nvic@9
+
+timer2: NRF51.NRF51_Timer @ sysbus 0x4000A000
+    maxBits: 16
+    -> nvic@10
+
+rtc0: NRF51.NRF51_RTC @ sysbus 0x4000B000
+    numberOfCompares: 3
+    -> nvic@11
+
+temp: NRF51.NRF51_TEMP @ sysbus 0x4000C000
+    -> nvic@12
+
+rng: NRF51.NRF51_RNG @ sysbus 0x4000D000
+    -> nvic@13
+
+ecb: NRF51.NRF51_ECB @ sysbus 0x4000E000
+    -> nvic@14
+
+wdt: NRF51.NRF51_WDT @ sysbus 0x40010000
+    power: power
+    -> nvic@16
+
+rtc1: NRF51.NRF51_RTC @ sysbus 0x40011000
+    numberOfCompares: 4
+    -> nvic@17
+
+qdec: NRF51.NRF51_QDEC @ sysbus 0x40012000
+    gpio: gpio0
+    -> nvic@18
+
+lpcomp: NRF51.NRF51_LPCOMP @ sysbus 0x40013000
+    adc: adc
+    -> nvic@19
+
+nvmc: NRF51.NRF51_NVMC @ sysbus 0x4001E000
+    flash: flash
+    uicr: uicr
+
+ppi: NRF51.NRF51_PPI @ sysbus 0x4001F000
+
+gpio0: NRF51.NRF51_GPIO @ sysbus 0x50000000
+
+sysbus:
+    init:
+        // FICR: CODEPAGESIZE 1 KiB, CODESIZE 256 pages, CLENR0/PPFC unset, NUMRAMBLOCK 4 x 8 KiB, CONFIGID,
+        // DEVICEID, DEVICEADDRTYPE random, DEVICEADDR
+        WriteDoubleWord 0x10000010 0x400
+        WriteDoubleWord 0x10000014 0x100
+        WriteDoubleWord 0x10000028 0xFFFFFFFF
+        WriteDoubleWord 0x1000002C 0xFFFFFFFF
+        WriteDoubleWord 0x10000034 0x4
+        WriteDoubleWord 0x10000038 0x2000
+        WriteDoubleWord 0x1000003C 0x2000
+        WriteDoubleWord 0x10000040 0x2000
+        WriteDoubleWord 0x10000044 0x2000
+        WriteDoubleWord 0x1000005C 0xFFFF0086
+        WriteDoubleWord 0x10000060 0x12345678
+        WriteDoubleWord 0x10000064 0x9ABCDEF0
+        WriteDoubleWord 0x100000A0 0xFFFFFFFF
+        WriteDoubleWord 0x100000A4 0xAABBCCDD
+        WriteDoubleWord 0x100000A8 0xFFFFEEFF
+        Tag <0x4000F000, 0x4000FFFF> "CCM_AAR"
+        Tag <0x40014000, 0x40019FFF> "SWI"

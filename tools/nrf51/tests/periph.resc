@@ -1,0 +1,9 @@
+# periph.c on the nRF51-DK: renode -e "set elf @<built periph.elf>; include @tools/nrf51/tests/periph.resc"
+emulation SetGlobalQuantum "0.00001"
+mach create "nrf51"
+machine LoadPlatformDescription @platforms/boards/nordic/nrf51dk.repl
+sysbus LoadELF $elf
+adc SetVoltage 2 0.6
+temp Temperature 30.25
+uart0 CreateFileBackend @uart0.txt true
+emulation RunFor "0.1"
