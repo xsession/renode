@@ -1,0 +1,23 @@
+# cpu33e: dsPIC33EP512GP806 CPU checks (build with -mcpu=33EP512GP806, then hex2prog.py into out/)
+mach create "gp806"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic33ep512gp806.repl
+sysbus LoadBinary $ORIGIN/out/cpu33e_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/cpu33e_f80006.bin 0x2f0000c
+emulation RunFor "0.05"
+echo "cpu33e expected: steps 0x000C | DO x4 0x0024 | CP lit8 0x0308 | CPBxx 0x0012 | ACCAL 0x6C20 | ACCAH 0xFFFB | ACCBH 0x2000 | TBLPAG 0x00AB | EDS 0x5AA5 | DSRPAG 0x0200 | PSV 0xC0DE | TBLRDL 0x4444 | stack 0x0001 | T1 0x0003 | NSTDIS 0x8000 | REPEAT 0x4E21"
+sysbus ReadWord 0x1000
+sysbus ReadWord 0x1002
+sysbus ReadWord 0x1004
+sysbus ReadWord 0x1006
+sysbus ReadWord 0x1008
+sysbus ReadWord 0x100A
+sysbus ReadWord 0x100C
+sysbus ReadWord 0x100E
+sysbus ReadWord 0x1010
+sysbus ReadWord 0x1012
+sysbus ReadWord 0x1014
+sysbus ReadWord 0x1016
+sysbus ReadWord 0x1018
+sysbus ReadWord 0x101A
+sysbus ReadWord 0x101C
+sysbus ReadWord 0x101E

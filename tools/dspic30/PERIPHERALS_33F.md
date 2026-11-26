@@ -82,3 +82,37 @@ compatible. Conventions are the same as in [PERIPHERALS.md](PERIPHERALS.md).
 
 No public prebuilt dsPIC33FJ128MC802 binaries are used; the test firmware is built locally with
 XC16.
+
+## dsPIC33FJ128MC804 (44-pin)
+
+Platform: `platforms/cpus/microchip/dspic33fj128mc804.repl`. It is the same device family as the MC802
+(same core, memories and peripheral models); the differences come from the XC16 device files
+(`p33FJ128MC804.h`/`.gld`) and the pin table in the device pack (`DSPIC33FJ128MC804.PIC`).
+
+| Item | MC802 (28-pin) | MC804 (44-pin) |
+|---|---|---|
+| PORTA | RA0–RA4 | RA0–RA4, RA7–RA10 (JTAG pins, no CN) |
+| PORTC | — | RC0–RC9 at 0x02D0 (CN8–10, 28, 25, 26, 18, 17, 20, 19) |
+| Remappable pins | RP0–RP15 (RB0–RB15) | RP0–RP25 (RP16–RP25 = RC0–RC9; `dsPIC33F_PPS` `portHigh`) |
+| ADC1 inputs | AN0–AN5 | AN0–AN8 (AN6–AN8 on RC0–RC2) |
+| PWM2H1/L1 | RB8/RB9 | RC6/RC7 |
+| Audio DAC | — | DAC1 at 0x03F0, interrupts 78 (right) / 79 (left), PMD3 bit 6 |
+| IPC registers | IPC0–IPC18 | IPC0–IPC19 |
+
+### Audio DAC (`dsPIC33F_DAC`)
+
+- **Registers:** DAC1CON (DACEN, AMPON, FORM signed, DACFDIV), DAC1STAT (OEN, MVOEN, ITYPE, FULL, EMPTY per channel), DAC1DFLT, DAC1RDAT, DAC1LDAT.
+- **FIFOs:** writes enter 4-word FIFOs.
+- **Sampling:** while DACEN, each enabled channel outputs one sample every 256 DAC clocks; an empty FIFO outputs DAC1DFLT.
+- **Clock:** DACCLK = auxiliary clock / (DACFDIV + 1). The auxiliary clock comes from ACLKCON: SELACLK 0 = PLL VCO, 1 = oscillator, divided by APSTSCLR (`dsPIC33F_SystemControl.AuxiliaryClock`).
+- **Interrupts:** ITYPE 0 when the FIFO becomes empty, 1 while it has room.
+- **Recorded output:** `dac1 SampleCount ch`, `dac1 Samples ch n` (codes), `dac1 Voltage ch`, `dac1 SampleRate`.
+
+### Core fix
+
+On the dsPIC33F the core register gap is 0x0054–0x005F. CNEN1/2 and CNPU1/2 sit at 0x0060–0x006F, and
+these were swallowed by the core before (the dsPIC30F gap reaches INTCON1 at 0x0080). Change-notification
+interrupts on 33F parts work from this version on.
+
+Test: `tests/dspic33f/periph804.c` / `.resc` (build with `-mcpu=33FJ128MC804`). It covers PORTC, AN6, UART1 TX
+through RP20, CN on RC5, and the DAC (sample rate, FIFO, empty interrupt).

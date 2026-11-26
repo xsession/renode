@@ -1,0 +1,25 @@
+# periph804: dsPIC33FJ128MC804 additions (build with -mcpu=33FJ128MC804, then hex2prog.py into out/)
+mach create "d804"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic33fj128mc804.repl
+sysbus LoadBinary $ORIGIN/out/periph804_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph804_f80006.bin 0x2f0000c
+uart1 CreateFileBackend @tools/dspic30/tests/dspic33f/out/uart1_804.txt true
+adc1 SetVoltage 1000000 6
+portc OnGPIO 3 true
+emulation RunFor "0.02"
+portc OnGPIO 5 true
+emulation RunFor "0.001"
+portc OnGPIO 5 false
+emulation RunFor "0.01"
+echo "periph804 expected: r0 0x0005 | PORTC 0x0088 | AN6 0x04D9 | RPOR10 0x0003 | DAC1STAT full 0x0182 (ROEN, RFULL, LEMPTY) | empty 0x0181 | DAC irqs >= 1 | CN hits 2"
+sysbus ReadWord 0x1000
+sysbus ReadWord 0x1002
+sysbus ReadWord 0x1004
+sysbus ReadWord 0x1006
+sysbus ReadWord 0x1008
+sysbus ReadWord 0x100A
+sysbus ReadWord 0x100C
+sysbus ReadWord 0x100E
+dac1 SampleCount 0
+dac1 Samples 0 6
+dac1 SampleRate

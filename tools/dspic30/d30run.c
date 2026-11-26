@@ -3,7 +3,9 @@
  * Loads an Intel HEX file from xc16-bin2hex and executes it on flat memories,
  * printing the CPU state before every step in the format difftest.py compares.
  *
- *   d30run program.hex steps [W0=hex ...]
+ *   d30run program.hex steps [FAMILY=33e] [YDATA=start:end] [W0=hex ...]
+ * FAMILY=33e: dsPIC33E core settings (INTCON1 at 0x08C0, stack and RAM from 0x1000, DSRPAG/DSWPAG 1);
+ * the final RAM dump then covers 0x1000-0x1FFF instead of 0x0800-0x17FF.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +51,18 @@ int main(int argc, char **argv)
     long steps = strtol(argv[2], NULL, 0);
     dspic30_state s;
     dspic30_reset(&s);
+    uint32_t ram_base = 0x0800;
+    for(int i = 3; i < argc; i++) {
+        if(!strcmp(argv[i], "FAMILY=33e")) {
+            s.family33e = 1;
+            s.intcon1_addr = 0x08C0;
+            s.stack_base = 0x1000;
+            s.w[15] = 0x1000;
+            s.dsrpag = 0x001;
+            s.dswpag = 0x001;
+            ram_base = 0x1000;
+        }
+    }
     for(int i = 3; i < argc; i++) {
         unsigned n, v;
         if(sscanf(argv[i], "W%u=%x", &n, &v) == 2 && n < 16) s.w[n] = (uint16_t)v;
@@ -64,7 +78,7 @@ int main(int argc, char **argv)
         if(ev & D30_EV_UNDEF) { printf("UNDEF %06X at %06X\n", s.last_insn, s.pc); return 3; }
     }
     printf("RAM");
-    for(uint32_t a = 0x0800; a < 0x1800; a += 2) printf(" %04X", rd16(NULL, a));
+    for(uint32_t a = ram_base; a < ram_base + 0x1000; a += 2) printf(" %04X", rd16(NULL, a));
     printf("\n");
     return 0;
 }

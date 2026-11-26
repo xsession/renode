@@ -8,12 +8,14 @@ instruction by instruction against Microchip's `sim30` (shipped with XC16).
 | File | Purpose |
 |---|---|
 | `d30run.c` | native runner: loads an XC16 HEX file, steps the core, prints PC, opcode, W0–W15, SR per step and the RAM at the end |
-| `difftest.py` | builds a test with XC16, runs it in `sim30` and `d30run`, reports the first difference (registers, SR, end-of-run RAM 0x0800–0x17FF) |
+| `difftest.py` | builds a test with XC16, runs it in `sim30` and `d30run`, reports the first difference (registers, SR, end-of-run RAM 0x0800–0x17FF; with `--family 33e` the dsPIC33E core against sim30's `dspic33epsuper`, RAM 0x1000–0x1FFF) |
 | `gen_isa.py` | generates random-operand tests covering every non-DSP instruction form |
 | `gen_dsp.py` | random DSP tests: MAC/MSC/MPY/MPY.N/SQR/SQRAC/ED/EDAC/CLR/MOVSAC with prefetches and write-back, SFTAC, ADD/SUB/NEG Acc, ADD/LAC Ws, SAC/SAC.R, under random CORCON modes (US, IF, RND, SATA/SATB/SATDW/ACCSAT) |
 | `gen_mod.py` | random modulo (X and Y) and bit-reversed addressing tests |
 | `tests/*.s`, `tests/*.c` | CPU-only tests (no peripherals) |
 | `tests/periph/` | tests that need peripherals (interrupts from timers, ...); run in Renode |
+| `tests/dspic33f/`, `tests/dspic33e/` | dsPIC33F and dsPIC33E firmware tests for Renode, and `tests/dspic33e/isa33e.s` for `difftest.py --family 33e` |
+| `gen_platform33e.py` | generates the dsPIC33E platform descriptions from device data copied from the DFP |
 
 ```bash
 make
@@ -50,6 +52,33 @@ MAC-class X prefetches from Y space and Y prefetches outside it raise an address
 Not covered: modulo addressing of `[Wn+Wb]` / `[Wn+lit]` (MPLAB X wraps the effective
 address; the core does not), and the instruction after a MODCON write (the core applies
 the new MODCON at once).
+
+## dsPIC33E core
+
+`cpuType` values containing `33ep` select the dsPIC33E settings: SFRs up to 0x0FFF, RAM and the
+stack from 0x1000, INTCON1 at 0x08C0, DSRPAG (0x32) / DSWPAG (0x34) paging of EA 0x8000–0xFFFF
+(page 1 = the plain upper 32 KB, pages ≥ 0x200 read program memory through PSV), TBLPAG at
+0x54, a four-level DO stack, 15-bit DO/REPEAT counts, writable DSP status bits, and the added
+instructions: CP/CPB with an 8-bit literal, CPBEQ/CPBNE/CPBGT/CPBLT, CALL.L/GOTO.L, MUL to an
+accumulator, MULW, MOVPAG, BOOTSWP.
+
+```bash
+XC16_BIN=/path/to/xc16/v2.10/bin python3 difftest.py --family 33e tests/dspic33e/isa33e.s --steps 51150
+```
+
+sim30's `dspic33epsuper` model (ISA3 rev G, 2010) is wrong in several 33E places, so these are
+checked in Renode by `tests/dspic33e/cpu33e.c` against DS70157 instead:
+
+| Case | sim30 (`dspic33epsuper`) | core (DS70157) |
+|---|---|---|
+| Nested DO loops | the outer loop ends when an inner one does | four-level DO stack (section 2.19) |
+| CPBxx taken | target (PC + 4) + 2·Expr, one instruction past the label | (PC + 2) + 2·Expr, as the assembler encodes Expr and the examples show |
+| CP Wb, #lit8 | Z = 0 for an equal compare, DC not set | full SUB flags |
+| MUL.xx Wb, Ws, A/B | ACCx = 0xFF00000000 | the 32-bit product, ×2 when CORCON.IF = 0, sign-extended |
+| Reading TBLPAG/DSRPAG/DSWPAG with MOV | their reset values | the current page |
+
+The 30F random tests do not run on the 33E as they are: they keep data at 0x0800–0x0FFF, which
+is SFR space on the 33E.
 
 ## Known differences from sim30 (the core follows DS70157)
 
@@ -95,3 +124,4 @@ DCI, GPIO and change notification. Every register, mode, timing rule and limit i
 external clock, so Fcy is 20 MHz from its ECIO_PLL8 fuses).
 Firmware tests: `tests/build_firmware.sh` builds them; `tests/renode/smoke.resc` (core only) and
 `tests/periph/*.resc` (peripherals) run from the Renode root with `include @tools/dspic30/tests/...`.
+dsPIC33F: [PERIPHERALS_33F.md](PERIPHERALS_33F.md); dsPIC33E (dsPIC33EP512GP806, dsPIC33EP128GM604): [PERIPHERALS_33E.md](PERIPHERALS_33E.md).

@@ -8,6 +8,7 @@ the instruction that caused it.
 
     difftest.py tests/alu.s [--steps 2000]
     difftest.py tests/*.c tests/*.s
+    difftest.py --family 33e tests/dspic33e/*.s
 
 Needs XC16 v2.x (XC16_BIN, default the Linux install on the data drive) and
 `make` in this directory for d30run.
@@ -24,20 +25,29 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 XC16 = Path(os.environ.get("XC16_BIN", "/media/riko/model_store/Microchip/xc16-linux/v2.10/bin"))
-GLD = XC16.parent / "support/dsPIC30F/gld/p30F5011.gld"
+# --family 30f (default): dsPIC30F5011 against sim30's dspic30super; 33e: dsPIC33EP512GP806 against
+# dspic33epsuper (ISA3: EDS/PSV paging, 4-level DO stack, the 33E instruction additions)
+FAMILIES = {
+    "30f": dict(cpu="30F5011", gld="support/dsPIC30F/gld/p30F5011.gld", sim="dspic30super", ram=0x0800,
+                native=["YDATA=3000:ffff"]),
+    "33e": dict(cpu="33EP512GP806", gld="support/dsPIC33E/gld/p33EP512GP806.gld", sim="dspic33epsuper",
+                ram=0x1000, native=["FAMILY=33e", "YDATA=9000:ffff"]),
+}
+FAMILY = FAMILIES["30f"]
 
 
 def build(source: Path, work: Path) -> tuple[Path, Path]:
     elf = work / (source.stem + ".elf")
     env = dict(os.environ, TMPDIR=os.environ.get("TMPDIR", "/tmp"))
+    cpu, gld = FAMILY["cpu"], XC16.parent / FAMILY["gld"]
     if source.suffix == ".c":
-        cmd = [str(XC16 / "xc16-gcc"), "-mcpu=30F5011", "-O1", "-o", str(elf), str(source),
-               f"-Wl,--script={GLD}"]
+        cmd = [str(XC16 / "xc16-gcc"), f"-mcpu={cpu}", "-O1", "-o", str(elf), str(source),
+               f"-Wl,--script={gld}"]
     else:
         obj = work / (source.stem + ".o")
-        subprocess.run([str(XC16 / "xc16-as"), "-p30F5011", "-o", str(obj), str(source)], check=True,
+        subprocess.run([str(XC16 / "xc16-as"), f"-p{cpu}", "-o", str(obj), str(source)], check=True,
                        capture_output=True, env=env)
-        cmd = [str(XC16 / "xc16-ld"), "-p30F5011", "-o", str(elf), str(obj), f"--script={GLD}"]
+        cmd = [str(XC16 / "xc16-ld"), f"-p{cpu}", "-o", str(elf), str(obj), f"--script={gld}"]
     result = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if result.returncode:
         raise SystemExit(f"build failed for {source}:\n{result.stdout}{result.stderr}")
@@ -49,14 +59,17 @@ STATE = re.compile(r"PC = ([0-9a-fA-F]{6}) ([0-9a-fA-F]{6})")
 
 
 def run_sim30(elf: Path, steps: int) -> list[tuple]:
-    script = ["LD dspic30super", f"LC {elf}", "RP"] + ["DC", "DW", "DS", "S"] * steps + ["DF 800 17fe", "Q"]
+    base = FAMILY["ram"]
+    script = [f"LD {FAMILY['sim']}", f"LC {elf}", "RP"] + ["DC", "DW", "DS", "S"] * steps \
+        + [f"DF {base:x} {base + 0xffe:x}", "Q"]
+    marker = f"Memory dump from 0x{base:04x}"
     out = subprocess.run([str(XC16 / "sim30")], input="\n".join(script) + "\n", capture_output=True,
                          text=True, cwd=elf.parent).stdout
     states, current = [], None
     words: list[int] = []
-    ram_part = out[out.rfind("Memory dump from 0x0800"):] if "Memory dump from 0x0800" in out else ""
+    ram_part = out[out.rfind(marker):] if marker in out else ""
     ram = [int(x, 16) for line in ram_part.splitlines() if line.startswith("Loc <") for x in line.split(">", 1)[1].split()]
-    out = out[:out.rfind("Memory dump from 0x0800")] if ram_part else out
+    out = out[:out.rfind(marker)] if ram_part else out
     for line in out.splitlines():
         m = STATE.search(line)
         if m:
@@ -75,8 +88,9 @@ def run_sim30(elf: Path, steps: int) -> list[tuple]:
 
 
 def run_native(hexfile: Path, steps: int, w: tuple) -> tuple[list[tuple], str]:
-    # sim30's dspic30super device has Y data RAM at 0x3000-0xFFFF (the 5011: 0x1000-0x17FF)
-    args = [str(HERE / "d30run"), str(hexfile), str(steps), "YDATA=3000:ffff"] + [f"W{i}={v:x}" for i, v in enumerate(w)]
+    # sim30's super devices have Y data RAM at 0x3000-0xFFFF (dspic30super; the 5011: 0x1000-0x17FF)
+    # and 0x9000-0xFFFF (dspic33epsuper)
+    args = [str(HERE / "d30run"), str(hexfile), str(steps)] + FAMILY["native"] + [f"W{i}={v:x}" for i, v in enumerate(w)]
     out = subprocess.run(args, capture_output=True, text=True).stdout
     states, note, ram = [], "", []
     for line in out.splitlines():
@@ -159,7 +173,7 @@ def compare(source: Path, steps: int) -> bool:
             print(f"{source.name}: {note} (step {len(got)})")
             return False
         if ref_ram and got_ram and len(got) == len(ref):
-            diff = [(0x800 + 2 * i, x, y) for i, (x, y) in enumerate(zip(ref_ram, got_ram)) if x != y]
+            diff = [(FAMILY["ram"] + 2 * i, x, y) for i, (x, y) in enumerate(zip(ref_ram, got_ram)) if x != y]
             if diff:
                 shown = ", ".join(f"[{a:04X}] sim30={x:04X} core={y:04X}" for a, x, y in diff[:6])
                 print(f"{source.name}: RAM differs at the end ({len(diff)} words): {shown}")
@@ -175,7 +189,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sources", nargs="+", type=Path)
     ap.add_argument("--steps", type=int, default=3000)
+    ap.add_argument("--family", choices=sorted(FAMILIES), default="30f")
     args = ap.parse_args()
+    global FAMILY
+    FAMILY = FAMILIES[args.family]
     subprocess.run(["make", "-s", "-C", str(HERE)], check=True)
     results = [compare(src, args.steps) for src in args.sources]
     return 0 if all(results) else 1

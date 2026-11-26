@@ -1,0 +1,31 @@
+# periph806: dsPIC33EP512GP806 peripherals (build with -mcpu=33EP512GP806, then hex2prog.py into out/)
+mach create "gp806"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic33ep512gp806.repl
+sysbus LoadBinary $ORIGIN/out/periph806_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph806_f80006.bin 0x2f0000c
+uart1 CreateFileBackend @tools/dspic30/tests/dspic33e/out/uart1_806.txt true
+adc1 SetVoltage 1000000 0
+adc1 SetVoltage 2000000 5
+adc1 SetVoltage 500000 24
+adc1 SetVoltage 1000000 16
+emulation RunFor "0.05"
+portd OnGPIO 4 true
+portd OnGPIO 5 true
+emulation RunFor "0.001"
+portd OnGPIO 5 false
+emulation RunFor "0.001"
+echo "periph806 expected: step 0x0009 | COSC 0x0001 | RD1 0x0002 | AN0 0x04D9 | AN5 0x09B2 | AN24 0x026C | DMA 0x04D9 | CRC 0xE6E7 0x0376 | C1OUT 0x0001 | IC1 period 0x03E8 | RPOR1 0x1001 | INT1 0x0001 | CN 0x0002 (uart1_806.txt: 806)"
+sysbus ReadWord 0x1000
+sysbus ReadWord 0x1002
+sysbus ReadWord 0x1004
+sysbus ReadWord 0x1006
+sysbus ReadWord 0x1008
+sysbus ReadWord 0x100A
+sysbus ReadWord 0x100C
+sysbus ReadWord 0x100E
+sysbus ReadWord 0x1010
+sysbus ReadWord 0x1012
+sysbus ReadWord 0x1014
+sysbus ReadWord 0x1016
+sysbus ReadWord 0x1018
+sysbus ReadWord 0x101A

@@ -1,0 +1,43 @@
+# periph604: dsPIC33EP128GM604 motor-control peripherals (build with -mcpu=33EP128GM604, then hex2prog.py into out/)
+mach create "gm604"
+machine LoadPlatformDescription @platforms/cpus/microchip/dspic33ep128gm604.repl
+sysbus LoadBinary $ORIGIN/out/periph604_000000.bin 0x1000000
+sysbus LoadBinary $ORIGIN/out/periph604_0155f0.bin 0x102abe0
+uart1 CreateFileBackend @tools/dspic30/tests/dspic33e/out/uart1_604.txt true
+adc1 SetVoltage 1000000 4
+adc1 SetVoltage 2000000 6
+emulation RunFor "0.05"
+echo "periph604 expected: step 0x0009 | COSC 0x0001 | locked IOCON1 0xC000 | AN4 via TRIG1 0x04D9 | override 0x4000 | OA1OUT 0x04D9 | C4OUT 0x0008 | CTMU in range 0x0001 (raw ~0x0560) | PTG irq0/ADC 0x0303"
+sysbus ReadWord 0x1000
+sysbus ReadWord 0x1002
+sysbus ReadWord 0x1004
+sysbus ReadWord 0x1006
+sysbus ReadWord 0x1008
+sysbus ReadWord 0x100A
+sysbus ReadWord 0x100C
+sysbus ReadWord 0x100E
+sysbus ReadWord 0x1010
+sysbus ReadWord 0x1012
+echo "PWM1: 20 kHz, duty 0.25"
+pwm Frequency 1
+pwm DutyCycle 1
+# encoder: one quadrature cycle on RC3 (QEA1) / RC5 (QEB1) = 4 counts, then 600 more
+portc OnGPIO 3 true
+portc OnGPIO 5 true
+portc OnGPIO 3 false
+portc OnGPIO 5 false
+qei1 Move 600
+emulation RunFor "0.001"
+echo "QEI1: POS1CNTL 0x025C (604), compare interrupts 0x0001"
+sysbus ReadWord 0x1014
+sysbus ReadWord 0x1016
+# FLT1 (RC4) high: PWM1H/L forced low, fault interrupt
+portc OnGPIO 4 true
+emulation RunFor "0.0002"
+echo "fault: interrupt seen 0x0001, PWM1H/L 0x0000"
+sysbus ReadWord 0x1018
+sysbus ReadWord 0x101A
+portc OnGPIO 4 false
+emulation RunFor "0.001"
+echo "fault released: PWM1H rising edges keep counting"
+pwm RisingEdges 0
