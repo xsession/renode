@@ -6,8 +6,8 @@ board 32L496GDISCOVERY platforms/boards/st/stm32l496g_disco.repl PB13=led2@0
 
 # --- Applications
 # microSD in the SDMMC1 slot: a fresh FAT card; LED2 on when STM32.TXT was written and read back
-Applications/FatFs/FatFs_uSD_Standalone | 4 | sdcard:sdmmc1:sd level:PB13=0 hit:f_close>=2 xfail:f_mkfs_fails_on_the_SDMMC_data_path
-Applications/FatFs/FatFs_uSD_DMA_RTOS | 5 | sdcard:sdmmc1:sd level:PB13=0 hit:f_close>=2 xfail:f_mkfs_fails_on_the_SDMMC_data_path
+Applications/FatFs/FatFs_uSD_Standalone | 4 | sdcard:sdmmc1:sd level:PB13=0 hit:f_close>=2
+Applications/FatFs/FatFs_uSD_DMA_RTOS | 5 | sdcard:sdmmc1:sd level:PB13=0 hit:f_close>=2
 # USB OTG FS is not modelled yet (the stacks fault on the register reads)
 Applications/USB_Device/CDC_Standalone | 1 | skip:needs_the_USB_OTG_FS_model
 Applications/USB_Device/DFU_Standalone | 1 | skip:needs_the_USB_OTG_FS_model
@@ -23,7 +23,7 @@ Examples/DCMI/DCMI_Preview | 1 | skip:needs_the_OV9655_camera_and_ST7789H2_LCD_m
 Examples/DCMI/DCMI_SnapshotMode | 1 | skip:needs_the_OV9655_camera_and_ST7789H2_LCD_models
 Examples/DFSDM/DFSDM_AudioRecord | 1 | skip:needs_the_DFSDM_microphones_and_CS42L51_codec_models
 # DMA2D memory to memory: LED2 on when the transferred data matches
-Examples/DMA2D/DMA2D_MemoryToMemory | 1 | level:PB13=0 xfail:HAL_DMA2D_interrupt_completion_is_flaky
+Examples/DMA2D/DMA2D_MemoryToMemory | 1 | level:PB13=0
 Examples/DMA2D/DMA2D_MemToMemWithBlending | 1 | skip:needs_the_ST7789H2_LCD_model
 Examples/DMA2D/DMA2D_MemToMemWithLCD | 1 | skip:needs_the_ST7789H2_LCD_model
 Examples/DMA2D/DMA2D_MemToMemWithPFC | 1 | skip:needs_the_ST7789H2_LCD_model

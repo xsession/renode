@@ -107,26 +107,32 @@ gpdma1: DMA.STM32WBA55_GPDMA @ sysbus 0x40020000
     [8-15] -> nvic@[80-87]
 
 usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    DisableTransmissionCompleteDelay: false
     frequency: 160000000
     IRQ -> nvic@61
 
 usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    DisableTransmissionCompleteDelay: false
     frequency: 160000000
     IRQ -> nvic@62
 
 usart3: UART.STM32F7_USART @ sysbus 0x40004800
+    DisableTransmissionCompleteDelay: false
     frequency: 160000000
     IRQ -> nvic@63
 
 uart4: UART.STM32F7_USART @ sysbus 0x40004C00
+    DisableTransmissionCompleteDelay: false
     frequency: 160000000
     IRQ -> nvic@64
 
 uart5: UART.STM32F7_USART @ sysbus 0x40005000
+    DisableTransmissionCompleteDelay: false
     frequency: 160000000
     IRQ -> nvic@65
 
 lpuart1: UART.STM32F7_USART @ sysbus 0x46002400
+    DisableTransmissionCompleteDelay: false
     frequency: 160000000
     lowPowerMode: true
     IRQ -> nvic@66
@@ -258,15 +264,111 @@ dma2d: DMA.STM32DMA2D @ sysbus 0x4002B000
 dbgmcu: STM32.STM32_DBGMCU @ sysbus 0xE0044000
     idCode: 0x20016482
 
-// SYSCFG (EXTICR lives in the EXTI on the U5), RAMCFG, GTZC, TAMP and VREFBUF kept as memory
+// SYSCFG (EXTICR lives in the EXTI on the U5), RAMCFG, GTZC and VREFBUF kept as memory
 syscfg: Memory.MappedMemory @ sysbus 0x46000400
     size: 0x400
 
 ramcfg: Memory.MappedMemory @ sysbus 0x40026000
     size: 0x400
 
-tamp: Memory.MappedMemory @ sysbus 0x46007C00
-    size: 0x400
+// tamper inputs and the 32 backup registers
+tamp: STM32.STM32_TAMP @ sysbus 0x46007C00
+    IRQ -> nvic@4
+
+// GPDMA1 hardware requests: input n is REQSEL n of RM0456 table 'GPDMA1 requests' (channels pick them in CxTR2)
+adc1:
+    DmaRequest -> gpdma1@0
+
+adc4:
+    DmaRequest -> gpdma1@1
+
+dac1:
+    DMA1 -> gpdma1@2
+    DMA2 -> gpdma1@3
+
+usart1:
+    ReceiveDmaRequest -> gpdma1@24
+    TransmitDmaRequest -> gpdma1@25
+
+usart2:
+    ReceiveDmaRequest -> gpdma1@26
+    TransmitDmaRequest -> gpdma1@27
+
+usart3:
+    ReceiveDmaRequest -> gpdma1@28
+    TransmitDmaRequest -> gpdma1@29
+
+uart4:
+    ReceiveDmaRequest -> gpdma1@30
+    TransmitDmaRequest -> gpdma1@31
+
+uart5:
+    ReceiveDmaRequest -> gpdma1@32
+    TransmitDmaRequest -> gpdma1@33
+
+lpuart1:
+    ReceiveDmaRequest -> gpdma1@34
+    TransmitDmaRequest -> gpdma1@35
+
+timer6:
+    UpdateDmaRequest -> gpdma1@4
+
+timer7:
+    UpdateDmaRequest -> gpdma1@5
+
+timer1:
+    CaptureCompare1DmaRequest -> gpdma1@42
+    CaptureCompare2DmaRequest -> gpdma1@43
+    CaptureCompare3DmaRequest -> gpdma1@44
+    CaptureCompare4DmaRequest -> gpdma1@45
+    UpdateDmaRequest -> gpdma1@46
+
+timer8:
+    CaptureCompare1DmaRequest -> gpdma1@49
+    CaptureCompare2DmaRequest -> gpdma1@50
+    CaptureCompare3DmaRequest -> gpdma1@51
+    CaptureCompare4DmaRequest -> gpdma1@52
+    UpdateDmaRequest -> gpdma1@53
+
+timer2:
+    CaptureCompare1DmaRequest -> gpdma1@56
+    CaptureCompare2DmaRequest -> gpdma1@57
+    CaptureCompare3DmaRequest -> gpdma1@58
+    CaptureCompare4DmaRequest -> gpdma1@59
+    UpdateDmaRequest -> gpdma1@60
+
+timer3:
+    CaptureCompare1DmaRequest -> gpdma1@61
+    CaptureCompare2DmaRequest -> gpdma1@62
+    CaptureCompare3DmaRequest -> gpdma1@63
+    CaptureCompare4DmaRequest -> gpdma1@64
+    UpdateDmaRequest -> gpdma1@65
+
+timer4:
+    CaptureCompare1DmaRequest -> gpdma1@67
+    CaptureCompare2DmaRequest -> gpdma1@68
+    CaptureCompare3DmaRequest -> gpdma1@69
+    CaptureCompare4DmaRequest -> gpdma1@70
+    UpdateDmaRequest -> gpdma1@71
+
+timer5:
+    CaptureCompare1DmaRequest -> gpdma1@72
+    CaptureCompare2DmaRequest -> gpdma1@73
+    CaptureCompare3DmaRequest -> gpdma1@74
+    CaptureCompare4DmaRequest -> gpdma1@75
+    UpdateDmaRequest -> gpdma1@76
+
+timer15:
+    CaptureCompare1DmaRequest -> gpdma1@78
+    UpdateDmaRequest -> gpdma1@79
+
+timer16:
+    CaptureCompare1DmaRequest -> gpdma1@82
+    UpdateDmaRequest -> gpdma1@83
+
+timer17:
+    CaptureCompare1DmaRequest -> gpdma1@84
+    UpdateDmaRequest -> gpdma1@85
 
 sysbus:
     init:

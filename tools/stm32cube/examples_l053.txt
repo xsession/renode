@@ -35,9 +35,10 @@ Examples/ADC/ADC_OverSampler | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 hit:HAL_
 Examples/ADC/ADC_RegularConversion_Interrupt | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:uwADCxConvertedValue=1990..2100
 Examples/ADC/ADC_RegularConversion_Polling | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:uwADCxConvertedValue=1990..2100
 # LED2 off: no ADC overrun; a button press fetches the conversion of channel 4 (PA4) at 3.0 V
-Examples/ADC/ADC_LowPower | 3 | cmd:sysbus.adc1_SetVoltage_3000000_4 at:1.0:sysbus.gpioPortC.userButton_Press at:1.2:sysbus.gpioPortC.userButton_Release level:PA5=0 var16:uhADCxConvertedValue=3650..3800 xfail:auto-wait_mode_reports_an_overrun
+Examples/ADC/ADC_LowPower | 3 | cmd:sysbus.adc1_SetVoltage_3000000_4 at:1.0:sysbus.gpioPortC.userButton_Press at:1.2:sysbus.gpioPortC.userButton_Release level:PA5=0 var16:uhADCxConvertedValue=3650..3800
 # each button click converts one rank (DAC channel, VREFINT, temperature); LED2 on once the sequence completed
-Examples/ADC/ADC_Sequencer | 3 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease at:1.5:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_ADC_ConvCpltCallback>=1 level:PA5=1 xfail:discontinuous_sequence_with_DMA_does_not_complete
+# HAL_ADC_Start_DMA converts rank 1 already, so the second press completes the 3-rank sequence (LED2 on)
+Examples/ADC/ADC_Sequencer | 3 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_ADC_ConvCpltCallback>=1 level:PA5=1
 # the AES examples are for the STM32L063 (the L053 has no AES)
 Examples/AES/AES_DMA | 1 | skip:AES_exists_only_on_STM32L06x
 Examples/AES/AES_Modes | 1 | skip:AES_exists_only_on_STM32L06x
@@ -120,7 +121,7 @@ Examples/TIM/TIM_OnePulse | 1 | hit:HAL_TIM_OnePulse_Start
 # two boards over USART1 (PA9/PA10): the transmitter waits for a button press, LED2 on when both buffers match
 Examples/UART/UART_TwoBoards_ComPolling | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
 Examples/UART/UART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
-Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1 xfail:USART_TX_DMA_stops_after_the_first_byte
+Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
 # WWDG refreshed inside the window: LED2 keeps toggling, no reset
 Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2
 Examples/BSP | 2 | skip:needs_the_Adafruit_shield_ST7735_LCD_model
@@ -151,7 +152,8 @@ Applications/USB_Device/HID_TSL_Standalone_LPM | 2 | hit:USBD_Start
 Examples/ADC/ADC_DMA_Transfer | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:aResultDMA=1990..2100
 Examples/ADC/ADC_OverSampler | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 hit:HAL_ADC_Start
 Examples/ADC/ADC_RegularConversion_Interrupt | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:uwADCxConvertedValue=1990..2100
-Examples/ADC/ADC_LowPower | 3 | cmd:sysbus.adc1_SetVoltage_3000000_4 at:1.0:sysbus.gpioPortA.userButton_Press at:1.2:sysbus.gpioPortA.userButton_Release level:PB4=0 var16:uhADCxConvertedValue=3650..3800 xfail:auto-wait_mode_reports_an_overrun
+# the Discovery copy leaves ADC_LOWPOWER (auto-wait + auto-off) commented out, so it overruns on purpose: test it enabled
+Examples/ADC/ADC_LowPower | 3 | define:ADC_LOWPOWER cmd:sysbus.adc1_SetVoltage_3000000_4 at:1.0:sysbus.gpioPortA.userButton_Press at:1.2:sysbus.gpioPortA.userButton_Release level:PB4=0 var16:uhADCxConvertedValue=3650..3800
 Examples/COMP/COMP_AnalogWatchdog | 2 | cmd:sysbus.syscfg_SetPinVoltage_"PB4"_2.0 cmd:sysbus.syscfg_SetPinVoltage_"PA1"_2.0 edges:PA5>=20
 Examples/COMP/COMP_PulseWidthMeasurement | 2 | hit:HAL_COMP_Start
 Examples/COMP/COMP_PWMSignalControl | 2 | hit:HAL_COMP_Start
@@ -204,11 +206,11 @@ Examples/TIM/TIM_DMABurst | 0.01 | hit:HAL_TIM_DMABurst_WriteStart
 Examples/TIM/TIM_TimeBase | 3 | edges:PB4>=2 hit:HAL_TIM_PeriodElapsedCallback>=2
 Examples/TIM/TIM_InputCapture | 1 | hit:HAL_TIM_IC_Start_IT
 # two boards over LPUART1 / USART1
-Examples/UART/LPUART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:lpuart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1 xfail:LPUART1_link_does_not_start
-# board a sleeps in STOP mode and is woken by LPUART1 data from board b
-Examples/UART/LPUART_WakeUpFromStop | 6 | pair:-BOARD_IN_STOP_MODE link:lpuart1 hit:HAL_UARTEx_WakeupCallback>=1 xfail:LPUART1_wake-up_from_STOP_not_modelled
+Examples/UART/LPUART_TwoBoards_ComIT | 3 | pair:+TRANSMITTER_BOARD link:lpuart1 b.at:0.3:sysbus.gpioPortA.userButton_Press b.at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1
+# board a sleeps in STOP mode and is woken by LPUART1 frames from board b (button on b starts it), 4 rounds
+Examples/UART/LPUART_WakeUpFromStop | 12 | pair:-BOARD_IN_STOP_MODE link:lpuart1 b.at:2.5:sysbus.gpioPortA.userButton_PressAndRelease level:PB4=1 level:PA5=1 b.level:PB4=1 b.level:PA5=1
 Examples/UART/UART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1
-Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1 xfail:USART_TX_DMA_stops_after_the_first_byte
+Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1
 Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2
 Examples/BSP | 2 | skip:needs_the_GDE021A1_e-paper_model
 Demonstrations | 2 | skip:needs_the_GDE021A1_e-paper_model

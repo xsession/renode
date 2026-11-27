@@ -14,5 +14,6 @@ led6: Miscellaneous.LED @ gpioPortH 6
 led7: Miscellaneous.LED @ gpioPortH 7
     invert: true
 
+// PC13 is also RTC_TS and TAMP_IN1
 userButton: Miscellaneous.Button @ gpioPortC 13
-    -> gpioPortC@13
+    -> gpioPortC@13 | rtc@0 | tamp@0

@@ -145,14 +145,17 @@ timer6: Timers.STM32_Timer @ sysbus 0x40001000
     -> nvicInput17@0
 
 usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    DisableTransmissionCompleteDelay: false
     frequency: 200000000
     IRQ -> exti@26
 
 usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    DisableTransmissionCompleteDelay: false
     frequency: 200000000
     IRQ -> exti@25
 
 lpuart1: UART.STM32F7_USART @ sysbus 0x40004800
+    DisableTransmissionCompleteDelay: false
     frequency: 200000000
     lowPowerMode: true
     IRQ -> exti@28

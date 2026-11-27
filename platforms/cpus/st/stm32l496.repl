@@ -129,26 +129,32 @@ dma2: DMA.STM32G0DMA @ sysbus 0x40020400
     [0-6] -> nvic@[56-60, 68, 69]
 
 usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    DisableTransmissionCompleteDelay: false
     frequency: 80000000
     IRQ -> nvic@37
 
 usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    DisableTransmissionCompleteDelay: false
     frequency: 80000000
     IRQ -> nvic@38
 
 usart3: UART.STM32F7_USART @ sysbus 0x40004800
+    DisableTransmissionCompleteDelay: false
     frequency: 80000000
     IRQ -> nvic@39
 
 uart4: UART.STM32F7_USART @ sysbus 0x40004C00
+    DisableTransmissionCompleteDelay: false
     frequency: 80000000
     IRQ -> nvic@52
 
 uart5: UART.STM32F7_USART @ sysbus 0x40005000
+    DisableTransmissionCompleteDelay: false
     frequency: 80000000
     IRQ -> nvic@53
 
 lpuart1: UART.STM32F7_USART @ sysbus 0x40008000
+    DisableTransmissionCompleteDelay: false
     frequency: 80000000
     lowPowerMode: true
     IRQ -> nvic@70
@@ -286,6 +292,8 @@ tsc: STM32.STM32_TSC @ sysbus 0x40024000
 
 sdmmc1: SD.STM32FSDMMC @ sysbus 0x40012800
     IRQ -> nvic@49
+    // SDMMC1 is DMA request 7 of DMA2 channel 4 or 5 (CSELR); the Discovery BSP uses channel 5
+    DMAReceive -> dma2@5
 
 dma2d: DMA.STM32DMA2D @ sysbus 0x4002B000
     -> nvic@90

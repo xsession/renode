@@ -34,14 +34,12 @@ suits EXTI-driven examples.
 
 ## Results (STM32L053, STM32CubeL0 V1.12)
 
-`examples_l053.txt`, NUCLEO-L053R8 and 32L0538DISCOVERY: 138 passed, 7 known failures, 19 skipped.
+`examples_l053.txt`, NUCLEO-L053R8 and 32L0538DISCOVERY: 145 passed, 19 skipped.
 
 * Skipped: the AES examples (the AES block is on the STM32L06x only), the I2C/SPI TwoBoards examples (Renode
   connects separate machines through UARTs only), the BSP/Demonstrations projects (they need the ST7735 LCD of
   the Adafruit shield and the GDE021A1 e-paper of the Discovery board, which come with the display models).
-* Known failures (`xfail:`): USART TX DMA stops after the first byte (UART_TwoBoards_ComDMA), the LPUART1 link
-  and the wake-up from STOP, the ADC auto-wait mode reporting an overrun (ADC_LowPower), and the discontinuous
-  ADC sequence with DMA (ADC_Sequencer).
+* No known failures. The two-board UART examples run the USARTs at their real character timing.
 
 Models added or extended for this (see `platforms/cpus/st/stm32l053.repl`): STM32L0_DAC, STM32L0_SYSCFG_COMP
 (COMP1/2 with window mode), STM32L0_LCD, STM32_TSC, STM32_WWDG, STM32_RNG, STM32_DBGMCU, STM32L0_DMARequestRouter
@@ -53,14 +51,14 @@ PPB accesses alone).
 
 ## Results (STM32L496, STM32CubeL4 V1.18)
 
-`examples_l496.txt`, 32L496GDISCOVERY: 13 passed, 3 known failures, 19 skipped.
+`examples_l496.txt`, 32L496GDISCOVERY: 17 passed, 18 skipped.
 
 * Passing: GPIO, EXTI (joystick), DMA, DMA2D (LL), FLASH erase/program/fast program, FMC PSRAM, all five
   QUADSPI examples (MX25R6435F, indirect, DMA, memory-mapped and execute-in-place), RTC alarm.
 * Skipped: USB OTG FS (not modelled), DCMI/camera, DFSDM/audio, and everything that draws on the ST7789H2 LCD
   (the display models come next).
-* Known failures: FatFs on the SDMMC (f_mkfs fails on the SDMMC data path) and the HAL DMA2D
-  memory-to-memory example (flaky completion interrupt).
+* Passing too: FatFs on the microSD card through the SDMMC, polled (Standalone) and with DMA under FreeRTOS
+  (DMA_RTOS), and the HAL DMA2D memory-to-memory example. No known failures.
 
 Models added for the L4: STM32L4_RCC, STM32L4_PWR, STM32L4_FlashController, STM32_EXTIMux (SYSCFG_EXTICR port
 selection), Sensors.MFXSTM32L152 (the Discovery IO expander / IDD meter); STM32DMA2D keeps its interrupt
@@ -68,7 +66,7 @@ enables; STM32G0DMA delays memory-to-memory completion in request-paced mode.
 
 ## Results (STM32U585 / U575, STM32CubeU5)
 
-`examples_u575.txt` (NUCLEO-U575ZI-Q, 147 projects): 76 passed, 13 known failures, 58 skipped.
+`examples_u575.txt` (NUCLEO-U575ZI-Q, 147 projects): 88 passed, 59 skipped.
 `examples_b_u585.txt` (B-U585I-IOT02A, 20 projects): 4 passed, 16 skipped.
 
 * Passing: ADC (HAL and LL), CRC, DAC, DMA, FLASH (erase/program, option bytes, bank swap), GPIO/EXTI, HAL time
@@ -76,11 +74,19 @@ enables; STM32G0DMA delays memory-to-memory completion in request-paced mode.
   RCC, RNG, RTC (alarm, LSI, time stamp), TIM, UART/USART single-board examples, ThreadX applications.
 * Skipped: two-board I2C/SPI/SMBUS examples, LPBAM, HASH/AES/SAES/PKA/OTFDEC, CORDIC, FMAC, RAMCFG ECC, the
   octal-SPI memories, MDF/ADF audio, Standby wake-up (a reset), examples that need an external signal.
-* Known failures: GPDMA linked lists and data handling, ThreadX STOP2 low power, UART wake-up from STOP, RTC
-  time stamp/alarm LL sequences, USART reception examples that wait for typed characters, the ADC timer-trigger
-  DMA example.
+* Passing too: GPDMA linked lists (linear and 2D items, HAL and LL) and data handling (padding, packing, byte and
+  half-word exchange), the ADC timer-trigger DMA (a circular linked list paced by ADC requests), UART wake-up from
+  STOP on the RX FIFO threshold/full, RTC time stamp and tamper (PC13), the IWDG/WWDG reset flags, the USART
+  reception examples (the spec types the characters), ThreadX low power. No known failures.
 
 Models added for the U5: STM32U5_RCC, STM32U5_PWR, STM32U5_FlashController, STM32_Cache (ICACHE/DCACHE),
 STM32_RTCv3 (the RTC of the U5/L5/G4/WB/WL families). EXTI, GPDMA, SPI and ADC4 reuse the STM32WBA models
 (STM32WBA55_GPDMA: BNDT now counts bytes), ADC1 the STM32L5 one. STM32_WWDG takes the WDGTB position
 (`timerBaseBit: 11` on the U5).
+
+Later fixes shared by all three families: STM32WBA55_GPDMA linked lists, data handling and hardware requests
+(input n = REQSEL n, wired in `stm32u585.repl`); STM32_ADC_Common `DmaRequest` output; STM32WBA_EXTI edge
+detection with separate rising/falling pending flags; STM32_TAMP; STM32_RTCv3 time stamp; STM32F7_USART FIFO mode,
+wake-up from Stop, a TXE interrupt that follows TXE and a character completion that a status read also
+finishes (a scheduled completion was occasionally lost with two machines on a UART hub); STM32SDMMC RXACT/TXACT and DMA in both directions;
+STM32G0DMA flag clears; Button no longer pulses on reset; STM32_ResetCause (IWDG/WWDG reset flags in RCC_CSR).

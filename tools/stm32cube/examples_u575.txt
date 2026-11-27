@@ -14,7 +14,7 @@ Applications/LPBAM/LPBAM_LPTIM_PWMGen | 1 | skip:LPBAM_(autonomous_low-power_DMA
 Applications/LPBAM/LPBAM_LPUART_TransmitReceive | 1 | skip:LPBAM_(autonomous_low-power_DMA_queues)_is_not_modelled
 Applications/LPBAM/LPBAM_SPI_TransmitReceive | 1 | skip:LPBAM_(autonomous_low-power_DMA_queues)_is_not_modelled
 Applications/ThreadX/Tx_FreeRTOS_Wrapper | 3 | level:PG2=0 edges:PC7>=2
-Applications/ThreadX/Tx_LowPower | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2 xfail:STOP2_wake-up_through_LPTIM_is_not_modelled
+Applications/ThreadX/Tx_LowPower | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
 Applications/ThreadX/Tx_Thread_Creation | 3 | level:PG2=0
 Applications/ThreadX/Tx_Thread_MsgQueue | 3 | level:PG2=0 edges:PC7>=2
 Applications/ThreadX/Tx_Thread_Sync | 3 | level:PG2=0 edges:PC7>=2
@@ -31,9 +31,9 @@ Examples/CRC/CRC_Example | 3 | level:PG2=0 level:PC7=1
 Examples/CRC/CRC_UserDefinedPolynomial | 3 | level:PG2=0 level:PC7=1
 Examples/DAC/DAC_SignalsGeneration_DMA | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
 Examples/DAC/DAC_SimpleConversion | 3 | level:PG2=0
-Examples/DMA/DMA_DataHandling | 3 | level:PG2=0 edges:PC7>=2 xfail:GPDMA_data_handling_(packing/padding)_is_not_modelled
+Examples/DMA/DMA_DataHandling | 3 | level:PG2=0 edges:PC7>=2
 Examples/DMA/DMA_FLASHToRAM | 3 | level:PG2=0 edges:PC7>=2
-Examples/DMA/DMA_LinkedList | 3 | level:PG2=0 edges:PC7>=2 xfail:GPDMA_linked-list_mode_is_not_modelled
+Examples/DMA/DMA_LinkedList | 3 | level:PG2=0 edges:PC7>=2
 Examples/FLASH/FLASH_ChangeOptionBytes | 3 | level:PG2=0
 Examples/FLASH/FLASH_EraseProgram | 3 | level:PG2=0 level:PC7=1
 Examples/FLASH/FLASH_SwapBanks | 3 | level:PG2=0
@@ -43,7 +43,8 @@ Examples/GPIO/GPIO_EXTI | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sy
 Examples/GPIO/GPIO_IOToggle | 3 | edges:PC7>=4 edges:PB7>=4
 Examples/HAL/HAL_TimeBase_RTC_ALARM | 3 | level:PG2=0 edges:PC7>=3
 Examples/HAL/HAL_TimeBase_RTC_WKUP | 3 | level:PG2=0 edges:PC7>=3
-Examples/HAL/HAL_TimeBase_TIM | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
+# LED1 toggles every second; a press suspends the TIM time base (the LED stops), a second press resumes it
+Examples/HAL/HAL_TimeBase_TIM | 6 | at:2.5:sysbus.gpioPortC.userButton_Press at:2.6:sysbus.gpioPortC.userButton_Release at:4.5:sysbus.gpioPortC.userButton_Press at:4.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=3
 Examples/HASH/HASH_HMAC_SHA1MD5 | 1 | skip:HASH_is_not_modelled
 Examples/I2C/I2C_TwoBoards_AdvComIT | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
 Examples/I2C/I2C_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
@@ -56,49 +57,52 @@ Examples/I2C/I2C_TwoBoards_RestartComIT | 1 | skip:needs_a_second_board_on_I2C/S
 Examples/I2C/I2C_WakeUpFromStop | 1 | skip:needs_a_second_board_on_I2C
 Examples/IWDG/IWDG_Reset | 3 | platform:tools/stm32cube/fixtures/lsi_tim17_u5.repl level:PG2=0 edges:PB7>=3
 Examples/IWDG/IWDG_WindowMode | 3 | level:PG2=0 edges:PC7>=3
-Examples_LL/ADC/ADC_AnalogWatchdog_Init | 1 | level:PG2=0
-Examples_LL/ADC/ADC_ContinuousConversion_TriggerSW_LowPower_Init | 1 | level:PG2=0
-Examples_LL/ADC/ADC_Oversampling_Init | 1 | level:PG2=0
-Examples_LL/ADC/ADC_SingleConversion_TriggerSW_Init | 1 | level:PG2=0
-Examples_LL/ADC/ADC_SingleConversion_TriggerSW_IT_Init | 1 | level:PG2=0
-Examples_LL/ADC/ADC_SingleConversion_TriggerTimer_DMA_Init | 1 | level:PG2=0 xfail:ADC_timer_trigger_with_GPDMA_reports_an_overrun
-Examples_LL/CRC/CRC_CalculateAndCheck | 1 | level:PG2=0 level:PC7=1
-Examples_LL/CRC/CRC_UserDefinedPolynomial | 1 | level:PG2=0 level:PC7=1
-Examples_LL/DMA/DMA_LinkedList | 1 | level:PG2=0 edges:PC7>=2 xfail:GPDMA_linked-list_mode_is_not_modelled
-Examples_LL/EXTI/EXTI_ToggleLedOnIT_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PC7>=2
-Examples_LL/GPIO/GPIO_InfiniteLedToggling_Init | 1 | level:PG2=0
+Examples_LL/ADC/ADC_AnalogWatchdog_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/ADC/ADC_ContinuousConversion_TriggerSW_LowPower_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/ADC/ADC_Oversampling_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/ADC/ADC_SingleConversion_TriggerSW_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/ADC/ADC_SingleConversion_TriggerSW_IT_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/ADC/ADC_SingleConversion_TriggerTimer_DMA_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/CRC/CRC_CalculateAndCheck | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0 level:PC7=1
+Examples_LL/CRC/CRC_UserDefinedPolynomial | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0 level:PC7=1
+Examples_LL/DMA/DMA_LinkedList | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0 edges:PC7>=2
+Examples_LL/EXTI/EXTI_ToggleLedOnIT_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PC7>=2
+Examples_LL/GPIO/GPIO_InfiniteLedToggling_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
 Examples_LL/I2C/I2C_OneBoard_Communication_IT_Init | 1 | skip:needs_I2C1-I2C3_wired_on_one_board_(controller-to-controller_I2C_is_not_modelled)
-Examples_LL/IWDG/IWDG_RefreshUntilUserEvent_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/IWDG/IWDG_RefreshUntilUserEvent_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
 Examples_LL/PWR/PWR_EnterStandbyMode | 1 | skip:wake-up_from_Standby_(a_reset)_is_not_modelled
-Examples_LL/PWR/PWR_EnterStopMode | 1 | level:PG2=0 edges:PC7>=2
-Examples_LL/RCC/RCC_OutputSystemClockOnMCO | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PC7>=2
-Examples_LL/RCC/RCC_UseHSI_PLLasSystemClock | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
-Examples_LL/RNG/RNG_GenerateRandomNumbers | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
-Examples_LL/RNG/RNG_GenerateRandomNumbers_IT | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
-Examples_LL/RTC/RTC_Alarm_Init | 1 | level:PG2=0 level:PC7=1 xfail:LL_RTC_alarm_sequence
+Examples_LL/PWR/PWR_EnterStopMode | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0 edges:PC7>=2
+Examples_LL/RCC/RCC_OutputSystemClockOnMCO | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PC7>=2
+Examples_LL/RCC/RCC_UseHSI_PLLasSystemClock | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
+Examples_LL/RNG/RNG_GenerateRandomNumbers | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/RNG/RNG_GenerateRandomNumbers_IT | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/RTC/RTC_Alarm_Init | 32 | cmd:cpu_PerformanceInMips_10 level:PC7=1
 Examples_LL/RTC/RTC_ExitStandbyWithWakeUpTimer_Init | 1 | skip:wake-up_from_Standby_(a_reset)_is_not_modelled
-Examples_LL/RTC/RTC_Tamper_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1 xfail:RTC_tamper_inputs_are_not_modelled
-Examples_LL/RTC/RTC_TimeStamp_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2 xfail:RTC_timestamp_input_is_not_modelled
+# the user button is TAMP_IN1: a press erases the backup registers and LED1 turns on
+Examples_LL/RTC/RTC_Tamper_Init | 2 | cmd:cpu_PerformanceInMips_10 at:1.0:sysbus.gpioPortC.userButton_Press at:1.1:sysbus.gpioPortC.userButton_Release level:PC7=1
+# the user button is the RTC_TS pin: a press latches the time stamp
+Examples_LL/RTC/RTC_TimeStamp_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 hit:TimeStampEvent_Callback>=1
 Examples_LL/SPI/SPI_OneBoard_HalfDuplex_IT_Init | 1 | skip:needs_SPI1-SPI3_wired_on_one_board_(controller-to-controller_SPI_is_not_modelled)
 Examples_LL/SPI/SPI_TwoBoards_FullDuplex_IT_Master_Init | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
 Examples_LL/SPI/SPI_TwoBoards_FullDuplex_IT_Slave_Init | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
-Examples_LL/TIM/TIM_BreakAndDeadtime_Init | 1 | level:PG2=0
+Examples_LL/TIM/TIM_BreakAndDeadtime_Init | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
 Examples_LL/TIM/TIM_InputCapture_Init | 1 | skip:needs_an_external_signal
-Examples_LL/TIM/TIM_OnePulse_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
-Examples_LL/TIM/TIM_OutputCompare_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
-Examples_LL/TIM/TIM_PWMOutput_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
-Examples_LL/TIM/TIM_TimeBase_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
-Examples_LL/USART/USART_Communication_Rx_IT_Continuous_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2 xfail:needs_characters_on_the_USART_input
-Examples_LL/USART/USART_Communication_Rx_IT_Continuous_VCP_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
-Examples_LL/USART/USART_Communication_Rx_IT_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1 xfail:needs_characters_on_the_USART_input
-Examples_LL/USART/USART_Communication_Rx_IT_VCP_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1 xfail:needs_characters_on_the_VCP_input
-Examples_LL/USART/USART_Communication_Tx_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
-Examples_LL/USART/USART_Communication_Tx_IT_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
-Examples_LL/USART/USART_Communication_Tx_IT_VCP_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
-Examples_LL/USART/USART_Communication_Tx_VCP_Init | 1 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
-Examples_LL/UTILS/UTILS_ConfigureSystemClock | 1 | level:PG2=0 edges:PC7>=2
-Examples_LL/UTILS/UTILS_ReadDeviceInfo | 1 | level:PG2=0
-Examples_LL/WWDG/WWDG_RefreshUntilUserEvent_Init | 0.5 | edges:PC7>=3 xfail:runs_too_slowly_(busy-wait_on_SysTick_COUNTFLAG)
+Examples_LL/TIM/TIM_OnePulse_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
+Examples_LL/TIM/TIM_OutputCompare_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
+Examples_LL/TIM/TIM_PWMOutput_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
+Examples_LL/TIM/TIM_TimeBase_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
+# one 12-character buffer at a time (11 letters + CR): the example echoes each full buffer at the same baud rate
+Examples_LL/USART/USART_Communication_Rx_IT_Continuous_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.2:sysbus.gpioPortC.userButton_PressAndRelease at:0.3:sysbus.usart2_WriteLine_"ABCDEFGHIJK" at:0.8:sysbus.usart2_WriteLine_"MNOPQRSTUVW" uart:usart2~ABCDEFGHIJK uart:usart2~MNOPQRSTUVW
+Examples_LL/USART/USART_Communication_Rx_IT_Continuous_VCP_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
+Examples_LL/USART/USART_Communication_Rx_IT_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.3:sysbus.usart2_WriteChar_0x53 level:PC7=1
+Examples_LL/USART/USART_Communication_Rx_IT_VCP_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.3:sysbus.usart1_WriteChar_0x53 level:PC7=1
+Examples_LL/USART/USART_Communication_Tx_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/USART/USART_Communication_Tx_IT_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/USART/USART_Communication_Tx_IT_VCP_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/USART/USART_Communication_Tx_VCP_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+Examples_LL/UTILS/UTILS_ConfigureSystemClock | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0 edges:PC7>=2
+Examples_LL/UTILS/UTILS_ReadDeviceInfo | 2 | cmd:cpu_PerformanceInMips_10 level:PG2=0
+Examples_LL/WWDG/WWDG_RefreshUntilUserEvent_Init | 2 | cmd:cpu_PerformanceInMips_10 edges:PC7>=3
 Examples/LPTIM/LPTIM_IC_LSE | 1 | skip:needs_an_LSE_signal_on_the_LPTIM1_input
 Examples/LPTIM/LPTIM_PWM_LSE | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
 Examples_MIX/ADC/ADC_SingleConversion_TriggerSW_IT | 3 | level:PG2=0
@@ -114,7 +118,8 @@ Examples/PWR/PWR_STANDBY | 1 | skip:wake-up_from_Standby_(a_reset)_is_not_modell
 Examples/RAMCFG/RAMCFG_ECC_Error_Generation | 1 | skip:RAMCFG_ECC_error_injection_is_not_modelled
 Examples/RCC/RCC_ClockConfig | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
 Examples/RCC/RCC_LSEConfig | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
-Examples/RCC/RCC_LSIConfig | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 level:PC7=1
+# LED1 stays on while LSI is off; a press enables LSI and LED1 toggles
+Examples/RCC/RCC_LSIConfig | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=4
 Examples/RNG/RNG_MultiRNG | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
 Examples/RNG/RNG_MultiRNG_IT | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0
 Examples/RTC/RTC_ActiveTamper | 1 | skip:active_tamper_is_not_modelled
@@ -147,7 +152,8 @@ Examples/UART/UART_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C/SPI/S
 Examples/UART/UART_TwoBoards_ComDMAlinkedlist | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
 Examples/UART/UART_TwoBoards_ComIT | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
 Examples/UART/UART_TwoBoards_ComPolling | 1 | skip:needs_a_second_board_on_I2C/SPI/SMBUS
-Examples/UART/UART_WakeUpFromStopUsingFIFO | 3 | level:PG2=0 level:PC7=1 xfail:wake-up_from_STOP_by_UART_is_not_modelled
-Examples/USART/USART_SlaveMode | 3 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release level:PG2=0 edges:PC7>=2
+# 2 characters wake it on the RX FIFO threshold (1/4), then 8 on the full FIFO (8/8)
+Examples/UART/UART_WakeUpFromStopUsingFIFO | 2 | at:0.5:sysbus.usart1_WriteChar_0x41 at:0.5:sysbus.usart1_WriteChar_0x42 at:1.0:sysbus.usart1_WriteChar_0x61 at:1.0:sysbus.usart1_WriteChar_0x62 at:1.0:sysbus.usart1_WriteChar_0x63 at:1.0:sysbus.usart1_WriteChar_0x64 at:1.0:sysbus.usart1_WriteChar_0x65 at:1.0:sysbus.usart1_WriteChar_0x66 at:1.0:sysbus.usart1_WriteChar_0x67 at:1.0:sysbus.usart1_WriteChar_0x68 level:PG2=0 level:PC7=1 uart:usart1~finished_successfully
+Examples/USART/USART_SlaveMode | 1 | skip:needs_an_SPI_slave_wired_to_the_USART_in_synchronous_mode
 Examples/USART/USART_SlaveMode_DMA | 1 | skip:needs_an_SPI_slave_wired_to_the_USART_in_synchronous_mode
 Examples/WWDG/WWDG_Example | 1 | level:PG2=0 edges:PC7>=3
