@@ -1,7 +1,7 @@
 # Arduino boards in Renode
 
 This fork runs unmodified Arduino sketches for the 8-bit AVR boards, the Arduino Due, the Uno R4, the SAMD21 boards (Nano 33 IoT, MKR WiFi 1010) and the
-mbed-core Nano RP2040 Connect and Nano 33 BLE, together with models of the
+mbed-core Nano RP2040 Connect, Nano 33 BLE and GIGA R1, and the Zephyr-core UNO Q, together with models of the
 sensors, actuators and displays most often wired to them.
 
 | Board | MCU | Platform | Serial |
@@ -19,6 +19,8 @@ sensors, actuators and displays most often wired to them.
 | Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5; LSM6DS3 IMU (NINA-W102 Wi-Fi not modelled) |
 | Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC on Wire |
 | Arduino Nano RP2040 Connect | RP2040 | `arduino_nano_rp2040_connect.repl` (load the RP2040 boot ROM first) | USB CDC; Serial1: UART0; LSM6DSOX IMU |
+| Arduino GIGA R1 WiFi | STM32H747 (M7) | `arduino_giga_r1.repl` (load the `.hex`; `cpu InitVectorTableOffset 0x08040000`) | USB CDC (not modelled); Serial1: USART1 |
+| Arduino UNO Q | STM32U585 | `arduino_uno_q.repl` (core loader ELF + sketch `.bin-zsk.bin` at 0x08100000; drive PG13 high) | Monitor link to the MPU (not modelled); Serial1: USART1 |
 | Arduino Nano 33 BLE | nRF52840 | `arduino_nano_33_ble.repl` (sketch at 0x10000: `cpu InitVectorTableOffset 0x10000`) | USB CDC (with VBUS: `clock VbusPresent true`); Serial1: UARTE0 |
 
 ARM boards run with Renode's Cortex-M models. `PerformanceInMips` is set so the Arduino cores' calibrated
@@ -29,6 +31,9 @@ Not modelled yet:
 - **Uno R4:** the DAC and the R4 WiFi's LED matrix and ESP32-S3.
 - **SAMD21:** TCC PWM outputs (`analogWrite`), the DAC and the NINA-W102 Wi-Fi/BLE module.
 - **Nano RP2040 Connect:** the NINA-W102, the PDM microphone and the ATECC608A.
+- **GIGA R1:** USB (OTG FS: mbed's STM32 USB stack would need a full DesignWare OTG device model), the Wi-Fi/BLE
+  module, QSPI flash, display and camera connectors.
+- **UNO Q:** the Linux (QRB2210) side, so `Serial`/Monitor and the Bridge, and the LED matrix.
 - **Nano 33 BLE:** the radio (BLE) and the APDS-9960, HTS221 and LPS22HB of the Sense variants.
 
 The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
@@ -48,6 +53,21 @@ nRF52840 USBD that shows firmware the raw requests as the silicon does (`NRF5284
 nRF52840 RTC overflow event (EVENTS_OVRFLW, TRIGOVRFLW: mbed's tickers extend the 24-bit counter with it) and an
 ST LSM6DS-family IMU (`Parts.LSM6DS`: LSM6DSOX, LSM6DSO, LSM6DSL, LSM6DS3). The Nano 33 BLE's SAADC runs from
 3.3 V. On the mbed core, `attachInterrupt` re-creates the pin and drops a pull-up set earlier, as on the board.
+
+The STM32 boards needed:
+- **GPIO pull resistors** in `STM32_GPIOPort`: an input that nothing drives reads its PUPDR pull, and `Release`
+  stops an external drive.
+- **LPTIM kernel clocks** in `STM32H7_RCC`: LSE or LSI for LPTIM1/2/3-5, so mbed's low-power ticker on LPTIM4
+  runs at 32 kHz. In `STM32L0_LpTimer`, CMPOK/ARROK are set two kernel clocks after the write, as on the chip;
+  mbed rewrites CMP from the CMPOK interrupt, so an immediate flag re-entered the handler forever.
+- **The GIGA's 16 MHz HSE** in its board file, so PLL1 gives the 480 MHz mbed sets up.
+- **An `STM32U5_ADC`** for the U585's ADC1: 14/12/10/8-bit RES, the LDORDY flag Zephyr waits for, PCSEL.
+- **Upstream `STM32_RNG` and `PicoSoC_SimpleUART`** restored: the H7/F4/F7 and PicoSoC platforms did not load
+  without them.
+
+Load the GIGA's `.hex`: Renode's `LoadELF` zero-fills the ELF's empty segments at their load addresses, which lie
+inside the flash copy of `.data`. On the UNO Q, `Serial` is the Arduino Router link to the MPU (LPUART1); tests
+print on `Serial1` (USART1, D0/D1), also the Zephyr console.
 
 ## CPU
 

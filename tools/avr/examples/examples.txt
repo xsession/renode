@@ -166,3 +166,7 @@ nano33ble | ex:01.Basics/Blink | 3.0 | toggles:13>=2
 nano33ble | local:selftest | 2.0 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=2 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.39:2=1 input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0
 nano33ble | local:usbserial | 2.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:2.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
 nano33ble | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E
+giga | ex:01.Basics/Blink | 3.0 | toggles:87>=2
+giga | local:selftest | 2.0 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=2 uart:micros=2 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.39:2=1 input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0
+unoq | ex:01.Basics/Blink | 3.0 | toggles:50>=2
+unoq | local:selftest | 2.5 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=250 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.39:2=1 input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0

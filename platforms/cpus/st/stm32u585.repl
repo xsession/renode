@@ -244,7 +244,8 @@ crc: CRC.STM32_CRC @ sysbus 0x40023000
 rng: STM32.STM32_RNG @ sysbus 0x420C0800
     IRQ -> nvic@94
 
-adc1: Analog.STM32L5_ADC @ sysbus 0x42028000
+// 14-bit ADC1 (RES 14/12/10/8 bits, voltage regulator with LDORDY, calibration, PCSEL)
+adc1: Analog.STM32U5_ADC @ sysbus 0x42028000
     referenceVoltage: 3.3
     externalEventFrequency: 1000
     -> nvic@37

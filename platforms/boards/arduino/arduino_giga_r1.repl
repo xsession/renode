@@ -1,0 +1,30 @@
+// Arduino GIGA R1 WiFi: STM32H747XI, the Arduino mbed core running on the Cortex-M7. The sketch is linked after the
+// bootloader: start it with `cpu InitVectorTableOffset 0x08040000`. Serial is USB CDC on the OTG FS port (not
+// modelled yet); Serial1 is USART1 on D1/D0 (PA9/PB7). The RGB LED (LEDR PI12, LEDG PJ13 = LED_BUILTIN, LEDB PE3) is
+// active low. The Murata 1DX Wi-Fi/BLE module, the QSPI flash, the SDRAM contents and the camera/display
+// connectors are not modelled.
+
+using "platforms/cpus/stm32h747.repl"
+
+// 16 MHz crystal (HSE): PLL1 gives the 480 MHz system clock and the 240 MHz timer clock mbed programs for
+rcc:
+    hseFrequency: 16000000
+
+led_red: Miscellaneous.LED @ gpioPortI 12
+    invert: true
+
+led_green: Miscellaneous.LED @ gpioPortJ 13
+    invert: true
+
+led_blue: Miscellaneous.LED @ gpioPortE 3
+    invert: true
+
+gpioPortI:
+    12 -> led_red@0
+
+gpioPortJ:
+    13 -> led_green@0
+
+gpioPortE:
+    3 -> led_blue@0
+

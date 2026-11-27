@@ -89,6 +89,18 @@ BOARDS = {
                       variant="ARDUINO_NANO33BLE", core="mbed_nano", family="nrf", uarts=["uart0"], adc="saadc",
                       usbdev="usbd", defines="-DSELFTEST_SERIAL1", init=["cpu InitVectorTableOffset 0x10000"],
                       usbinit=["clock VbusPresent true"]),
+    # STM32H747 (Arduino mbed core on the M7): gpioPortA..K; the sketch is linked after the bootloader at 0x08040000
+    "giga": dict(fqbn="arduino:mbed_giga:giga", repl="platforms/boards/arduino/arduino_giga_r1.repl", variant="GIGA",
+                 core="mbed_giga", family="stm32", uarts=["usart1"], adc="adcM1S2", defines="-DSELFTEST_SERIAL1",
+                 init=["cpu InitVectorTableOffset 0x08040000"],
+                 # the ELF's empty segments have load addresses inside .data's flash image, and LoadELF would zero it
+                 image="hex"),
+    # STM32U585 (Arduino Zephyr core): the core's loader runs the sketch from the user_sketch partition
+    "unoq": dict(fqbn="arduino:zephyr:unoq", options="link_mode=static", repl="platforms/boards/arduino/arduino_uno_q.repl",
+                 variant="arduino_uno_q_stm32u585xx", core="zephyr", family="stm32", uarts=["usart1"], adc="adc1",
+                 defines="-DSELFTEST_SERIAL1",   # Serial is the Router "Monitor" link to the MPU (LPUART1); Serial1 is D0/D1
+                 preload="{core}/firmwares/zephyr-arduino_uno_q_stm32u585xx.elf", image="zsk", load_address=0x08100000,
+                 init=["gpioPortG OnGPIO 13 true"]),     # the MPU's "booted" line: the loader then starts the sketch
 }
 
 # RA4M1 GPIO pins per port (the platform's numberOfConnections)
@@ -133,14 +145,19 @@ def ra_pins(variant):
     return [(int(m.group(1)), int(m.group(2))) for m in re.finditer(r"\{\s*BSP_IO_PORT_(\d+)_PIN_(\d+)\s*,", text)]
 
 
-def mbed_pins(variant):
+def mbed_pins(variant, core="mbed_nano"):
     """mbed variant.cpp g_APinDescription: Arduino pin -> (port, pin): ("bank0", GPIO) on the RP2040, (0 or 1, pin) on
     the nRF52840 (P0_13)."""
-    text = open(os.path.join(core_dir("mbed_nano"), "variants", variant, "variant.cpp")).read()
+    text = open(os.path.join(core_dir(core), "variants", variant, "variant.cpp")).read()
     body = text[text.index("g_APinDescription[]"):]
     out = []
-    for m in re.finditer(r"\{\s*(?:p(\d+)|P(\d)_(\d+))\s*,", body):
-        out.append(("bank0", int(m.group(1))) if m.group(1) else (m.group(2), int(m.group(3))))
+    for m in re.finditer(r"\{\s*(?:p(\d+)|P([0-9A-K])_(\d+)(C?))\s*,", body):
+        if m.group(1):
+            out.append(("bank0", int(m.group(1))))
+        elif m.group(4):
+            out.append((None, None))    # STM32H7 analog-only pads (PA_0C ...)
+        else:
+            out.append((m.group(2), int(m.group(3))))
     return out
 
 
@@ -148,10 +165,23 @@ def mbed_pins(variant):
 NRF_AIN = {2: 0, 3: 1, 4: 2, 5: 3, 28: 4, 29: 5, 30: 6, 31: 7}
 
 
+def zephyr_dts(variant):
+    """The Zephyr core's device tree of a variant's loader (firmwares/zephyr-<variant>.dts)."""
+    return open(os.path.join(core_dir("zephyr"), "firmwares", "zephyr-%s.dts" % variant)).read()
+
+
+def zephyr_pins(variant):
+    """Arduino pin -> (port letter, pin) from the zephyr,user digital-pin-gpios list."""
+    m = re.search(r"digital-pin-gpios\s*=(.*?);", zephyr_dts(variant), re.S)
+    return [(g.upper(), int(n, 16)) for g, n in re.findall(r"&gpio([a-z])\s+(0x[0-9a-f]+)", m.group(1))]
+
+
 def pin_map(variant, core="avr"):
     """Arduino pin -> (port letter, bit) from the core's pins_arduino.h (or variant.cpp on SAM and Renesas)."""
-    if core == "mbed_nano":
-        return dict(enumerate(mbed_pins(variant)))
+    if core == "zephyr":
+        return dict(enumerate(zephyr_pins(variant)))
+    if core in ("mbed_nano", "mbed_giga"):
+        return {i: p for i, p in enumerate(mbed_pins(variant, core)) if p[0] is not None}
     if core == "renesas_uno":
         return {i: (str(p), b) for i, (p, b) in enumerate(ra_pins(variant)) if p < len(RA_PORT_PINS) and b < RA_PORT_PINS[p]}
     if core == "samd":
@@ -192,6 +222,14 @@ def pin_map(variant, core="avr"):
 def adc_channel(board, analog_pin):
     """ADC channel of analog pin An (megaAVR boards map A0.. to AIN channels)."""
     b = BOARDS[board]
+    if b.get("core") == "zephyr":
+        # zephyr,user io-channels: <&adc1 n> per analog pin
+        m = re.search(r"zephyr,user.*?io-channels\s*=(.*?);", zephyr_dts(b["variant"]), re.S)
+        return [int(c, 16) for c in re.findall(r"&adc\d\s+(0x[0-9a-f]+)", m.group(1))][analog_pin]
+    if b.get("core") == "mbed_giga":
+        # g_AAnalogPinDescription comments name the ADC input: "// A0 ADC1_INP4"
+        text = open(os.path.join(core_dir("mbed_giga"), "variants", b["variant"], "variant.cpp")).read()
+        return [int(m.group(1)) for m in re.finditer(r"//\s*A\d+\s+ADC1_INP(\d+)", text)][analog_pin]
     if b.get("core") == "mbed_nano":
         port, pin = mbed_pins(b["variant"])[14 + analog_pin]
         return pin - 26 if port == "bank0" else NRF_AIN[pin]    # RP2040: A0 = GPIO26 = ADC0
@@ -219,7 +257,8 @@ def adc_channel(board, analog_pin):
 
 def port_name(family, p):
     """The platform's GPIO port peripheral for port p."""
-    return {"sam": "pio%s" % p.upper(), "samd": "gpio_%s" % p, "rp2040": "io_bank0", "nrf": "gpio%s" % p}.get(family, "port%s" % p)
+    return {"sam": "pio%s" % p.upper(), "samd": "gpio_%s" % p, "rp2040": "io_bank0", "nrf": "gpio%s" % p,
+            "stm32": "gpioPort%s" % p}.get(family, "port%s" % p)
 
 
 def sketch_path(spec):
@@ -244,13 +283,19 @@ def sketch_path(spec):
 def build(board, spec):
     src = sketch_path(spec)
     out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
-    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra", "samd", "rp2040", "nrf") else "*.hex"
+    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra", "samd", "rp2040", "nrf", "stm32") else "*.hex"
+    if BOARDS[board].get("image") == "hex":
+        pattern = "*.ino.hex"
+    if BOARDS[board].get("image") == "zsk":
+        pattern = "*.ino.bin-zsk.bin"
     hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     newest = max(os.path.getmtime(f) for f in glob.glob(os.path.join(src, "*")) if os.path.isfile(f))
     if hexes and not os.environ.get("AVR_REBUILD") and os.path.getmtime(hexes[0]) > newest:
         return hexes[0], None
     os.makedirs(out, exist_ok=True)
     cmd = ["arduino-cli", "compile", "--fqbn", BOARDS[board]["fqbn"], "--output-dir", out, src]
+    if BOARDS[board].get("options"):
+        cmd[2:2] = ["--board-options", BOARDS[board]["options"]]
     if BOARDS[board].get("defines"):
         cmd[2:2] = ["--build-property", "compiler.cpp.extra_flags=" + BOARDS[board]["defines"]]
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -287,7 +332,7 @@ def run(board, spec, seconds, items, pins):
         seen.add((p, bit))
         byport.setdefault(p, []).append((bit, d))
     family = b.get("family", "avr")
-    sam = family in ("sam", "ra", "samd", "rp2040", "nrf")
+    sam = family in ("sam", "ra", "samd", "rp2040", "nrf", "stm32")
     for p, lst in sorted(byport.items()):
         repl.append(port_name(family, p) + ":")
         for bit, d in sorted(lst):
@@ -305,8 +350,11 @@ def run(board, spec, seconds, items, pins):
              "machine LoadPlatformDescription @%s" % b["repl"],
              "machine LoadPlatformDescription @%s" % extra]
     if b.get("preload"):
-        lines.append("sysbus LoadELF @%s" % b["preload"])
-    lines += [("sysbus LoadELF @%s" if hexfile.endswith(".elf") else "sysbus LoadHEX @%s") % hexfile]
+        lines.append("sysbus LoadELF @%s" % b["preload"].format(core=core_dir(b.get("core", "avr"))))
+    if hexfile.endswith(".bin"):
+        lines.append("sysbus LoadBinary @%s 0x%x" % (hexfile, b["load_address"]))
+    else:
+        lines.append(("sysbus LoadELF @%s" if hexfile.endswith(".elf") else "sysbus LoadHEX @%s") % hexfile)
     lines += b.get("init", [])
     for u, f in zip(b["uarts"], uart_files):
         lines.append("%s CreateFileBackend @%s true" % (u, f))
@@ -319,7 +367,7 @@ def run(board, spec, seconds, items, pins):
     for x in items:
         if x.startswith("adc:"):
             ch, v = x[4:].split("=")
-            if b.get("family") == "sam":
+            if b.get("family") in ("sam", "stm32"):
                 lines.append("%s SetVoltage %d %d" % (b.get("adc", "adc"), int(float(v) * 1e6), adc_channel(board, int(ch))))
             elif b.get("family") == "nrf":
                 lines.append("%s SetInputVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
@@ -346,7 +394,7 @@ def run(board, spec, seconds, items, pins):
             _, t, assign = x.split(":", 2)
             d, level = assign.split("=")
             p, bit = pins[int(d)]
-            if b.get("family") in ("sam", "ra", "samd", "rp2040", "nrf"):
+            if b.get("family") in ("sam", "ra", "samd", "rp2040", "nrf", "stm32"):
                 port = port_name(b.get("family"), p)
                 cmd = "%s OnGPIO %d %s" % (port, bit, "false" if level in ("0", "z") else "true")
             else:

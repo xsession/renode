@@ -1,0 +1,38 @@
+// Arduino UNO Q, STM32U585 side (the Qualcomm QRB2210 Linux side is not modelled). The Arduino Zephyr core runs a
+// loader at 0x08000000 (firmwares/zephyr-arduino_uno_q_stm32u585xx.elf in the core) which starts the sketch from
+// the user_sketch partition at 0x08100000 (the sketch's .bin-zsk.bin, built with link_mode=static). Serial is
+// the Arduino Router (Monitor) link to the MPU on LPUART1; Serial1 is USART1 on D0/D1 (PB7/PB6), also the Zephyr
+// console. LED3 (PH10 red = LED_BUILTIN, PH11 green, PH12 blue) and LED4 (PH13-PH15) are active
+// low. The LED matrix, the bridge to the MPU and the Qwiic connector's parts are not modelled.
+//
+// After a short pause the loader reads PG15 (pull-up; low keeps it in the boot animation) and PG13 (pull-down; it
+// plays the boot animation until the MPU drives it high). Drive PG13 high to let it start the sketch:
+//     gpioPortG OnGPIO 13 true
+
+using "platforms/cpus/st/stm32u585.repl"
+
+led3_red: Miscellaneous.LED @ gpioPortH 10
+    invert: true
+
+led3_green: Miscellaneous.LED @ gpioPortH 11
+    invert: true
+
+led3_blue: Miscellaneous.LED @ gpioPortH 12
+    invert: true
+
+led4_red: Miscellaneous.LED @ gpioPortH 13
+    invert: true
+
+led4_green: Miscellaneous.LED @ gpioPortH 14
+    invert: true
+
+led4_blue: Miscellaneous.LED @ gpioPortH 15
+    invert: true
+
+gpioPortH:
+    10 -> led3_red@0
+    11 -> led3_green@0
+    12 -> led3_blue@0
+    13 -> led4_red@0
+    14 -> led4_green@0
+    15 -> led4_blue@0
