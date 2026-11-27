@@ -78,7 +78,17 @@ BOARDS = {
     "mkr1010": dict(fqbn="arduino:samd:mkrwifi1010", repl="platforms/boards/arduino/arduino_mkr_wifi_1010.repl", variant="mkrwifi1010",
                     core="samd", family="samd", uarts=["sercom5"], adc="adc", defines="-DSELFTEST_SERIAL1"),
     "r4minima": dict(fqbn="arduino:renesas_uno:minima", repl="platforms/boards/arduino/arduino_uno_r4_minima.repl", variant="MINIMA",
-                     core="renesas_uno", family="ra", uarts=["sci2"], adc="adc14"),
+                     core="renesas_uno", family="ra", uarts=["sci2"], adc="adc14", usbdev="usbfs",
+                     defines="-DSELFTEST_SERIAL1"),
+    # RP2040 (Arduino mbed core): io_bank0 pins, the behavioural boot ROM is loaded before the sketch; Serial is USB
+    "rp2040connect": dict(fqbn="arduino:mbed_nano:nanorp2040connect", repl="platforms/boards/arduino/arduino_nano_rp2040_connect.repl",
+                          variant="NANO_RP2040_CONNECT", core="mbed_nano", family="rp2040", uarts=["uart0"], adc="adc",
+                          usbdev="usbctrl", defines="-DSELFTEST_SERIAL1", preload="tools/rp2040/bootrom/rp2040_bootrom.elf"),
+    # nRF52840 (Arduino mbed core): gpio0/gpio1; the sketch is linked after the bootloader at 0x10000; Serial is USB
+    "nano33ble": dict(fqbn="arduino:mbed_nano:nano33ble", repl="platforms/boards/arduino/arduino_nano_33_ble.repl",
+                      variant="ARDUINO_NANO33BLE", core="mbed_nano", family="nrf", uarts=["uart0"], adc="saadc",
+                      usbdev="usbd", defines="-DSELFTEST_SERIAL1", init=["cpu InitVectorTableOffset 0x10000"],
+                      usbinit=["clock VbusPresent true"]),
 }
 
 # RA4M1 GPIO pins per port (the platform's numberOfConnections)
@@ -123,8 +133,25 @@ def ra_pins(variant):
     return [(int(m.group(1)), int(m.group(2))) for m in re.finditer(r"\{\s*BSP_IO_PORT_(\d+)_PIN_(\d+)\s*,", text)]
 
 
+def mbed_pins(variant):
+    """mbed variant.cpp g_APinDescription: Arduino pin -> (port, pin): ("bank0", GPIO) on the RP2040, (0 or 1, pin) on
+    the nRF52840 (P0_13)."""
+    text = open(os.path.join(core_dir("mbed_nano"), "variants", variant, "variant.cpp")).read()
+    body = text[text.index("g_APinDescription[]"):]
+    out = []
+    for m in re.finditer(r"\{\s*(?:p(\d+)|P(\d)_(\d+))\s*,", body):
+        out.append(("bank0", int(m.group(1))) if m.group(1) else (m.group(2), int(m.group(3))))
+    return out
+
+
+# nRF52840 analog input of each P0 pin (AINn)
+NRF_AIN = {2: 0, 3: 1, 4: 2, 5: 3, 28: 4, 29: 5, 30: 6, 31: 7}
+
+
 def pin_map(variant, core="avr"):
     """Arduino pin -> (port letter, bit) from the core's pins_arduino.h (or variant.cpp on SAM and Renesas)."""
+    if core == "mbed_nano":
+        return dict(enumerate(mbed_pins(variant)))
     if core == "renesas_uno":
         return {i: (str(p), b) for i, (p, b) in enumerate(ra_pins(variant)) if p < len(RA_PORT_PINS) and b < RA_PORT_PINS[p]}
     if core == "samd":
@@ -165,6 +192,9 @@ def pin_map(variant, core="avr"):
 def adc_channel(board, analog_pin):
     """ADC channel of analog pin An (megaAVR boards map A0.. to AIN channels)."""
     b = BOARDS[board]
+    if b.get("core") == "mbed_nano":
+        port, pin = mbed_pins(b["variant"])[14 + analog_pin]
+        return pin - 26 if port == "bank0" else NRF_AIN[pin]    # RP2040: A0 = GPIO26 = ADC0
     if b.get("core") == "samd":
         text = open(os.path.join(core_dir("samd"), "variants", b["variant"], "variant.h")).read()
         a0 = re.search(r"#define\s+PIN_A0\s+\((\d+)u?l?\)", text)
@@ -185,6 +215,11 @@ def adc_channel(board, analog_pin):
     body = re.sub(r"//[^\n]*", "", m.group(1))
     chans = [int(x.strip()) for x in body.split(",") if x.strip()]
     return chans[analog_pin]
+
+
+def port_name(family, p):
+    """The platform's GPIO port peripheral for port p."""
+    return {"sam": "pio%s" % p.upper(), "samd": "gpio_%s" % p, "rp2040": "io_bank0", "nrf": "gpio%s" % p}.get(family, "port%s" % p)
 
 
 def sketch_path(spec):
@@ -209,7 +244,7 @@ def sketch_path(spec):
 def build(board, spec):
     src = sketch_path(spec)
     out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
-    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra", "samd") else "*.hex"
+    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra", "samd", "rp2040", "nrf") else "*.hex"
     hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     newest = max(os.path.getmtime(f) for f in glob.glob(os.path.join(src, "*")) if os.path.isfile(f))
     if hexes and not os.environ.get("AVR_REBUILD") and os.path.getmtime(hexes[0]) > newest:
@@ -252,9 +287,9 @@ def run(board, spec, seconds, items, pins):
         seen.add((p, bit))
         byport.setdefault(p, []).append((bit, d))
     family = b.get("family", "avr")
-    sam = family in ("sam", "ra", "samd")
+    sam = family in ("sam", "ra", "samd", "rp2040", "nrf")
     for p, lst in sorted(byport.items()):
-        repl.append(("pio%s:" % p.upper()) if family == "sam" else ("gpio_%s:" % p) if family == "samd" else ("port%s:" % p))
+        repl.append(port_name(family, p) + ":")
         for bit, d in sorted(lst):
             # AVR ports: the bus view (follows outputs, high when released); SAM PIO: the output level
             repl.append("    %d -> pins@%d" % (bit if sam else 8 + bit, d))
@@ -268,21 +303,27 @@ def run(board, spec, seconds, items, pins):
     open(extra, "w").write("\n".join(repl) + "\n")
     lines = ['mach create "%s"' % board,
              "machine LoadPlatformDescription @%s" % b["repl"],
-             "machine LoadPlatformDescription @%s" % extra,
-             ("sysbus LoadELF @%s" if hexfile.endswith(".elf") else "sysbus LoadHEX @%s") % hexfile]
+             "machine LoadPlatformDescription @%s" % extra]
+    if b.get("preload"):
+        lines.append("sysbus LoadELF @%s" % b["preload"])
+    lines += [("sysbus LoadELF @%s" if hexfile.endswith(".elf") else "sysbus LoadHEX @%s") % hexfile]
+    lines += b.get("init", [])
     for u, f in zip(b["uarts"], uart_files):
         lines.append("%s CreateFileBackend @%s true" % (u, f))
     if "usbhost" in items:
         repl.append("usbhost: Concerto.Concerto_USBTestHost @ sysbus")
         open(extra, "w").write("\n".join(repl) + "\n")
-        lines.append("usbhost Attach sysbus.usb")
+        lines += BOARDS[board].get("usbinit", [])     # e.g. VBUS present for the nRF52840's POWER
+        lines.append("usbhost Attach sysbus.%s" % BOARDS[board].get("usbdev", "usb"))
     timed = []
     for x in items:
         if x.startswith("adc:"):
             ch, v = x[4:].split("=")
             if b.get("family") == "sam":
                 lines.append("%s SetVoltage %d %d" % (b.get("adc", "adc"), int(float(v) * 1e6), adc_channel(board, int(ch))))
-            elif b.get("family") in ("ra", "samd"):
+            elif b.get("family") == "nrf":
+                lines.append("%s SetInputVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
+            elif b.get("family") in ("ra", "samd", "rp2040"):
                 lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
             else:
                 lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
@@ -305,8 +346,8 @@ def run(board, spec, seconds, items, pins):
             _, t, assign = x.split(":", 2)
             d, level = assign.split("=")
             p, bit = pins[int(d)]
-            if b.get("family") in ("sam", "ra", "samd"):
-                port = ("pio%s" % p.upper()) if b.get("family") == "sam" else ("gpio_%s" % p) if b.get("family") == "samd" else ("port%s" % p)
+            if b.get("family") in ("sam", "ra", "samd", "rp2040", "nrf"):
+                port = port_name(b.get("family"), p)
                 cmd = "%s OnGPIO %d %s" % (port, bit, "false" if level in ("0", "z") else "true")
             else:
                 cmd = "port%s ReleaseInput %d" % (p, bit) if level == "z" else "port%s SetInput %d %s" % (p, bit, "true" if level == "1" else "false")

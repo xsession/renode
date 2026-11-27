@@ -27,7 +27,7 @@ into reset.
 | DMA | 0x50000000 | `RP2040_DMA` | 12 channels with all alias layouts, chaining, null trigger / IRQ_QUIET, ring buffers, byte swap, 4 pacing timers, MULTI_CHAN_TRIGGER, abort, sniffer (CRC-32 and reversed, CRC-16-CCITT and reversed, XOR, sum, output reverse/invert), DREQs from every peripheral | bus priority and transfer timing (a paced channel moves each item as soon as its DREQ allows) |
 | PIO0/1 | 0x50200000, 0x50300000 | `RP2040_PIO` | all instructions, side-set with optional enable and pindirs, delays, wrap, autopush/autopull, FIFO join, EXEC via OUT/MOV/INSTR, IRQ flags with relative indices, STATUS, interrupts, DREQs; exact timing among the block's machines and against pin edges (the machines catch up to each edge's time before it lands), CPU accesses catch up to the synchronised virtual time, otherwise every `TickMicroseconds` (10 µs) | input synchronisers (INPUT_SYNC_BYPASS is ignored) |
 | SIO | 0xD0000000 | `RP2040_SIO` | per-core CPUID, GPIO registers, FIFOs with IRQs, 32 spinlocks, hardware divider (results at once), both interpolators (shift/mask/sign, cross, add raw, force MSB, blend, clamp) | GPIO_HI (QSPI) pins |
-| USB | 0x50100000 | DPRAM + registers | storage only | the USB device/host controller |
+| USB | 0x50100000, 0x50110000 | `RP2040_USB` + DPRAM memory | device mode: SETUP, buffer control (single and double buffered), BUFF_STATUS, bus reset, SOF, interrupts | host mode; the controller sees buffers the firmware armed only when the host polls (every 1 ms SOF) |
 
 ## pico-examples
 

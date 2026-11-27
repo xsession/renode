@@ -1,6 +1,7 @@
 # Arduino boards in Renode
 
-This fork runs unmodified Arduino sketches for the 8-bit AVR boards, the Arduino Due, the Uno R4 and the SAMD21 boards (Nano 33 IoT, MKR WiFi 1010), together with models of the
+This fork runs unmodified Arduino sketches for the 8-bit AVR boards, the Arduino Due, the Uno R4, the SAMD21 boards (Nano 33 IoT, MKR WiFi 1010) and the
+mbed-core Nano RP2040 Connect and Nano 33 BLE, together with models of the
 sensors, actuators and displays most often wired to them.
 
 | Board | MCU | Platform | Serial |
@@ -14,20 +15,25 @@ sensors, actuators and displays most often wired to them.
 | Arduino Uno WiFi Rev2 | ATmega4809 | `arduino_uno_wifi_rev2.repl` | USART3 (Wi-Fi module not modelled) |
 | Arduino Due | SAM3X8E | `arduino_due.repl` | UART (programming port); Serial1-3: USART0/1/3 |
 | Arduino Uno R4 WiFi | RA4M1 | `arduino_uno_r4_wifi.repl` | SCI9 (to the ESP32-S3 bridge); Serial1: SCI2 |
-| Arduino Uno R4 Minima | RA4M1 | `arduino_uno_r4_minima.repl` | USB CDC (not modelled); Serial1: SCI2 |
-| Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5 (NINA-W102 Wi-Fi not modelled) |
+| Arduino Uno R4 Minima | RA4M1 | `arduino_uno_r4_minima.repl` | USB CDC; Serial1: SCI2 |
+| Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5; LSM6DS3 IMU (NINA-W102 Wi-Fi not modelled) |
 | Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC on Wire |
+| Arduino Nano RP2040 Connect | RP2040 | `arduino_nano_rp2040_connect.repl` (load the RP2040 boot ROM first) | USB CDC; Serial1: UART0; LSM6DSOX IMU |
+| Arduino Nano 33 BLE | nRF52840 | `arduino_nano_33_ble.repl` (sketch at 0x10000: `cpu InitVectorTableOffset 0x10000`) | USB CDC (with VBUS: `clock VbusPresent true`); Serial1: UARTE0 |
 
 ARM boards run with Renode's Cortex-M models. `PerformanceInMips` is set so the Arduino cores' calibrated
 delay loops come out exact: 56 MIPS for the 84 MHz SAM3X, 24 for the 48 MHz RA4M1, 36 for the 48 MHz SAMD21.
 
 Not modelled yet:
 - **Due:** the PWM controller and TC waveform outputs (`analogWrite` on PWM pins), native USB (`SerialUSB`) and the DAC.
-- **Uno R4:** USBFS (Serial on the Minima), the DAC and the R4 WiFi's LED matrix and ESP32-S3.
+- **Uno R4:** the DAC and the R4 WiFi's LED matrix and ESP32-S3.
 - **SAMD21:** TCC PWM outputs (`analogWrite`), the DAC and the NINA-W102 Wi-Fi/BLE module.
+- **Nano RP2040 Connect:** the NINA-W102, the PDM microphone and the ATECC608A.
+- **Nano 33 BLE:** the radio (BLE) and the APDS-9960, HTS221 and LPS22HB of the Sense variants.
 
 The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
-status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`). Pull-ups were added to `SAM4S_PIO` (PUER/PUDR/PUSR) and to
+status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`) and the USBFS device controller (`RenesasRA_USBFS`, the
+Minima's `Serial`; SET_ADDRESS is answered by the hardware as on the chip). Pull-ups were added to `SAM4S_PIO` (PUER/PUDR/PUSR) and to
 `RenesasRA_GPIO` (PFS.PCR).
 
 The SAMD21 support adds the ADC (`SAMD21_ADC`), the external interrupt controller (`SAMD21_EIC`), the USB device
@@ -35,6 +41,13 @@ controller (`SAMD21_USB`, used for `Serial`) and the BQ24195 PMIC. `SAMD21_GPIO`
 an input-change event, and `SAMD21_I2C` reports STATUS.BUSSTATE. Data IN endpoints that the host has
 opened complete at once and queue their packets for the host, because the Arduino core's USB interrupt clears
 the transfer-complete flag that `send()` waits for.
+
+The mbed-core boards add the RP2040 USB device controller (`RP2040_USB`, behind `usbctrl` in `rp2040.repl`), an
+nRF52840 USBD that shows firmware the raw requests as the silicon does (`NRF52840_USBD`, now `usbd` in
+`nrf52840.repl`; ENABLE switches the POWER model's USB regulator, so USBPWRRDY follows it as on the chip), the
+nRF52840 RTC overflow event (EVENTS_OVRFLW, TRIGOVRFLW: mbed's tickers extend the 24-bit counter with it) and an
+ST LSM6DS-family IMU (`Parts.LSM6DS`: LSM6DSOX, LSM6DSO, LSM6DSL, LSM6DS3). The Nano 33 BLE's SAADC runs from
+3.3 V. On the mbed core, `attachInterrupt` re-creates the pin and drops a pull-up set earlier, as on the board.
 
 ## CPU
 
@@ -89,7 +102,7 @@ input, and time their signals in exact virtual time. Ready-made wiring snippets 
 
 | Kind | Models |
 |---|---|
-| Sensors | DHT11/DHT22, DS18B20 (1-Wire with ROM search), HC-SR04 / PING))), BME280/BMP280 (real trimming and compensation), MPU-6050, BH1750, INA219, SHT31, QMC5883L, HMC5883L, VL53L0X, MAX30102, HX711, MFRC522 with a MIFARE Classic card, IR receiver (NEC), KY-040 encoder, analog modules (potentiometer, joystick, LDR, soil, MQ-2, sound, LM35, TMP36), digital modules (PIR, button, tilt, obstacle) |
+| Sensors | DHT11/DHT22, DS18B20 (1-Wire with ROM search), HC-SR04 / PING))), BME280/BMP280 (real trimming and compensation), MPU-6050, LSM6DSOX/LSM6DS3/LSM6DSL, BH1750, INA219, SHT31, QMC5883L, HMC5883L, VL53L0X, MAX30102, HX711, MFRC522 with a MIFARE Classic card, IR receiver (NEC), KY-040 encoder, analog modules (potentiometer, joystick, LDR, soil, MQ-2, sound, LM35, TMP36), digital modules (PIR, button, tilt, obstacle) |
 | Actuators | servo, relay/MOSFET, buzzer (note log), WS2812 strip, 28BYJ-48 + ULN2003, STEP/DIR driver (A4988, DRV8825, TMC2208), H-bridge with DC motor (L298N, L293D, TB6612FNG), PCA9685, DFPlayer Mini, 74HC595 |
 | Displays | HD44780 (parallel and PCF8574 backpack), SSD1306, ILI9341/ST7735/ST7789 (MIPI DCS), TM1637, MAX7219 |
 | Helpers | `PinUART` (a UART on GPIO lines, e.g. for SoftwareSerial devices), `PartTime`, `PinWaveform` |
@@ -109,7 +122,7 @@ The spec is `examples.txt`, where each line is `board | sketch | seconds | check
 - the IDE's built-in examples;
 - the core libraries;
 - the usual library for every part above;
-- USB CDC on the 32U4 and SAMD21 boards, through `Concerto_USBTestHost`;
+- USB CDC on the 32U4, SAMD21, Uno R4 Minima, Nano RP2040 Connect and Nano 33 BLE boards, through `Concerto_USBTestHost`;
 - the megaAVR boards.
 
 Sketches are built from the installed cores and libraries, which are LGPL, so no binaries are committed.

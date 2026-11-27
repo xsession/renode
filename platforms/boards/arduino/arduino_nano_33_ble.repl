@@ -1,5 +1,9 @@
 using "platforms/cpus/nordic/nrf52840.repl"
 
+// the board runs at 3.3 V (VDD is the SAADC's VDD/4 reference, which analogRead uses)
+saadc:
+    Vdd: 3.3
+
 gpio0:                // PinName in ArduinoIDE
     23 -> camera@0    // D7
     24 -> led_red@0   // LED_RED

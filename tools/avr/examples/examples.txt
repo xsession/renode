@@ -153,3 +153,16 @@ mkr1010  | local:selftest | 3 | adc:0=1.65 uart:A0=512 uart:delay250_millis=250 
 iot33    | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E
 iot33    | local:usbserial | 1.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:1.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
 mkr1010  | local:usbserial | 1.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK
+r4minima | local:selftest | 1.3 | adc:0=2.5 adc:1=1.0 uart:A0=512 uart:A1=204 uart:delay250_millis=250 uart:float=6.2832 uart:pullup7=1 uart:SELFTEST_DONE uart:int0Count=3 at:0.6:port1_OnGPIO_5_false at:0.61:port1_OnGPIO_5_true at:0.62:port1_OnGPIO_5_false at:0.63:port1_OnGPIO_5_true at:0.64:port1_OnGPIO_5_false
+r4minima | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E
+r4minima | local:usbserial | 1.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:1.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
+rp2040connect | ex:01.Basics/Blink | 2.6 | toggles:13>=2
+rp2040connect | local:selftest | 2.0 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=24 input:1.39:2=1 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0
+rp2040connect | local:usbserial | 2.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:2.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
+rp2040connect | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E
+rp2040connect | local:imu_lsm6ds | 1.5 | setup:sysbus.i2c0.imu_GyroZ_10 setup:sysbus.i2c0.imu_AccelX_-0.5 uart:who=6C uart:status=7 uart:temp=0 uart:gz=1143 uart:ax=-8197 uart:az=16393 uart:IMU_DONE
+iot33    | local:imu_lsm6ds | 1.5 | setup:sysbus.sercom4.imu_Temperature_26 uart:who=69 uart:temp=16 uart:az=16393 uart:IMU_DONE
+nano33ble | ex:01.Basics/Blink | 3.0 | toggles:13>=2
+nano33ble | local:selftest | 2.0 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=2 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.39:2=1 input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0
+nano33ble | local:usbserial | 2.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:2.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
+nano33ble | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E

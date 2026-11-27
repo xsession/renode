@@ -146,8 +146,10 @@ rtc2: Timers.NRF52840_RTC @ sysbus 0x40024000
 i2s: Sound.NRF52840_I2S @ sysbus 0x40025000
     -> nvic@37
 
-usbd: USB.NRF_USBD @ sysbus 0x40027000
-    -> nvic@39
+// USB device controller as the firmware sees the silicon (attach it to a USB host, e.g. Concerto_USBTestHost)
+usbd: USB.NRF52840_USBD @ sysbus 0x40027000
+    power: clock
+    IRQ -> nvic@39
 
 uart1: UART.NRF52840_UART @ sysbus 0x40028000
     easyDMA: true

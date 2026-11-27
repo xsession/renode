@@ -1,0 +1,17 @@
+// Arduino Nano RP2040 Connect: RP2040 at 125 MHz with 16 MiB QSPI flash (AT25SF128A). LED_BUILTIN (D13) on GPIO6.
+// Serial is USB CDC; Serial1 is UART0 on GPIO0/1 (D1/D0); Wire is I2C0 on GPIO12/13 (A4/A5) with the LSM6DSOX IMU.
+// Load the RP2040 boot ROM before the sketch (see tools/rp2040/README.md). The u-blox NINA-W102 module, the
+// microphone and the ATECC608A are not modelled.
+
+using "platforms/cpus/raspberrypi/rp2040.repl"
+
+flash:
+    size: 0x1000000
+
+io_bank0:
+    6 -> led@0
+
+led: Miscellaneous.LED @ io_bank0 6
+
+imu: Parts.LSM6DS @ i2c0 0x6A
+    model: "LSM6DSOX"
