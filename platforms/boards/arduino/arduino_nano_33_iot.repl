@@ -1,0 +1,17 @@
+// Arduino Nano 33 IoT: ATSAMD21G18A at 48 MHz, crystal-less (DFLL in USB clock recovery). Serial is USB CDC
+// (not modelled yet), Serial1 is SERCOM5 on D0/D1 (PB23/PB22), Wire SERCOM4 on A4/A5, SPI SERCOM1.
+// LED_BUILTIN (D13) on PA17. The u-blox NINA-W102 (Wi-Fi/BLE) on SERCOM2/SERCOM3 and the LSM6DS3 IMU are not
+// modelled.
+
+using "platforms/cpus/microchip/atsamd21g18a.repl"
+
+sercom4: I2C.SAMD21_I2C @ sysbus 0x42001800
+    IRQ -> nvic@13
+
+sercom5: UART.SAMD5_UART @ sysbus 0x42001C00
+    -> nvic@14
+
+led: Miscellaneous.LED @ gpio_a 17
+
+gpio_a:
+    17 -> led@0

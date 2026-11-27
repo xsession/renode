@@ -1,6 +1,6 @@
 # Arduino boards in Renode
 
-This fork runs unmodified Arduino sketches for the 8-bit AVR boards, the Arduino Due and the Uno R4, together with models of the
+This fork runs unmodified Arduino sketches for the 8-bit AVR boards, the Arduino Due, the Uno R4 and the SAMD21 boards (Nano 33 IoT, MKR WiFi 1010), together with models of the
 sensors, actuators and displays most often wired to them.
 
 | Board | MCU | Platform | Serial |
@@ -15,17 +15,26 @@ sensors, actuators and displays most often wired to them.
 | Arduino Due | SAM3X8E | `arduino_due.repl` | UART (programming port); Serial1-3: USART0/1/3 |
 | Arduino Uno R4 WiFi | RA4M1 | `arduino_uno_r4_wifi.repl` | SCI9 (to the ESP32-S3 bridge); Serial1: SCI2 |
 | Arduino Uno R4 Minima | RA4M1 | `arduino_uno_r4_minima.repl` | USB CDC (not modelled); Serial1: SCI2 |
+| Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5 (NINA-W102 Wi-Fi not modelled) |
+| Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC on Wire |
 
 ARM boards run with Renode's Cortex-M models. `PerformanceInMips` is set so the Arduino cores' calibrated
-delay loops come out exact: 56 MIPS for the 84 MHz SAM3X, 24 for the 48 MHz RA4M1.
+delay loops come out exact: 56 MIPS for the 84 MHz SAM3X, 24 for the 48 MHz RA4M1, 36 for the 48 MHz SAMD21.
 
 Not modelled yet:
 - **Due:** the PWM controller and TC waveform outputs (`analogWrite` on PWM pins), native USB (`SerialUSB`) and the DAC.
 - **Uno R4:** USBFS (Serial on the Minima), the DAC and the R4 WiFi's LED matrix and ESP32-S3.
+- **SAMD21:** TCC PWM outputs (`analogWrite`), the DAC and the NINA-W102 Wi-Fi/BLE module.
 
 The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
 status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`). Pull-ups were added to `SAM4S_PIO` (PUER/PUDR/PUSR) and to
 `RenesasRA_GPIO` (PFS.PCR).
+
+The SAMD21 support adds the ADC (`SAMD21_ADC`), the external interrupt controller (`SAMD21_EIC`), the USB device
+controller (`SAMD21_USB`, used for `Serial`) and the BQ24195 PMIC. `SAMD21_GPIO` gained pull resistors and
+an input-change event, and `SAMD21_I2C` reports STATUS.BUSSTATE. Data IN endpoints that the host has
+opened complete at once and queue their packets for the host, because the Arduino core's USB interrupt clears
+the transfer-complete flag that `send()` waits for.
 
 ## CPU
 
@@ -100,7 +109,7 @@ The spec is `examples.txt`, where each line is `board | sketch | seconds | check
 - the IDE's built-in examples;
 - the core libraries;
 - the usual library for every part above;
-- USB CDC on the 32U4 boards, through `Concerto_USBTestHost`;
+- USB CDC on the 32U4 and SAMD21 boards, through `Concerto_USBTestHost`;
 - the megaAVR boards.
 
 Sketches are built from the installed cores and libraries, which are LGPL, so no binaries are committed.

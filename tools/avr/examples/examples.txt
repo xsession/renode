@@ -144,3 +144,12 @@ r4wifi   | ex:02.Digital/Button | 0.6 | input:0.3:2=1 pin:13=1
 r4minima | ex:01.Basics/Blink | 3.5 | toggles:13>=3
 r4wifi   | local:selftest | 1.3 | adc:0=2.5 adc:1=1.0 uart:A0=512 uart:A1=204 uart:delay250_millis=250 uart:float=6.2832 uart:pullup7=1 uart:SELFTEST_DONE uart:int0Count=3 at:0.6:port1_OnGPIO_4_false at:0.61:port1_OnGPIO_4_true at:0.62:port1_OnGPIO_4_false at:0.63:port1_OnGPIO_4_true at:0.64:port1_OnGPIO_4_false
 r4wifi   | lib:Adafruit_BME280_Library/bme280test | 1.5 | parts:r4_bme280_77 uart:Temperature_=_22.50 uart:Pressure_=_1013.25
+
+# ---- SAMD21 boards (Serial is USB: the self-test runs on Serial1) ----
+iot33    | ex:01.Basics/Blink | 3.5 | toggles:13>=3
+iot33    | local:selftest | 1.3 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=250 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:0.6:2=0 input:0.61:2=1 input:0.62:2=0 input:0.63:2=1 input:0.64:2=0
+mkr1010  | ex:01.Basics/Blink | 3.5 | toggles:6>=3
+mkr1010  | local:selftest | 3 | adc:0=1.65 uart:A0=512 uart:delay250_millis=250 uart:float=6.2832 uart:pullup7=1 uart:SELFTEST_DONE
+iot33    | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E
+iot33    | local:usbserial | 1.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:1.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
+mkr1010  | local:usbserial | 1.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK

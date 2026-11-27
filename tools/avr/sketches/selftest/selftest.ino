@@ -1,9 +1,16 @@
 // AVR platform self-test: Serial, millis/micros/delay, digital I/O, PWM, ADC, EEPROM, interrupts.
 // Prints one line per check and "SELFTEST DONE".
 // Copyright (c) 2026 embeddyn contributors. MIT License.
-#if __has_include(<EEPROM.h>)
+// (arduino-cli's library discovery does not see includes behind __has_include)
+#if defined(ARDUINO_ARCH_AVR) || defined(ARDUINO_ARCH_MEGAAVR)
 #include <EEPROM.h>
 #define HAVE_EEPROM 1
+#endif
+
+// boards whose Serial is native USB can run the test on Serial1 (-DSELFTEST_SERIAL1)
+#ifdef SELFTEST_SERIAL1
+#undef Serial
+#define Serial Serial1
 #endif
 
 volatile unsigned int int0Count = 0;

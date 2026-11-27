@@ -1,0 +1,18 @@
+// Arduino MKR WiFi 1010: ATSAMD21G18A at 48 MHz (32 kHz crystal). Serial is USB CDC (attach a USB host to `usb`), Serial1
+// SERCOM5 on D13/D14 (PB23/PB22), Wire SERCOM2 on D11/D12 (PA08/PA09) with the BQ24195L charger at 0x6B, SPI
+// SERCOM1. LED_BUILTIN (D6) on PA20. The NINA-W102 (SERCOM4 SPI/UART) and the ATECC508A are not modelled.
+
+using "platforms/cpus/microchip/atsamd21g18a.repl"
+
+sercom2: I2C.SAMD21_I2C @ sysbus 0x42001000
+    IRQ -> nvic@11
+
+pmic: Parts.BQ24195 @ sercom2 0x6B
+
+sercom5: UART.SAMD5_UART @ sysbus 0x42001C00
+    -> nvic@14
+
+led: Miscellaneous.LED @ gpio_a 20
+
+gpio_a:
+    20 -> led@0

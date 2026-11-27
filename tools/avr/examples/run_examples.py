@@ -72,6 +72,11 @@ BOARDS = {
     # Renesas RA4M1: GPIO ports port0..port9; Serial is SCI9 (R4 WiFi, to the ESP32-S3 bridge), Serial1 SCI2
     "r4wifi": dict(fqbn="arduino:renesas_uno:unor4wifi", repl="platforms/boards/arduino/arduino_uno_r4_wifi.repl", variant="UNOWIFIR4",
                    core="renesas_uno", family="ra", uarts=["sci9", "sci2"], adc="adc14"),
+    # Microchip SAMD21: gpio_a/gpio_b; Serial is USB, so tests print on Serial1 (SERCOM5) where they can
+    "iot33": dict(fqbn="arduino:samd:nano_33_iot", repl="platforms/boards/arduino/arduino_nano_33_iot.repl", variant="nano_33_iot",
+                  core="samd", family="samd", uarts=["sercom5"], adc="adc", defines="-DSELFTEST_SERIAL1"),
+    "mkr1010": dict(fqbn="arduino:samd:mkrwifi1010", repl="platforms/boards/arduino/arduino_mkr_wifi_1010.repl", variant="mkrwifi1010",
+                    core="samd", family="samd", uarts=["sercom5"], adc="adc", defines="-DSELFTEST_SERIAL1"),
     "r4minima": dict(fqbn="arduino:renesas_uno:minima", repl="platforms/boards/arduino/arduino_uno_r4_minima.repl", variant="MINIMA",
                      core="renesas_uno", family="ra", uarts=["sci2"], adc="adc14"),
 }
@@ -100,6 +105,18 @@ def sam_pins(variant):
     return out
 
 
+def samd_pins(variant):
+    """SAMD variant.cpp g_APinDescription: Arduino pin -> (port letter, pin, ADC channel or None)."""
+    text = open(os.path.join(core_dir("samd"), "variants", variant, "variant.cpp")).read()
+    body = text[text.index("g_APinDescription[]"):]
+    out = []
+    for m in re.finditer(r"\{\s*(PORT[AB]|NOT_A_PORT)\s*,\s*(\d+)\s*,[^}]*\}", body):
+        adc = re.search(r"ADC_Channel(\d+)", m.group(0))
+        port = m.group(1)[-1].lower() if m.group(1) != "NOT_A_PORT" else None
+        out.append((port, int(m.group(2)), int(adc.group(1)) if adc else None))
+    return out
+
+
 def ra_pins(variant):
     """Renesas variant.cpp g_pin_cfg: Arduino pin -> (port number, pin)."""
     text = open(os.path.join(core_dir("renesas_uno"), "variants", variant, "variant.cpp")).read()
@@ -110,6 +127,8 @@ def pin_map(variant, core="avr"):
     """Arduino pin -> (port letter, bit) from the core's pins_arduino.h (or variant.cpp on SAM and Renesas)."""
     if core == "renesas_uno":
         return {i: (str(p), b) for i, (p, b) in enumerate(ra_pins(variant)) if p < len(RA_PORT_PINS) and b < RA_PORT_PINS[p]}
+    if core == "samd":
+        return {i: (p, b) for i, (p, b, _) in enumerate(samd_pins(variant)) if p}
     if core == "sam":
         return {i: (p, b) for i, (p, b, _) in enumerate(sam_pins(variant))}
     path = os.path.join(core_dir(core), "variants", variant, "pins_arduino.h")
@@ -146,6 +165,11 @@ def pin_map(variant, core="avr"):
 def adc_channel(board, analog_pin):
     """ADC channel of analog pin An (megaAVR boards map A0.. to AIN channels)."""
     b = BOARDS[board]
+    if b.get("core") == "samd":
+        text = open(os.path.join(core_dir("samd"), "variants", b["variant"], "variant.h")).read()
+        a0 = re.search(r"#define\s+PIN_A0\s+\((\d+)u?l?\)", text)
+        pin = int(a0.group(1)) + analog_pin
+        return samd_pins(b["variant"])[pin][2]
     if b.get("core") == "renesas_uno":
         p, pin = ra_pins(b["variant"])[14 + analog_pin]
         return RA_ANALOG[(p, pin)]
@@ -185,14 +209,16 @@ def sketch_path(spec):
 def build(board, spec):
     src = sketch_path(spec)
     out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
-    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra") else "*.hex"
+    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra", "samd") else "*.hex"
     hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     newest = max(os.path.getmtime(f) for f in glob.glob(os.path.join(src, "*")) if os.path.isfile(f))
     if hexes and not os.environ.get("AVR_REBUILD") and os.path.getmtime(hexes[0]) > newest:
         return hexes[0], None
     os.makedirs(out, exist_ok=True)
-    r = subprocess.run(["arduino-cli", "compile", "--fqbn", BOARDS[board]["fqbn"], "--output-dir", out, src],
-                       capture_output=True, text=True)
+    cmd = ["arduino-cli", "compile", "--fqbn", BOARDS[board]["fqbn"], "--output-dir", out, src]
+    if BOARDS[board].get("defines"):
+        cmd[2:2] = ["--build-property", "compiler.cpp.extra_flags=" + BOARDS[board]["defines"]]
+    r = subprocess.run(cmd, capture_output=True, text=True)
     hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     if r.returncode != 0 or not hexes:
         return None, (r.stdout + r.stderr)[-1500:]
@@ -226,9 +252,9 @@ def run(board, spec, seconds, items, pins):
         seen.add((p, bit))
         byport.setdefault(p, []).append((bit, d))
     family = b.get("family", "avr")
-    sam = family in ("sam", "ra")
+    sam = family in ("sam", "ra", "samd")
     for p, lst in sorted(byport.items()):
-        repl.append(("pio%s:" % p.upper()) if family == "sam" else ("port%s:" % p))
+        repl.append(("pio%s:" % p.upper()) if family == "sam" else ("gpio_%s:" % p) if family == "samd" else ("port%s:" % p))
         for bit, d in sorted(lst):
             # AVR ports: the bus view (follows outputs, high when released); SAM PIO: the output level
             repl.append("    %d -> pins@%d" % (bit if sam else 8 + bit, d))
@@ -256,7 +282,7 @@ def run(board, spec, seconds, items, pins):
             ch, v = x[4:].split("=")
             if b.get("family") == "sam":
                 lines.append("%s SetVoltage %d %d" % (b.get("adc", "adc"), int(float(v) * 1e6), adc_channel(board, int(ch))))
-            elif b.get("family") == "ra":
+            elif b.get("family") in ("ra", "samd"):
                 lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
             else:
                 lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
@@ -279,8 +305,8 @@ def run(board, spec, seconds, items, pins):
             _, t, assign = x.split(":", 2)
             d, level = assign.split("=")
             p, bit = pins[int(d)]
-            if b.get("family") in ("sam", "ra"):
-                port = ("pio%s" % p.upper()) if b.get("family") == "sam" else ("port%s" % p)
+            if b.get("family") in ("sam", "ra", "samd"):
+                port = ("pio%s" % p.upper()) if b.get("family") == "sam" else ("gpio_%s" % p) if b.get("family") == "samd" else ("port%s" % p)
                 cmd = "%s OnGPIO %d %s" % (port, bit, "false" if level in ("0", "z") else "true")
             else:
                 cmd = "port%s ReleaseInput %d" % (p, bit) if level == "z" else "port%s SetInput %d %s" % (p, bit, "true" if level == "1" else "false")
@@ -363,7 +389,7 @@ def run(board, spec, seconds, items, pins):
                     value = int(got, 16) if got.lower().startswith("0x") else float(got)
                     if abs(value - float(v)) > float(tol or 0):
                         failures.append("%s: got %s" % (c, got))
-                except (TypeError, ValueError):
+                except (AttributeError, TypeError, ValueError):
                     failures.append("%s: got %r" % (c, got))
     return failures
 
