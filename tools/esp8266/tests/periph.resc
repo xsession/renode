@@ -1,0 +1,9 @@
+# Bare-metal ESP8266 model check: build periph.c (see README.md), then
+#   renode --console -e "\$elf=@/path/periph.elf; include @tools/esp8266/tests/periph.resc"
+# and read r[] (sysbus ReadDoubleWord <address of r + 4n>).
+mach create "esp8266"
+machine LoadPlatformDescription @platforms/cpus/espressif/esp8266.repl
+gpio Wire 2 4
+uart0 CreateFileBackend @/tmp/esp8266_periph_uart0.txt true
+sysbus LoadELF $elf
+emulation RunFor "0.01"

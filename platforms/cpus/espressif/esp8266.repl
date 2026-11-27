@@ -1,0 +1,85 @@
+// Espressif ESP8266EX (Tensilica L106 core, call0 ABI) with external SPI flash.
+// Boot: load tools/esp8266/bootrom/esp8266_bootrom.elf; it boots the image at flash offset 0 like the
+// mask ROM (load the flash image with `flash LoadBinary @image.bin 0x0` or esptool-style pieces at
+// their offsets). The flash is also mapped linearly at 0x40200000 (cache window, first megabyte segment).
+// Interrupts: 1 SLC/I2S, 2 SPI, 4 GPIO, 5 UART, 6 CCOMPARE0, 7 software, 8 WDT, 9 FRC1, 10 FRC2, 14 NMI.
+
+cpu: CPU.Xtensa @ sysbus
+    cpuType: "esp8266"
+    // the core's cycle timer counts nanoseconds; CCOUNT is 160 MHz / CycleCounterDivider (DPORT_CTL switches 80/160 MHz)
+    frequency: 1000000000
+    CompareTimeScale: 1000
+
+rom: Memory.MappedMemory @ sysbus 0x40000000
+    size: 0x10000
+
+dram: Memory.MappedMemory @ sysbus 0x3FFE8000
+    size: 0x18000
+
+iram: Memory.MappedMemory @ sysbus 0x40100000
+    size: 0x10000
+
+flash: Memory.MappedMemory @ sysbus 0x40200000
+    size: 0x400000
+
+rtcmem: Memory.MappedMemory @ sysbus 0x60001000
+    size: 0x1000
+
+dport: ESP8266.ESP8266_DPORT @ sysbus 0x3FF00000
+    cpu: cpu
+    Wdev -> cpu@0
+    Slc -> cpu@1
+    Spi -> cpu@2
+    Gpio -> cpu@4
+    Uart -> cpu@5
+    Wdt -> cpu@8
+    Frc1 -> cpu@9
+    Frc2 -> cpu@10
+    Nmi -> cpu@14
+
+wdev: ESP8266.ESP8266_WDEV @ sysbus 0x3FF20000
+    Irq -> dport@9
+
+uart0: ESP8266.ESP8266_UART @ sysbus 0x60000000
+    Irq -> dport@1
+
+uart1: ESP8266.ESP8266_UART @ sysbus 0x60000F00
+    Irq -> dport@2
+
+spi1: ESP8266.ESP8266_SPI @ sysbus 0x60000100
+    Irq -> dport@4
+
+spi0: ESP8266.ESP8266_SPI @ sysbus 0x60000200
+    flash: flash
+    Irq -> dport@3
+
+iomux: ESP8266.ESP8266_Registers @ sysbus 0x60000800
+    size: 0x100
+
+gpio: ESP8266.ESP8266_GPIO @ sysbus 0x60000300
+    iomux: iomux
+    Irq -> dport@7
+
+timer: ESP8266.ESP8266_Timer @ sysbus 0x60000600
+    Frc1Irq -> dport@0
+    Frc2Irq -> dport@8
+
+rtc: ESP8266.ESP8266_RTC @ sysbus 0x60000700
+    gpio: gpio
+
+wdt: ESP8266.ESP8266_WDT @ sysbus 0x60000900
+    rtc: rtc
+    Irq -> dport@6
+
+slc: ESP8266.ESP8266_Registers @ sysbus 0x60000B00
+    size: 0x100
+
+// analog block: the SAR ADC (TOUT pin voltage: `sar Voltage 0.5`)
+sar: ESP8266.ESP8266_SAR @ sysbus 0x60000D00
+
+// register file behind the ROM's rom_i2c_readReg/writeReg (analog blocks reached over the internal I2C bus)
+analog_i2c: ESP8266.ESP8266_Registers @ sysbus 0x60002000
+    size: 0x1000
+
+i2s: ESP8266.ESP8266_Registers @ sysbus 0x60000E00
+    size: 0x100

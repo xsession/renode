@@ -1,0 +1,17 @@
+# ESP8266_RTOS_SDK v3.4 examples on platforms/cpus/espressif/esp8266.repl (boot ROM, 2nd-stage bootloader, app).
+# example (path under the SDK's examples/) | seconds of virtual time | checks (see run_examples.py; '~' is a space)
+
+get-started/hello_world   | 3.0 | uart:Hello~world! uart:2MB~external~flash uart:Restarting~in~9~seconds... nouart:Restarting~in~6 nofault
+peripherals/gpio          | 3.5 | setup:gpio~Wire~15~4 setup:gpio~Wire~16~5 uart:cnt:~2 uart:GPIO[4]~intr,~val:~1 uart:GPIO[4]~intr,~val:~0 uart:GPIO[5]~intr,~val:~1 toggles:15>=2 toggles:16>=2 nofault
+peripherals/hw_timer      | 3.5 | uart:Set~hw_timer~timing~time~10ms~with~reload toggles:12>=5000 toggles:15>=300 nofault
+peripherals/uart_echo     | 1.5 | input:hello~echo@1.0 uart:hello~echo nofault
+peripherals/uart_events   | 1.5 | input:abc@1.0 uart:[UART~DATA]:~3 uart:abc nofault
+peripherals/uart_select   | 7.0 | input:x@1.0 uart:Received:~x uart:Timeout~has~been~reached nofault
+peripherals/ledc          | 14.0 | uart:1.~LEDC~fade~up uart:2.~LEDC~fade~down uart:3.~LEDC~set~duty uart:4.~LEDC~set~duty~=~0 toggles:12>=100 nofault
+peripherals/pwm           | 3.0 | toggles:12>=100 toggles:13>=100 toggles:14>=100 toggles:15>=100 nofault
+peripherals/adc           | 2.5 | setup:sar~Voltage~0.5 uart:adc~read:~511 uart:adc~read~fast: nofault
+peripherals/i2c           | 2.5 | setup:machine~LoadPlatformDescriptionFromString~"i2c:~ESP8266.ESP8266_SoftI2C~@~gpio~{~gpio:~gpio;~scl:~2;~sda:~14~}" setup:machine~LoadPlatformDescriptionFromString~"mpu:~Sensors.MPU6050~@~i2c~0x68" uart:WHO_AM_I:~0x68 uart:TEMP:~25.0 uart:sensor_data[2]:~16384 uart:error_count:~0 nofault
+peripherals/i2s           | 12.0 | uart:Test~bits=16 uart:Test~bits=24 nofault
+peripherals/spi_oled      | 2.0 | uart:init~hspi uart:init~oled toggles:12>=2 nofault
+storage/spiffs            | 2.0 | uart:File~written uart:Read~from~file:~'Hello~World!' uart:SPIFFS~unmounted nofault
+system/console            | 4.0 | input:help\n@2.5 input:free\n@3.2 uart:Print~the~list~of~registered~commands uart:esp8266>~free nofault
