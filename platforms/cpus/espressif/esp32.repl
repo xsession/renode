@@ -1,0 +1,254 @@
+// Espressif ESP32 (ESP32-D0WD / D0WDQ6: dual Tensilica LX6, 520 KB SRAM, external SPI flash).
+// Boot: load tools/esp32/bootrom/esp32_bootrom.elf (behavioural mask ROM) and a flash image into `flash`
+// (`flash LoadImage @app.merged.bin 0`, or bootloader at 0x1000, partitions at 0x8000, app at 0x10000).
+// The ROM loads the second-stage bootloader, which maps the app through the flash MMU; the cache windows
+// (drom, irom) receive the mapped flash pages. The APP CPU starts when DPORT releases it, then waits in the ROM
+// for ets_set_appcpu_boot_addr().
+// Interrupt matrix: peripherals connect to dport@<source> (sources as in the ESP32 TRM, e.g. UART0 34, TG0 LACT 17).
+
+cpu0: CPU.Xtensa @ sysbus
+    cpuType: "esp32"
+    cpuId: 0
+    // the core's cycle timer counts nanoseconds; CCOUNT runs at the CPU clock DPORT selects (40/80/160/240 MHz)
+    frequency: 1000000000
+    CompareTimeScale: 1000
+    FastCycleCounter: true
+    ProcessorId: 0xCDCD
+
+cpu1: CPU.Xtensa @ sysbus
+    cpuType: "esp32"
+    cpuId: 1
+    frequency: 1000000000
+    CompareTimeScale: 1000
+    FastCycleCounter: true
+    ProcessorId: 0xABAB
+
+// ---- memories ----
+rom0: Memory.MappedMemory @ sysbus 0x40000000
+    size: 0x70000
+
+rom1: Memory.MappedMemory @ sysbus 0x3FF90000
+    size: 0x10000
+
+sram0: Memory.MappedMemory @ sysbus 0x40070000
+    size: 0x30000
+
+// SRAM1: data bus view; the instruction-bus view at 0x400A0000 is a separate memory here (the real one is the same
+// RAM with reversed word order; ESP-IDF only executes from it for IRAM heap allocations)
+sram1: Memory.MappedMemory @ sysbus 0x3FFE0000
+    size: 0x20000
+
+sram1_iram: Memory.MappedMemory @ sysbus 0x400A0000
+    size: 0x20000
+
+sram2: Memory.MappedMemory @ sysbus 0x3FFAE000
+    size: 0x32000
+
+rtc_fast: Memory.MappedMemory @ {
+        sysbus 0x3FF80000;
+        sysbus 0x400C0000
+    }
+    size: 0x2000
+
+rtc_slow: Memory.MappedMemory @ sysbus 0x50000000
+    size: 0x2000
+
+// flash cache windows (filled from the MMU-mapped flash pages)
+drom: Memory.MappedMemory @ sysbus 0x3F400000
+    size: 0x400000
+
+irom: Memory.MappedMemory @ sysbus 0x400C2000
+    size: 0x33E000
+
+// ---- system ----
+dport: ESP32Classic.ESP32_DPORT @ sysbus 0x3FF00000
+    cpu0: cpu0
+    cpu1: cpu1
+
+sha: ESP32Classic.ESP32_SHA @ sysbus 0x3FF03000
+
+spi1: ESP32Classic.ESP32_SPI @ {
+        sysbus 0x3FF42000;
+        sysbus 0x60002000
+    }
+    Irq -> dport@29
+
+flash: ESP32Classic.ESP32_SpiFlash @ spi1
+    size: 0x400000
+    jedecId: 0x1640C8
+
+spi0: ESP32Classic.ESP32_SPI @ {
+        sysbus 0x3FF43000;
+        sysbus 0x60003000
+    }
+    flashController: spi1
+    Irq -> dport@28
+
+cache: ESP32Classic.ESP32_FlashCache @ sysbus 0x3FF10000
+    spi: spi1
+    drom: drom
+    irom: irom
+    dport: dport
+
+rtc_cntl: ESP32Classic.ESP32_RTC_CNTL @ {
+        sysbus 0x3FF48000;
+        sysbus 0x60008000
+    }
+    dport: dport
+    Irq -> dport@46
+
+rtcio: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF48400;
+        sysbus 0x60008400
+    }
+    size: 0x400
+
+sens: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF48800;
+        sysbus 0x60008800
+    }
+    size: 0x400
+
+rtc_i2c: ESP8266.ESP8266_Registers @ sysbus 0x3FF48C00
+    size: 0x400
+
+efuse: ESP32Classic.ESP32_EFUSE @ sysbus 0x3FF5A000
+
+timg0: ESP32Classic.ESP32_TIMG @ {
+        sysbus 0x3FF5F000;
+        sysbus 0x6001F000
+    }
+    rtc: rtc_cntl
+    T0 -> dport@14
+    T1 -> dport@15
+    Wdt -> dport@16
+    Lact -> dport@17
+
+timg1: ESP32Classic.ESP32_TIMG @ {
+        sysbus 0x3FF60000;
+        sysbus 0x60020000
+    }
+    rtc: rtc_cntl
+    T0 -> dport@18
+    T1 -> dport@19
+    Wdt -> dport@20
+    Lact -> dport@21
+
+apb_ctrl: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF66000;
+        sysbus 0x60026000
+    }
+    size: 0x1000
+
+// WDEV block with the hardware random number register (0x3FF75144)
+wdev: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF75000;
+        sysbus 0x60035000
+    }
+    size: 0x1000
+    RandomRegister: 0x144
+
+// ---- I/O ----
+iomux: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF49000;
+        sysbus 0x60009000
+    }
+    size: 0x1000
+
+gpio: ESP32Classic.ESP32_GPIO @ {
+        sysbus 0x3FF44000;
+        sysbus 0x60004000
+    }
+    iomux: iomux
+    Irq -> dport@22
+    NmiIrq -> dport@23
+
+uart0: ESP32Classic.ESP32_UART @ {
+        sysbus 0x3FF40000;
+        sysbus 0x60000000
+    }
+    Irq -> dport@34
+
+uart1: ESP32Classic.ESP32_UART @ {
+        sysbus 0x3FF50000;
+        sysbus 0x60010000
+    }
+    Irq -> dport@35
+
+uart2: ESP32Classic.ESP32_UART @ {
+        sysbus 0x3FF6E000;
+        sysbus 0x6002E000
+    }
+    Irq -> dport@36
+
+i2c0: ESP32Classic.ESP32_I2C @ {
+        sysbus 0x3FF53000;
+        sysbus 0x60013000
+    }
+    Irq -> dport@49
+
+i2c1: ESP32Classic.ESP32_I2C @ {
+        sysbus 0x3FF67000;
+        sysbus 0x60027000
+    }
+    Irq -> dport@50
+
+// HSPI and VSPI (Arduino's default SPI bus is VSPI = spi3)
+spi2: ESP32Classic.ESP32_SPI @ {
+        sysbus 0x3FF64000;
+        sysbus 0x60024000
+    }
+    Irq -> dport@30
+
+spi3: ESP32Classic.ESP32_SPI @ {
+        sysbus 0x3FF65000;
+        sysbus 0x60025000
+    }
+    Irq -> dport@31
+
+// analog configuration (ANA_CONFIG for the internal I2C master of the PLLs)
+ana: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF4E000;
+        sysbus 0x6000E000
+    }
+    size: 0x1000
+
+// blocks kept as plain registers so drivers that only configure them run
+ledc: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF59000;
+        sysbus 0x60019000
+    }
+    size: 0x1000
+
+rmt: ESP8266.ESP8266_Registers @ {
+        sysbus 0x3FF56000;
+        sysbus 0x60016000
+    }
+    size: 0x1000
+
+pcnt: ESP8266.ESP8266_Registers @ sysbus 0x3FF57000
+    size: 0x1000
+
+i2s0: ESP8266.ESP8266_Registers @ sysbus 0x3FF4F000
+    size: 0x1000
+
+uhci0: ESP8266.ESP8266_Registers @ sysbus 0x3FF54000
+    size: 0x1000
+
+twai: ESP8266.ESP8266_Registers @ sysbus 0x3FF6B000
+    size: 0x1000
+
+aes: ESP32Classic.ESP32_AES @ sysbus 0x3FF01000
+
+rsa: ESP8266.ESP8266_Registers @ sysbus 0x3FF02000
+    size: 0x1000
+
+flash_encryption: ESP8266.ESP8266_Registers @ sysbus 0x3FF5B000
+    size: 0x1000
+
+bb: ESP8266.ESP8266_Registers @ sysbus 0x3FF5D000
+    size: 0x1000
+
+sysbus:
+    init:
+        Tag <0x3FF73000 0x2000> "WIFI_MAC/BB"

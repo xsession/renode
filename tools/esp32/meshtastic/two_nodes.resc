@@ -1,0 +1,23 @@
+:name: Two Meshtastic T-Beams
+:description: Two LilyGO T-Beam V1.1 boards running the Meshtastic image $image (make_image.py) on one radio medium.
+
+$image?=@tbeam-meshtastic.bin
+emulation CreateIEEE802_15_4Medium "air"
+
+mach create "node_a"
+machine LoadPlatformDescription @platforms/boards/lilygo/ttgo_t_beam_v1_1.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $image 0
+efuse Mac "24:0A:C4:00:00:A1"
+connector Connect spi3.lora air
+showAnalyzer uart0
+
+mach create "node_b"
+machine LoadPlatformDescription @platforms/boards/lilygo/ttgo_t_beam_v1_1.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $image 0
+efuse Mac "24:0A:C4:00:00:B2"
+gps Latitude 47.5010
+gps Longitude 19.0450
+connector Connect spi3.lora air
+showAnalyzer uart0

@@ -1,0 +1,6 @@
+# sketch | emulated seconds | checks | fqbn | defines   (see run_examples.py / build_examples.sh)
+sketches/tbeam_selftest | 4 | nofault uart:SELFTEST~DONE~failures=0 uart:tick~2 toggles:4>=3 | esp32:esp32:t-beam |
+ArduinoLoRa/LoRaSender | 12 | nofault uart:Sending~packet:~1 mon:spi3.lora~PacketsSent=2 | esp32:esp32:t-beam | T_BEAM_SX1278
+GPS/TinyGPS_Example | 6 | nofault uart:Location | esp32:esp32:t-beam | T_BEAM_SX1278
+PMU | 4 | nofault uart:PMU | esp32:esp32:t-beam | T_BEAM_SX1278 T_BEAM
+Sensor/I2CScanner | 4 | nofault uart:0x34 | esp32:esp32:t-beam | T_BEAM_SX1278

@@ -1,0 +1,48 @@
+// LilyGO TTGO T-Beam V1.1 (T22_V1.1): ESP32-D0WDQ6 with 4 MB flash, SX1278 LoRa (433 MHz), u-blox NEO-6M GPS,
+// AXP192 power management with an 18650 cell, PWR / IO38 / RST buttons, and the 0.96" SSD1306 OLED add-on.
+// Pins (LilyGO utilities.h, T_BEAM_SX1278):
+//   I2C0 SDA 21 / SCL 22: AXP192 0x34, SSD1306 0x3C; AXP192 IRQ -> GPIO35 (active low)
+//   UART1: GPS TX -> GPIO34 (ESP RX), GPS RX <- GPIO12 (ESP TX), 9600 8N1, powered from AXP192 LDO3
+//   VSPI (spi3): SCK 5, MISO 19, MOSI 27, NSS 18, RESET 23, DIO0 26, DIO1 33, DIO2 32; radio powered from LDO2
+//   user button IO38 (pulled up, low when pressed), LED on GPIO4 (low = on)
+// Usage: load tools/esp32/bootrom/esp32_bootrom.elf, then `spi1.flash LoadImage @<sketch>.ino.merged.bin 0`.
+// Two boards talk LoRa through a wireless medium: `emulation CreateIEEE802_15_4Medium "air"`, then
+// `connector Connect spi3.lora air` in each machine.
+
+using "platforms/cpus/espressif/esp32.repl"
+
+axp: Parts.AXP192 @ i2c0 0x34
+    // rails: DCDC1 (OLED, 3.3 V header), LDO2 (LoRa), LDO3 (GPS); IRQ (open drain) to GPIO35
+    3 -> lora@2
+    4 -> gps@0
+    6 -> gpio@35
+
+oled: Parts.SSD1306 @ i2c0 0x3C
+    width: 128
+    height: 64
+
+gps: Parts.UbloxNeo6 @ sysbus
+    uart: uart1
+    baud: 9600
+
+lora: Wireless.SX127x @ spi3
+    version: 0x12
+
+gpio:
+    18 -> lora@0
+    23 -> lora@1
+
+lora:
+    0 -> gpio@26
+    1 -> gpio@33
+    2 -> gpio@32
+
+user_button: Miscellaneous.Button @ gpio 38
+    invert: true
+    -> gpio@38
+
+led: Miscellaneous.LED @ gpio 4
+    invert: true
+
+gpio:
+    4 -> led@0

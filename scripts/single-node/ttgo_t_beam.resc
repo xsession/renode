@@ -1,0 +1,11 @@
+:name: LilyGO TTGO T-Beam V1.1
+:description: ESP32 + SX1278 LoRa + AXP192 + NEO-6M GPS + SSD1306 OLED. Set $image to a 4 MB flash image
+:description: (Arduino .merged.bin, or bootloader/partitions/app merged at their offsets) before including.
+
+using sysbus
+$name?="t-beam"
+mach create $name
+machine LoadPlatformDescription @platforms/boards/lilygo/ttgo_t_beam_v1_1.repl
+sysbus LoadELF @tools/esp32/bootrom/esp32_bootrom.elf
+spi1.flash LoadImage $image 0
+showAnalyzer uart0
