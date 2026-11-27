@@ -65,3 +65,22 @@ PPB accesses alone).
 Models added for the L4: STM32L4_RCC, STM32L4_PWR, STM32L4_FlashController, STM32_EXTIMux (SYSCFG_EXTICR port
 selection), Sensors.MFXSTM32L152 (the Discovery IO expander / IDD meter); STM32DMA2D keeps its interrupt
 enables; STM32G0DMA delays memory-to-memory completion in request-paced mode.
+
+## Results (STM32U585 / U575, STM32CubeU5)
+
+`examples_u575.txt` (NUCLEO-U575ZI-Q, 147 projects): 76 passed, 13 known failures, 58 skipped.
+`examples_b_u585.txt` (B-U585I-IOT02A, 20 projects): 4 passed, 16 skipped.
+
+* Passing: ADC (HAL and LL), CRC, DAC, DMA, FLASH (erase/program, option bytes, bank swap), GPIO/EXTI, HAL time
+  bases (TIM, RTC alarm, RTC wake-up), IWDG (with the LSI-on-TIM17 fixture), LPTIM PWM, OPAMP, PWR sleep/stop,
+  RCC, RNG, RTC (alarm, LSI, time stamp), TIM, UART/USART single-board examples, ThreadX applications.
+* Skipped: two-board I2C/SPI/SMBUS examples, LPBAM, HASH/AES/SAES/PKA/OTFDEC, CORDIC, FMAC, RAMCFG ECC, the
+  octal-SPI memories, MDF/ADF audio, Standby wake-up (a reset), examples that need an external signal.
+* Known failures: GPDMA linked lists and data handling, ThreadX STOP2 low power, UART wake-up from STOP, RTC
+  time stamp/alarm LL sequences, USART reception examples that wait for typed characters, the ADC timer-trigger
+  DMA example.
+
+Models added for the U5: STM32U5_RCC, STM32U5_PWR, STM32U5_FlashController, STM32_Cache (ICACHE/DCACHE),
+STM32_RTCv3 (the RTC of the U5/L5/G4/WB/WL families). EXTI, GPDMA, SPI and ADC4 reuse the STM32WBA models
+(STM32WBA55_GPDMA: BNDT now counts bytes), ADC1 the STM32L5 one. STM32_WWDG takes the WDGTB position
+(`timerBaseBit: 11` on the U5).

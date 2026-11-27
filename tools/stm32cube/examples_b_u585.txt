@@ -1,0 +1,26 @@
+# STM32CubeU5 examples on B-U585I-IOT02A (STM32U585AII6): run_examples.py examples_b_u585.txt
+# LED6 red PH6 and LED7 green PH7 are active low (level 0 = on); USER button PC13 (active high).
+
+board B-U585I-IOT02A platforms/boards/st/b_u585i_iot02a.repl PH6=led6@0 PH7=led7@0
+
+Examples/GPIO/GPIO_IOToggle | 1 | edges:PH6>=4 edges:PH7>=4
+Examples/GPIO/GPIO_EXTI | 2 | at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PH7>=2
+Examples/PWR/PWR_SLEEP | 3 | edges:PH7>=2
+Examples/PWR/PWR_STANDBY | 1 | skip:wake-up_from_Standby_(a_reset)_is_not_modelled
+Examples/RCC/RCC_ClockConfig | 3 | at:1.0:sysbus.gpioPortC.userButton_Press at:1.1:sysbus.gpioPortC.userButton_Release edges:PH7>=4
+Examples/RTC/RTC_Tamper | 2 | skip:RTC_tamper_inputs_are_not_modelled
+# crypto accelerators, octal memories, the audio filter and on-the-fly decryption are not modelled yet
+Examples/CRYP/CRYP_AES_GCM | 1 | skip:AES_is_not_modelled
+Examples/CRYP/CRYP_SAES_ECB_CBC | 1 | skip:SAES_is_not_modelled
+Examples/CRYP/CRYP_SAES_SharedKey | 1 | skip:SAES_is_not_modelled
+Examples/CRYP/CRYP_SAES_WrapKey | 1 | skip:SAES_is_not_modelled
+Examples/MDF/ADF_AudioSoundDetector | 1 | skip:ADF_and_the_digital_microphone_are_not_modelled
+Examples/OCTOSPI/OSPI_NOR_AutoPolling_DTR | 1 | skip:OCTOSPI_and_the_MX25LM51245G_octal_NOR_are_not_modelled
+Examples/OCTOSPI/OSPI_NOR_ReadWrite_DMA_DTR | 1 | skip:OCTOSPI_and_the_MX25LM51245G_octal_NOR_are_not_modelled
+Examples/OCTOSPI/OSPI_PSRAM_ExecuteInPlace | 1 | skip:OCTOSPI_and_the_APS6408L_PSRAM_are_not_modelled
+Examples/OCTOSPI/OSPI_PSRAM_MemoryMapped | 1 | skip:OCTOSPI_and_the_APS6408L_PSRAM_are_not_modelled
+Examples/OTFDEC/OTFDEC_Data_Decrypt | 1 | skip:OTFDEC_is_not_modelled
+Examples/PKA/PKA_ECCDoubleBaseLadder | 1 | skip:PKA_is_not_modelled
+Examples/PKA/PKA_ECCProjective2Affine | 1 | skip:PKA_is_not_modelled
+Examples/PKA/PKA_ECDSA_Sign | 1 | skip:PKA_is_not_modelled
+Examples/PKA/PKA_ModExpProtected_IT | 1 | skip:PKA_is_not_modelled

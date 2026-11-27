@@ -304,9 +304,11 @@ def run(board, example, seconds, checks):
     try:
         r = subprocess.run(["dotnet", os.path.join(RENODE, "Renode.dll"), "--disable-gui", "--console", "-e",
                             "include @" + resc], cwd=renode_root, stdin=subprocess.DEVNULL, capture_output=True,
-                           text=True, errors="replace", timeout=60 + seconds * 10 * len(machines))
+                           text=True, errors="replace", timeout=60 + seconds * 40 * len(machines))
         out = r.stdout + r.stderr
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as e:
+        partial = e.stdout if isinstance(e.stdout, str) else (e.stdout or b"").decode("utf-8", "replace")
+        open(os.path.join(work, "renode.log"), "w").write(re.sub(r"\x1b\[[0-9;]*m", "", partial))
         return False, "timeout (%s)" % work
     out = re.sub(r"\x1b\[[0-9;]*m", "", out)
     open(os.path.join(work, "renode.log"), "w").write(out)

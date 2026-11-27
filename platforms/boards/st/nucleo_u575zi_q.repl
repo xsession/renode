@@ -1,0 +1,23 @@
+// ST NUCLEO-U575ZI-Q: STM32U575ZIT6Q (Cortex-M33 160 MHz, 2 MB flash, 786 KB SRAM; SMPS)
+// LD1 green PC7, LD2 blue PB7, LD3 red PG2 (active high); user button B1 on PC13 (active high);
+// ST-LINK VCP on USART1 (PA9/PA10). The U575 is the U585 without the crypto blocks.
+
+using "platforms/cpus/st/stm32u585.repl"
+
+gpioPortC:
+    7 -> led1@0
+
+gpioPortB:
+    7 -> led2@0
+
+gpioPortG:
+    2 -> led3@0
+
+led1: Miscellaneous.LED @ gpioPortC 7
+
+led2: Miscellaneous.LED @ gpioPortB 7
+
+led3: Miscellaneous.LED @ gpioPortG 2
+
+userButton: Miscellaneous.Button @ gpioPortC 13
+    -> gpioPortC@13

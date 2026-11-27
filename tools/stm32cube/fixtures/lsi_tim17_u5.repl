@@ -1,0 +1,5 @@
+// LSI (32 kHz) on TIM17 CH1, as the U5 Cube examples measure it (TIM17 input remapped to LSI).
+lsi: Miscellaneous.SignalGenerator
+    frequency: 32000
+    running: true
+    -> timer17@0

@@ -1,0 +1,288 @@
+// STM32U585xI / U575xI (RM0456, DS13086): Cortex-M33 160 MHz, 2 MB dual-bank flash, 786 KB SRAM (SRAM1 192 KB,
+// SRAM2 64 KB, SRAM3 512 KB, SRAM4 16 KB), GPDMA (16 channels), OCTOSPI, FMC, SDMMC, USB OTG FS, AES/HASH/PKA (U585).
+// Non-secure address map (TrustZone off, TZEN = 0, as the Cube examples run). The U5-specific models are
+// STM32U5_RCC, STM32U5_PWR, STM32U5_FlashController and STM32_Cache; EXTI, GPDMA, SPI and ADC4 are the STM32WBA
+// ones (same IP). Used by the Arduino UNO Q (its MCU) and ST's B-U585I-IOT02A / NUCLEO-U575ZI-Q.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 4000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x200000
+
+sram1: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x30000
+
+sram2: Memory.MappedMemory @ sysbus 0x20030000
+    size: 0x10000
+
+sram3: Memory.MappedMemory @ sysbus 0x20040000
+    size: 0x80000
+
+sram4: Memory.MappedMemory @ sysbus 0x28000000
+    size: 0x4000
+
+backupSram: Memory.MappedMemory @ sysbus 0x40036400
+    size: 0x800
+
+systemMemory: Memory.MappedMemory @ sysbus 0x0BF90000
+    size: 0x10000
+
+rcc: STM32.STM32U5_RCC @ sysbus 0x46020C00
+    systick: nvic
+    apb1Timers: [timer2, timer3, timer4, timer5, timer6, timer7, wwdg]
+    apb2Timers: [timer1, timer8, timer15, timer16, timer17]
+
+pwr: STM32.STM32U5_PWR @ sysbus 0x46020800
+
+flashController: STM32.STM32U5_FlashController @ sysbus 0x40022000
+    flash: flash
+
+icache: STM32.STM32_Cache @ sysbus 0x40030400
+
+dcache1: STM32.STM32_Cache @ sysbus 0x40031400
+
+// the EXTI keeps the EXTICR port selection itself (inputs: exti#port@pin)
+exti: IRQControllers.STM32WBA_EXTI @ sysbus 0x46022000
+    numberOfOutputLines: 26
+    [0-15] -> nvic@[11-26]
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x42020000, +0x400>
+    modeResetValue: 0xABFFFFFF
+    outputSpeedResetValue: 0x0C000000
+    pullUpPullDownResetValue: 0x64000000
+    numberOfAFs: 16
+    [0-15] -> exti#0@[0-15]
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x42020400, +0x400>
+    modeResetValue: 0xFFFFFEBF
+    pullUpPullDownResetValue: 0x00000100
+    numberOfAFs: 16
+    [0-15] -> exti#1@[0-15]
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x42020800, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#2@[0-15]
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ sysbus <0x42020C00, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#3@[0-15]
+
+gpioPortE: GPIOPort.STM32_GPIOPort @ sysbus <0x42021000, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#4@[0-15]
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ sysbus <0x42021400, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#5@[0-15]
+
+gpioPortG: GPIOPort.STM32_GPIOPort @ sysbus <0x42021800, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#6@[0-15]
+
+gpioPortH: GPIOPort.STM32_GPIOPort @ sysbus <0x42021C00, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#7@[0-15]
+
+gpioPortI: GPIOPort.STM32_GPIOPort @ sysbus <0x42022000, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#8@[0-15]
+
+gpdma1: DMA.STM32WBA55_GPDMA @ sysbus 0x40020000
+    numberOfChannels: 16
+    [0-7] -> nvic@[29-36]
+    [8-15] -> nvic@[80-87]
+
+usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    frequency: 160000000
+    IRQ -> nvic@61
+
+usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    frequency: 160000000
+    IRQ -> nvic@62
+
+usart3: UART.STM32F7_USART @ sysbus 0x40004800
+    frequency: 160000000
+    IRQ -> nvic@63
+
+uart4: UART.STM32F7_USART @ sysbus 0x40004C00
+    frequency: 160000000
+    IRQ -> nvic@64
+
+uart5: UART.STM32F7_USART @ sysbus 0x40005000
+    frequency: 160000000
+    IRQ -> nvic@65
+
+lpuart1: UART.STM32F7_USART @ sysbus 0x46002400
+    frequency: 160000000
+    lowPowerMode: true
+    IRQ -> nvic@66
+
+spi1: SPI.STM32WBA_SPI @ sysbus 0x40013000
+    IRQ -> nvic@59
+
+spi2: SPI.STM32WBA_SPI @ sysbus 0x40003800
+    IRQ -> nvic@60
+
+spi3: SPI.STM32WBA_SPI @ sysbus 0x46002000
+    IRQ -> nvic@99
+
+i2c1: I2C.STM32F7_I2C @ sysbus 0x40005400
+    EventInterrupt -> nvic@55
+    ErrorInterrupt -> nvic@56
+
+i2c2: I2C.STM32F7_I2C @ sysbus 0x40005800
+    EventInterrupt -> nvic@57
+    ErrorInterrupt -> nvic@58
+
+i2c3: I2C.STM32F7_I2C @ sysbus 0x46002800
+    EventInterrupt -> nvic@88
+    ErrorInterrupt -> nvic@89
+
+i2c4: I2C.STM32F7_I2C @ sysbus 0x40008400
+    EventInterrupt -> nvic@101
+    ErrorInterrupt -> nvic@100
+
+timer1: Timers.STM32_Timer @ sysbus 0x40012C00
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@42
+
+timer2: Timers.STM32_Timer @ sysbus 0x40000000
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@45
+
+timer3: Timers.STM32_Timer @ sysbus 0x40000400
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@46
+
+timer4: Timers.STM32_Timer @ sysbus 0x40000800
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@47
+
+timer5: Timers.STM32_Timer @ sysbus 0x40000C00
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@48
+
+timer6: Timers.STM32_Timer @ sysbus 0x40001000
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@49
+
+timer7: Timers.STM32_Timer @ sysbus 0x40001400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@50
+
+timer8: Timers.STM32_Timer @ sysbus 0x40013400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@52
+
+timer15: Timers.STM32_Timer @ sysbus 0x40014000
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@69
+
+timer16: Timers.STM32_Timer @ sysbus 0x40014400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@70
+
+timer17: Timers.STM32_Timer @ sysbus 0x40014800
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@71
+
+lptim1: Timers.STM32L0_LpTimer @ sysbus 0x46004400
+    frequency: 32768
+    -> nvic@67
+
+lptim2: Timers.STM32L0_LpTimer @ sysbus 0x40009400
+    frequency: 32768
+    -> nvic@68
+
+rtc: STM32.STM32_RTCv3 @ sysbus 0x46007800
+    IRQ -> nvic@2
+
+iwdg: Timers.STM32_IndependentWatchdog @ sysbus 0x40003000
+    frequency: 32000
+    windowOption: true
+    defaultPrescaler: 0
+
+wwdg: STM32.STM32_WWDG @ sysbus 0x40002C00
+    timerBaseBit: 11
+    IRQ -> nvic@0
+
+crc: CRC.STM32_CRC @ sysbus 0x40023000
+    series: STM32Series.F0
+    configurablePoly: true
+
+rng: STM32.STM32_RNG @ sysbus 0x420C0800
+    IRQ -> nvic@94
+
+adc1: Analog.STM32L5_ADC @ sysbus 0x42028000
+    referenceVoltage: 3.3
+    externalEventFrequency: 1000
+    -> nvic@37
+
+adc4: Analog.STM32WBA_ADC @ sysbus 0x46021000
+    referenceVoltage: 3.3
+    externalEventFrequency: 1000
+    -> nvic@113
+
+dac1: STM32.STM32L0_DAC @ sysbus 0x46021800
+    channels: 2
+    IRQ -> nvic@38
+
+dma2d: DMA.STM32DMA2D @ sysbus 0x4002B000
+    -> nvic@118
+
+dbgmcu: STM32.STM32_DBGMCU @ sysbus 0xE0044000
+    idCode: 0x20016482
+
+// SYSCFG (EXTICR lives in the EXTI on the U5), RAMCFG, GTZC, TAMP and VREFBUF kept as memory
+syscfg: Memory.MappedMemory @ sysbus 0x46000400
+    size: 0x400
+
+ramcfg: Memory.MappedMemory @ sysbus 0x40026000
+    size: 0x400
+
+tamp: Memory.MappedMemory @ sysbus 0x46007C00
+    size: 0x400
+
+sysbus:
+    init:
+        Tag <0x0BFA0700, 0x0BFA070B> "UID" 0x12345678
+        Tag <0x0BFA07A0, 0x0BFA07A3> "FLASHSIZE" 0x800
+        Tag <0x40012400, 0x400127FF> "GTZC_TZSC1"
+        Tag <0x40012800, 0x40012BFF> "GTZC_TZIC1"
+        Tag <0x4000A400, 0x4000A7FF> "FDCAN1"
+        Tag <0x40006000, 0x400063FF> "CRS"
+        Tag <0x40015400, 0x400157FF> "SAI1"
+        Tag <0x40015800, 0x40015BFF> "SAI2"
+        Tag <0x40025000, 0x400253FF> "MDF1"
+        Tag <0x42040000, 0x4207FFFF> "USB_OTG_FS"
+        Tag <0x420C0000, 0x420C07FF> "AES/HASH"
+        Tag <0x420C8000, 0x420C83FF> "SDMMC1"
+        Tag <0x420D1400, 0x420D17FF> "OCTOSPI1"
+        Tag <0x420D2400, 0x420D27FF> "OCTOSPI2"
+        Tag <0x420C4000, 0x420C43FF> "OCTOSPIM"
+        Tag <0x46025000, 0x460253FF> "LPDMA1"

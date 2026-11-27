@@ -1,0 +1,18 @@
+// ST B-U585I-IOT02A Discovery kit: STM32U585AII6Q (Cortex-M33 160 MHz, 2 MB flash, 786 KB SRAM)
+// LED6 red PH6 and LED7 green PH7 (active low); user button on PC13 (active high); ST-LINK VCP on USART1.
+// The octal flash/PSRAM, sensors and Wi-Fi module come with their device models.
+
+using "platforms/cpus/st/stm32u585.repl"
+
+gpioPortH:
+    6 -> led6@0
+    7 -> led7@0
+
+led6: Miscellaneous.LED @ gpioPortH 6
+    invert: true
+
+led7: Miscellaneous.LED @ gpioPortH 7
+    invert: true
+
+userButton: Miscellaneous.Button @ gpioPortC 13
+    -> gpioPortC@13
