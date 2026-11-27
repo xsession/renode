@@ -39,6 +39,26 @@ gpt: Timers.RenesasRA_GPT @ sysbus 0x40078000
     // GPT6_PC is not connected
     [0x3F-0x46] -> icu@[0x8F-0x96]
     // GPT7_PC is not connected
+    // GTIOCnA = 72 + 2n, GTIOCnB = 73 + 2n, to the pins that carry them (PSEL 3: port input 128 + pin)
+    72 -> port1@135 | port3@128
+    73 -> port1@134 | port1@136
+    74 -> port1@133 | port1@137
+    75 -> port1@132 | port1@138
+    76 -> port1@131 | port1@141 | port5@128
+    77 -> port1@130 | port5@129
+    78 -> port1@139
+    79 -> port1@140 | port5@130
+    80 -> port2@133 | port3@130
+    81 -> port2@132 | port3@129
+    82 -> port1@129 | port4@137
+    83 -> port1@128 | port4@136
+    84 -> port4@128 | port4@139
+    85 -> port4@129 | port4@138
+    86 -> port3@132
+    87 -> port3@131
+
+// 12-bit DAC on P014 (A0 on the Uno R4): Voltage property
+dac12: Analog.RenesasRA_DAC12 @ sysbus 0x4005E000
 
 agt0: Timers.RenesasRA_AGT @ sysbus 0x40084000
     lowSpeedOnChipOscillatorFrequency: 32768
@@ -375,7 +395,6 @@ sysbus:
         Tag <0x4001b000,0x4001b027> "DBG" // Debug Function
         Tag <0x40074000,0x4007400f> "CRC" // CRC Calculator
         Tag <0x40081000,0x40081033> "CTSU" // Capacitive Touch Sensing Unit
-        Tag <0x4005e000,0x4005e00b> "DAC12" // 12-bit D/A converter
         Tag <0x4009e000,0x4009e007> "DAC8" // 8-bit D/A converter
         Tag <0x40005000,0x4000501f> "DMAC0" // Direct memory access controller 0
         Tag <0x40005200,0x40005203> "DMA" // DMAC Module Activation

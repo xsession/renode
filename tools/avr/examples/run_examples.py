@@ -25,6 +25,7 @@ Options:
   adc:CH=V        analog input CH (A0 = 0) at V volts
   at:T:CMD        monitor command at time T s ('_' for spaces)
   setup:CMD       monitor command before the run
+  define:NAME=VAL build the sketch with -DNAME=VAL
   uartin:T:TEXT   type TEXT (and a newline) into Serial at time T; uartraw:T:TEXT without the newline
   dutyfrom:T      measure duty cycles (and edges) only from time T
   usbhost         a USB host (Concerto_USBTestHost "usbhost") attached to the board's USB device; it enumerates
@@ -68,7 +69,7 @@ BOARDS = {
                      core="megaavr", uarts=["usart3", "usart1"], adc="adc0"),
     # ARM: loaded as ELF; SAM PIO ports (pioA..) take pin inputs as GPIO numbers and record their output pins
     "due": dict(fqbn="arduino:sam:arduino_due_x_dbg", repl="platforms/boards/arduino/arduino_due.repl", variant="arduino_due_x",
-                core="sam", family="sam", uarts=["uart", "usart0", "usart1", "usart3"], adc="adc"),
+                core="sam", family="sam", uarts=["uart", "usart0", "usart1", "usart3"], adc="adc", usbdev="uotghs"),
     # Renesas RA4M1: GPIO ports port0..port9; Serial is SCI9 (R4 WiFi, to the ESP32-S3 bridge), Serial1 SCI2
     "r4wifi": dict(fqbn="arduino:renesas_uno:unor4wifi", repl="platforms/boards/arduino/arduino_uno_r4_wifi.repl", variant="UNOWIFIR4",
                    core="renesas_uno", family="ra", uarts=["sci9", "sci2"], adc="adc14"),
@@ -89,9 +90,17 @@ BOARDS = {
                       variant="ARDUINO_NANO33BLE", core="mbed_nano", family="nrf", uarts=["uart0"], adc="saadc",
                       usbdev="usbd", defines="-DSELFTEST_SERIAL1", init=["cpu InitVectorTableOffset 0x10000"],
                       usbinit=["clock VbusPresent true"]),
+    "nano33blesense": dict(fqbn="arduino:mbed_nano:nano33ble", repl="platforms/boards/arduino/arduino_nano_33_ble_sense.repl",
+                           variant="ARDUINO_NANO33BLE", core="mbed_nano", family="nrf", uarts=["uart0"], adc="saadc",
+                           usbdev="usbd", defines="-DSELFTEST_SERIAL1", init=["cpu InitVectorTableOffset 0x10000"],
+                           usbinit=["clock VbusPresent true"]),
+    "nano33blesense2": dict(fqbn="arduino:mbed_nano:nano33ble", repl="platforms/boards/arduino/arduino_nano_33_ble_sense_rev2.repl",
+                            variant="ARDUINO_NANO33BLE", core="mbed_nano", family="nrf", uarts=["uart0"], adc="saadc",
+                            usbdev="usbd", defines="-DSELFTEST_SERIAL1", init=["cpu InitVectorTableOffset 0x10000"],
+                            usbinit=["clock VbusPresent true"]),
     # STM32H747 (Arduino mbed core on the M7): gpioPortA..K; the sketch is linked after the bootloader at 0x08040000
     "giga": dict(fqbn="arduino:mbed_giga:giga", repl="platforms/boards/arduino/arduino_giga_r1.repl", variant="GIGA",
-                 core="mbed_giga", family="stm32", uarts=["usart1"], adc="adcM1S2", defines="-DSELFTEST_SERIAL1",
+                 core="mbed_giga", family="stm32", uarts=["usart1"], adc="adcM1S2", defines="-DSELFTEST_SERIAL1", usbdev="usb2",
                  init=["cpu InitVectorTableOffset 0x08040000"],
                  # the ELF's empty segments have load addresses inside .data's flash image, and LoadELF would zero it
                  image="hex"),
@@ -280,9 +289,12 @@ def sketch_path(spec):
     raise SystemExit("bad sketch " + spec)
 
 
-def build(board, spec):
+def build(board, spec, defines=()):
     src = sketch_path(spec)
     out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
+    # a build with other defines goes to its own folder
+    if defines:
+        out += "_" + "_".join(re.sub(r"\W", "", d) for d in defines)
     pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra", "samd", "rp2040", "nrf", "stm32") else "*.hex"
     if BOARDS[board].get("image") == "hex":
         pattern = "*.ino.hex"
@@ -296,8 +308,9 @@ def build(board, spec):
     cmd = ["arduino-cli", "compile", "--fqbn", BOARDS[board]["fqbn"], "--output-dir", out, src]
     if BOARDS[board].get("options"):
         cmd[2:2] = ["--board-options", BOARDS[board]["options"]]
-    if BOARDS[board].get("defines"):
-        cmd[2:2] = ["--build-property", "compiler.cpp.extra_flags=" + BOARDS[board]["defines"]]
+    flags = " ".join(([BOARDS[board]["defines"]] if BOARDS[board].get("defines") else []) + ["-D" + d for d in defines])
+    if flags:
+        cmd[2:2] = ["--build-property", "compiler.cpp.extra_flags=" + flags]
     r = subprocess.run(cmd, capture_output=True, text=True)
     hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     if r.returncode != 0 or not hexes:
@@ -310,7 +323,7 @@ def unescape(s):
 
 
 def run(board, spec, seconds, items, pins):
-    hexfile, err = build(board, spec)
+    hexfile, err = build(board, spec, [x[7:] for x in items if x.startswith("define:")])
     if not hexfile:
         return ["build failed: " + err]
     b = BOARDS[board]
@@ -424,7 +437,7 @@ def run(board, spec, seconds, items, pins):
         log = r.stdout + r.stderr
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode(errors="ignore") if isinstance(e.stdout, bytes) else (e.stdout or "")
-        log += "\nTIMEOUT"
+        log += "\nRUNNER-TIMEOUT"
     open(logfile, "w").write(log)
     uart = [open(f, errors="ignore").read() if os.path.exists(f) else "" for f in uart_files]
     pinstate = {}
@@ -433,7 +446,7 @@ def run(board, spec, seconds, items, pins):
             f = l.split()
             pinstate[int(f[0])] = (int(f[1]), int(f[2]), float(f[3]))
     failures = []
-    if "There was an error executing command" in log or "TIMEOUT" in log or "No such command or device" in log:
+    if "There was an error executing command" in log or "RUNNER-TIMEOUT" in log or "No such command or device" in log:
         m = re.search(r"(There was an error executing command.*?\n.*?\n)", log)
         failures.append("monitor error: " + (m.group(1) if m else log[-500:]).strip())
     for c in items:

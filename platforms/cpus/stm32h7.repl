@@ -582,10 +582,14 @@ qspi: SPI.STM32H7_QuadSPI @ {
 
 // Alternate function mapping connections. For more details see `stm32l071.repl`.
 timer1:
-    0 -> gpioPortA#07@01 | gpioPortA#08@01 | gpioPortB#13@01 | gpioPortE#08@01 | gpioPortE#09@01 | gpioPortK#00@01 | gpioPortK#01@01
-    1 -> gpioPortA#09@01 | gpioPortB#00@01 | gpioPortB#14@01 | gpioPortE#10@01 | gpioPortE#11@01 | gpioPortJ#10@01 | gpioPortJ#11@01
-    2 -> gpioPortA#10@01 | gpioPortB#01@01 | gpioPortB#15@01 | gpioPortE#12@01 | gpioPortE#13@01 | gpioPortJ#08@01 | gpioPortJ#09@01
+    0 -> gpioPortA#08@01 | gpioPortE#09@01 | gpioPortK#01@01
+    1 -> gpioPortA#09@01 | gpioPortE#11@01 | gpioPortJ#10@01
+    2 -> gpioPortA#10@01 | gpioPortE#13@01 | gpioPortJ#08@01
     3 -> gpioPortA#11@01 | gpioPortE#14@01
+    // complementary outputs CH1N-CH3N
+    4 -> gpioPortA#07@01 | gpioPortB#13@01 | gpioPortE#08@01 | gpioPortK#00@01
+    5 -> gpioPortB#00@01 | gpioPortB#14@01 | gpioPortE#10@01 | gpioPortJ#11@01
+    6 -> gpioPortB#01@01 | gpioPortB#15@01 | gpioPortE#12@01 | gpioPortJ#09@01
 
 timer2:
     0 -> gpioPortA#00@01 | gpioPortA#05@01 | gpioPortA#15@01
@@ -612,10 +616,14 @@ timer5:
     3 -> gpioPortA#03@02 | gpioPortI#00@02
 
 timer8:
-    0 -> gpioPortA#05@03 | gpioPortA#07@03 | gpioPortC#06@03 | gpioPortI#05@03 | gpioPortJ#08@03 | gpioPortJ#09@03
-    1 -> gpioPortB#00@03 | gpioPortB#14@03 | gpioPortC#07@03 | gpioPortI#06@03 | gpioPortJ#06@03 | gpioPortJ#07@03 | gpioPortJ#10@03 | gpioPortJ#11@03
-    2 -> gpioPortB#01@03 | gpioPortB#15@03 | gpioPortC#08@03 | gpioPortI#07@03 | gpioPortK#00@03 | gpioPortK#01@03
+    0 -> gpioPortC#06@03 | gpioPortI#05@03 | gpioPortJ#08@03
+    1 -> gpioPortC#07@03 | gpioPortI#06@03 | gpioPortJ#06@03 | gpioPortJ#10@03
+    2 -> gpioPortC#08@03 | gpioPortI#07@03 | gpioPortK#00@03
     3 -> gpioPortC#09@03 | gpioPortI#02@03
+    // complementary outputs CH1N-CH3N
+    4 -> gpioPortA#05@03 | gpioPortA#07@03 | gpioPortH#13@03 | gpioPortJ#09@03
+    5 -> gpioPortB#00@03 | gpioPortB#14@03 | gpioPortH#14@03 | gpioPortJ#07@03 | gpioPortJ#11@03
+    6 -> gpioPortB#01@03 | gpioPortB#15@03 | gpioPortH#15@03 | gpioPortK#01@03
 
 timer12:
     0 -> gpioPortB#14@02 | gpioPortH#06@02

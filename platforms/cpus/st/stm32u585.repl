@@ -389,3 +389,33 @@ sysbus:
         Tag <0x420D2400, 0x420D27FF> "OCTOSPI2"
         Tag <0x420C4000, 0x420C43FF> "OCTOSPIM"
         Tag <0x46025000, 0x460253FF> "LPDMA1"
+
+// timer outputs to their alternate-function pins (output n = CH(n+1), 4 + n = CH(n+1)N); the pins the Arduino UNO Q's
+// PWM pins use (TIM1/2: AF1, TIM3/4/5: AF2, TIM8: AF3)
+timer1:
+    3 -> gpioPortA#11@01
+    4 -> gpioPortB#13@01
+    5 -> gpioPortB#14@01
+    6 -> gpioPortB#15@01
+
+timer2:
+    1 -> gpioPortB#03@01
+    2 -> gpioPortB#10@01
+    3 -> gpioPortB#11@01
+
+timer3:
+    0 -> gpioPortB#04@02
+    2 -> gpioPortB#00@02
+    3 -> gpioPortB#01@02
+
+timer4:
+    2 -> gpioPortB#08@02
+    3 -> gpioPortB#09@02
+
+timer5:
+    0 -> gpioPortH#10@02
+    1 -> gpioPortH#11@02
+    2 -> gpioPortH#12@02
+
+timer8:
+    7 -> gpioPortB#02@03

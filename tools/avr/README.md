@@ -16,25 +16,37 @@ sensors, actuators and displays most often wired to them.
 | Arduino Due | SAM3X8E | `arduino_due.repl` | UART (programming port); Serial1-3: USART0/1/3 |
 | Arduino Uno R4 WiFi | RA4M1 | `arduino_uno_r4_wifi.repl` | SCI9 (to the ESP32-S3 bridge); Serial1: SCI2 |
 | Arduino Uno R4 Minima | RA4M1 | `arduino_uno_r4_minima.repl` | USB CDC; Serial1: SCI2 |
-| Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5; LSM6DS3 IMU (NINA-W102 Wi-Fi not modelled) |
-| Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC on Wire |
-| Arduino Nano RP2040 Connect | RP2040 | `arduino_nano_rp2040_connect.repl` (load the RP2040 boot ROM first) | USB CDC; Serial1: UART0; LSM6DSOX IMU |
-| Arduino GIGA R1 WiFi | STM32H747 (M7) | `arduino_giga_r1.repl` (load the `.hex`; `cpu InitVectorTableOffset 0x08040000`) | USB CDC (not modelled); Serial1: USART1 |
-| Arduino UNO Q | STM32U585 | `arduino_uno_q.repl` (core loader ELF + sketch `.bin-zsk.bin` at 0x08100000; drive PG13 high) | Monitor link to the MPU (not modelled); Serial1: USART1 |
+| Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5; LSM6DS3 IMU, ATECC608A; NINA-W102 Wi-Fi (WiFiNINA, emulated network) |
+| Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC and ATECC508A on Wire; NINA-W102 Wi-Fi |
+| Arduino Nano RP2040 Connect | RP2040 | `arduino_nano_rp2040_connect.repl` (load the RP2040 boot ROM first) | USB CDC; Serial1: UART0; LSM6DSOX IMU, ATECC608A; NINA-W102 Wi-Fi |
+| Arduino GIGA R1 WiFi | STM32H747 (M7) | `arduino_giga_r1.repl` (load the `.hex`; `cpu InitVectorTableOffset 0x08040000`) | USB CDC; Serial1: USART1 |
+| Arduino UNO Q | STM32U585 | `arduino_uno_q.repl` (core loader ELF + sketch `.bin-zsk.bin` at 0x08100000; drive PG13 high) | Monitor and Bridge through the emulated MPU router (`router`); Serial1: USART1; LED matrix |
 | Arduino Nano 33 BLE | nRF52840 | `arduino_nano_33_ble.repl` (sketch at 0x10000: `cpu InitVectorTableOffset 0x10000`) | USB CDC (with VBUS: `clock VbusPresent true`); Serial1: UARTE0 |
+| Arduino Nano 33 BLE Sense (rev1, rev2) | nRF52840 | `arduino_nano_33_ble_sense.repl`, `arduino_nano_33_ble_sense_rev2.repl` | as the Nano 33 BLE, plus the sensors on Wire1 (LSM9DS1 or BMI270/BMM150, HTS221 or HS3001, LPS22HB, APDS-9960) |
 
 ARM boards run with Renode's Cortex-M models. `PerformanceInMips` is set so the Arduino cores' calibrated
 delay loops come out exact: 56 MIPS for the 84 MHz SAM3X, 24 for the 48 MHz RA4M1, 36 for the 48 MHz SAMD21.
 
+`analogWrite` and the DACs follow the timers to the pins: SAMD21 TCC/TC (`SAMD21_TCC`, `SAMD21_TC`) and DAC, SAM3X
+TC/PWM (`SAM3X_TC`, `SAM3X_PWM`) and DACC, RA4M1 GPT outputs and DAC12, STM32 timer outputs including the
+complementary CHxN, all through the GPIO models' peripheral pin-mux inputs. The R4 WiFi and UNO Q LED matrices are
+`CharlieplexMatrix` parts that read the pin drive (`matrix Frame`). The Due's native USB (`SerialUSB`) is the
+`SAM3X_UOTGHS` device controller; the GIGA's USB is the DesignWare OTG model. The NINA-W102 (`NinaW102`) speaks the
+WiFiNINA SPI protocol with an emulated network: access points (`Networks`), DNS (`Hosts`), TCP echo or an HTTP
+answer (`HttpBody`), time, and its GPIOs (`PinValue`). The ATECC508A/608A (`ATECC608`) does random, read/write,
+lock, key generation, ECDSA P-256 sign/verify, SHA-256 and HMAC. The Nano 33 BLE Sense sensors work with Arduino's
+own libraries (Arduino_LSM9DS1, Arduino_HTS221, Arduino_LPS22HB, Arduino_APDS9960 on rev1; Arduino_BMI270_BMM150 and
+Arduino_HS300x on rev2): `HTS221`, `BMI270` (Bosch configuration upload, ranges) and `BMM150` (trims chosen so the
+Bosch compensation returns the set field in µT) follow their properties.
+
 Not modelled yet:
-- **Due:** the PWM controller and TC waveform outputs (`analogWrite` on PWM pins), native USB (`SerialUSB`) and the DAC.
-- **Uno R4:** the DAC and the R4 WiFi's LED matrix and ESP32-S3.
-- **SAMD21:** TCC PWM outputs (`analogWrite`), the DAC and the NINA-W102 Wi-Fi/BLE module.
-- **Nano RP2040 Connect:** the NINA-W102, the PDM microphone and the ATECC608A.
-- **GIGA R1:** USB (OTG FS: mbed's STM32 USB stack would need a full DesignWare OTG device model), the Wi-Fi/BLE
-  module, QSPI flash, display and camera connectors.
-- **UNO Q:** the Linux (QRB2210) side, so `Serial`/Monitor and the Bridge, and the LED matrix.
-- **Nano 33 BLE:** the radio (BLE) and the APDS-9960, HTS221 and LPS22HB of the Sense variants.
+- **Uno R4 WiFi:** the ESP32-S3 (WiFiS3 AT modem on SCI9).
+- **Uno WiFi Rev2:** the NINA-W102 (on SPI there too; not wired yet).
+- **NINA-W102 boards:** BLE (HCI over UART, ArduinoBLE).
+- **Nano RP2040 Connect, Nano 33 BLE Sense:** the PDM microphone.
+- **GIGA R1:** the Wi-Fi/BLE module, QSPI flash, display and camera connectors.
+- **UNO Q:** the Linux (QRB2210) side itself; the router answers the Monitor and Bridge RPCs from the monitor.
+- **Nano 33 BLE:** the radio (BLE).
 
 The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
 status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`) and the USBFS device controller (`RenesasRA_USBFS`, the

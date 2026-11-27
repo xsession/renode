@@ -67,26 +67,50 @@ usb: USB.SAMD21_USB @ sysbus 0x41005000
 evsys: Miscellaneous.RegisterStorage @ sysbus 0x42000400
     size: 0x40
 
-tcc0: Miscellaneous.RegisterStorage @ sysbus 0x42002000
-    size: 0x100
+// TCC0-2 and TC3-5 with their waveform outputs on the pins the Arduino variants use (GPIO input 32·(1 + f) + pin:
+// function E = 160 + pin, F = 192 + pin); a pin follows its timer while PINCFG.PMUXEN is set and PMUX selects f
+tcc0: Timers.SAMD21_TCC @ sysbus 0x42002000
+    channels: 4
+    outputs: 8
+    counterBits: 24
+    IRQ -> nvic@15
+    0 -> gpio_a@164
+    1 -> gpio_a@165
+    2 -> gpio_a@202
+    3 -> gpio_a@203
+    6 -> gpio_a@212
+    7 -> gpio_a@213
 
-tcc1: Miscellaneous.RegisterStorage @ sysbus 0x42002400
-    size: 0x100
+tcc1: Timers.SAMD21_TCC @ sysbus 0x42002400
+    channels: 2
+    outputs: 4
+    counterBits: 24
+    IRQ -> nvic@16
+    0 -> gpio_a@170
+    1 -> gpio_a@167 | gpio_a@171
 
-tcc2: Miscellaneous.RegisterStorage @ sysbus 0x42002800
-    size: 0x100
+tcc2: Timers.SAMD21_TCC @ sysbus 0x42002800
+    channels: 2
+    outputs: 2
+    counterBits: 16
+    IRQ -> nvic@17
+    0 -> gpio_a@176
+    1 -> gpio_a@177
 
-tc3: Timers.SAMD21_Timer @ sysbus 0x42002C00
-    baseFrequency: 48000000
+tc3: Timers.SAMD21_TC @ sysbus 0x42002C00
     IRQ -> nvic@18
+    0 -> gpio_a@178
+    1 -> gpio_a@179
 
-tc4: Timers.SAMD21_Timer @ sysbus 0x42003000
-    baseFrequency: 48000000
+tc4: Timers.SAMD21_TC @ sysbus 0x42003000
     IRQ -> nvic@19
+    0 -> gpio_a@182 | gpio_b@168
+    1 -> gpio_a@183 | gpio_b@169
 
-tc5: Timers.SAMD21_Timer @ sysbus 0x42003400
-    baseFrequency: 48000000
+tc5: Timers.SAMD21_TC @ sysbus 0x42003400
     IRQ -> nvic@20
+    0 -> gpio_b@170
+    1 -> gpio_b@171
 
 adc: Analog.SAMD21_ADC @ sysbus 0x42004000
     supply: 3.3
@@ -95,8 +119,8 @@ adc: Analog.SAMD21_ADC @ sysbus 0x42004000
 ac: Miscellaneous.RegisterStorage @ sysbus 0x42004400
     size: 0x40
 
-dac: Miscellaneous.RegisterStorage @ sysbus 0x42004800
-    size: 0x20
+// 10-bit DAC on PA02 (Voltage property)
+dac: Analog.SAMD21_DAC @ sysbus 0x42004800
 
 i2s: Miscellaneous.RegisterStorage @ sysbus 0x42005000
     size: 0x100

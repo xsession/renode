@@ -1,6 +1,8 @@
 // Arduino MKR WiFi 1010: ATSAMD21G18A at 48 MHz (32 kHz crystal). Serial is USB CDC (attach a USB host to `usb`), Serial1
 // SERCOM5 on D13/D14 (PB23/PB22), Wire SERCOM2 on D11/D12 (PA08/PA09) with the BQ24195L charger at 0x6B, SPI
-// SERCOM1. LED_BUILTIN (D6) on PA20. The NINA-W102 (SERCOM4 SPI/UART) and the ATECC508A are not modelled.
+// SERCOM1. LED_BUILTIN (D6) on PA20. The ATECC508A is on Wire. The NINA-W102 is modelled as WiFiNINA sees it on SERCOM4
+// SPI (SS PA14, ACK PA28, inverted RESETN PB08, GPIO0 PA27) with an emulated network (`wifi` properties; its RGB LED on NINA pins
+// 25-27 reads back with `wifi PinValue`); its BLE (HCI over UART) is not modelled.
 
 using "platforms/cpus/microchip/atsamd21g18a.repl"
 
@@ -16,3 +18,22 @@ led: Miscellaneous.LED @ gpio_a 20
 
 gpio_a:
     20 -> led@0
+
+// CryptoAuthentication chip on Wire (ArduinoECCX08)
+crypto: Parts.ATECC608 @ sercom2 0x60
+    model: "ATECC508A"
+
+// u-blox NINA-W102 with nina-fw on SPIWIFI (WiFiNINA)
+sercom4: SPI.SAMD21_SPI @ sysbus 0x42001800
+    IRQ -> nvic@13
+
+wifi: Parts.NinaW102 @ sercom4
+    csPort: gpio_a
+    csPin: 14
+    ackPort: gpio_a
+    ackPin: 28
+    resetPort: gpio_b
+    resetPin: 8
+    resetInverted: true
+    irqPort: gpio_a
+    irqPin: 27

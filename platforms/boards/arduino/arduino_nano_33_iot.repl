@@ -1,7 +1,8 @@
 // Arduino Nano 33 IoT: ATSAMD21G18A at 48 MHz, crystal-less (DFLL in USB clock recovery). Serial is USB CDC
 // (attach the usb device to a USB host), Serial1 is SERCOM5 on D0/D1 (PB23/PB22), Wire SERCOM4 on A4/A5 with the
-// LSM6DS3 IMU, SPI SERCOM1. LED_BUILTIN (D13) on PA17. The u-blox NINA-W102 (Wi-Fi/BLE) on SERCOM2/SERCOM3 is not
-// modelled.
+// LSM6DS3 IMU and the ATECC608A, SPI SERCOM1. LED_BUILTIN (D13) on PA17. The u-blox NINA-W102 is modelled as WiFiNINA
+// sees it on SERCOM2 SPI (SS PA14, ACK PA28, RESETN PA08, GPIO0 PA27) with an emulated network (`wifi` properties); its BLE
+// (HCI over SERCOM3) is not modelled.
 
 using "platforms/cpus/microchip/atsamd21g18a.repl"
 
@@ -19,3 +20,21 @@ gpio_a:
 // on-board 6-axis IMU on Wire
 imu: Parts.LSM6DS @ sercom4 0x6A
     model: "LSM6DS3"
+
+// CryptoAuthentication chip on Wire (ArduinoECCX08)
+crypto: Parts.ATECC608 @ sercom4 0x60
+    model: "ATECC608A"
+
+// u-blox NINA-W102 with nina-fw on SPIWIFI (WiFiNINA)
+sercom2: SPI.SAMD21_SPI @ sysbus 0x42001000
+    IRQ -> nvic@11
+
+wifi: Parts.NinaW102 @ sercom2
+    csPort: gpio_a
+    csPin: 14
+    ackPort: gpio_a
+    ackPin: 28
+    resetPort: gpio_a
+    resetPin: 8
+    irqPort: gpio_a
+    irqPin: 27

@@ -170,3 +170,32 @@ giga | ex:01.Basics/Blink | 3.0 | toggles:87>=2
 giga | local:selftest | 2.0 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=2 uart:micros=2 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.39:2=1 input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0
 unoq | ex:01.Basics/Blink | 3.0 | toggles:50>=2
 unoq | local:selftest | 2.5 | adc:0=1.65 adc:1=0.825 uart:A0=512 uart:A1=256 uart:delay250_millis=250 uart:float=6.2832 uart:pullup7=1 uart:int0Count=3 uart:SELFTEST_DONE input:1.39:2=1 input:1.4:2=0 input:1.41:2=1 input:1.42:2=0 input:1.43:2=1 input:1.44:2=0
+giga | local:usbserial | 2.5 | usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:2.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart:USB_OPEN
+giga | ex:04.Communication/ASCIITable | 4 | usbhost log:USB_configured propstr:sysbus.usbhost_Received=~,_dec:_126,_hex:_7E
+iot33    | local:pwm_dac | 1.0 | define:PWM_PIN=5 define:DAC_PIN=A0 dutyfrom:0.5 duty:5=0.251~0.01 uart:pwm5=64 uart:dac=512 prop:sysbus.dac_Voltage=1.6516~0.005
+iot33    | local:pwm_dac | 1.0 | define:PWM_PIN=2 dutyfrom:0.5 duty:2=0.251~0.01 uart:pwm2=64
+mkr1010  | local:pwm_dac | 1.0 | define:PWM_PIN=2 define:DAC_PIN=A0 dutyfrom:0.5 duty:2=0.251~0.01 uart:pwm2=64 prop:sysbus.dac_Voltage=1.6516~0.005
+due      | local:pwm_dac | 1.0 | define:PWM_PIN=7 define:DAC_PIN=DAC0 dutyfrom:0.5 duty:7=0.251~0.01 uart:pwm7=64 uart:dac=512 prop:sysbus.dacc_Voltage0=1.6503~0.005
+due      | local:pwm_dac | 1.0 | define:PWM_PIN=2 dutyfrom:0.5 duty:2=0.251~0.01 uart:pwm2=64
+r4wifi   | local:pwm_dac | 1.0 | define:PWM_PIN=6 define:DAC_PIN=A0 dutyfrom:0.5 duty:6=0.251~0.01 uart:pwm6=64 uart:dac=512 prop:sysbus.dac12_Voltage=2.5~0.005
+r4minima | local:pwm_dac | 1.0 | define:PWM_PIN=3 define:DAC_PIN=A0 dutyfrom:0.5 duty:3=0.251~0.01 uart:pwm3=64 uart:dac=512 prop:sysbus.dac12_Voltage=2.5~0.005
+rp2040connect | local:pwm_dac | 2.0 | define:PWM_PIN=5 dutyfrom:1.2 duty:5=0.251~0.01 uart:pwm5=64
+nano33ble | local:pwm_dac | 2.0 | define:PWM_PIN=5 dutyfrom:1.2 duty:5=0.251~0.01 uart:pwm5=64
+giga     | local:pwm_dac | 2.0 | define:PWM_PIN=5 define:DAC_PIN=A12 dutyfrom:1.2 duty:5=0.251~0.01 uart:pwm5=64
+unoq     | local:pwm_dac | 2.0 | define:PWM_PIN=5 dutyfrom:1.2 duty:5=0.251~0.01 uart:pwm5=64
+unoq     | local:pwm_dac | 2.0 | define:PWM_PIN=3 dutyfrom:1.2 duty:3=0.251~0.01 uart:pwm3=64
+r4wifi   | local:led_matrix | 1.0 | uart:MATRIX_ON propstr:sysbus.matrix_Frame=############/............/............/............/............/............/............/#...........
+unoq     | local:led_matrix | 2.0 | uart:MATRIX_ON propstr:sysbus.matrix_Frame=#############/............./............./............./............./............./............./#............
+unoq     | local:router_bridge | 2.5 | setup:sysbus.router_SetResponse_"temp"_"21" at:1.5:sysbus.router_Write_"hello\n" at:2.0:sysbus.router_Call_"add"_"2,3" propstr:sysbus.router_Output=MONITOR_OK propstr:sysbus.router_Output=temp=21 propstr:sysbus.router_Output=HELLO propstr:sysbus.router_Provided=add propstr:sysbus.router_LastResult=5
+due      | local:usbserial | 2.5 | define:USE_SERIALUSB usbhost propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:2.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO uart1:USB_OPEN
+nano33blesense | local:sense_probe | 1.5 | uart:lsm9ds1=68 uart:hts221=BC uart:lps22hb=B1 uart:apds9960=AB uart:bmi270=none uart:PROBE_DONE
+nano33blesense2 | local:sense_probe | 1.5 | uart:hts221=none uart:lps22hb=B1 uart:apds9960=AB uart:bmi270=24 uart:PROBE_DONE
+iot33 | local:eccx08_test | 3.0 | uart:serial=0123A5B6C7D8E9F0EE uart:random=ok uart:locked=1 uart:genkey=ok uart:sign=ok uart:verify=ok uart:tampered=rejected uart:sha256=BA7816BF uart:ECC_DONE
+mkr1010 | local:eccx08_test | 3.0 | uart:serial=0123A5B6C7D8E9F0EE uart:random=ok uart:locked=1 uart:genkey=ok uart:sign=ok uart:verify=ok uart:tampered=rejected uart:sha256=BA7816BF uart:ECC_DONE
+rp2040connect | local:eccx08_test | 3.5 | uart:serial=0123A5B6C7D8E9F0EE uart:locked=1 uart:verify=ok uart:tampered=rejected uart:sha256=BA7816BF uart:ECC_DONE
+# WiFiNINA against the emulated NINA-W102 (scan, WPA2 join, DHCP, DNS, HTTP GET, time, NINA GPIO)
+iot33 | local:wifinina_test | 10.0 | setup:sysbus.sercom2.wifi_HttpBody_"hello-embeddyn" uart:fw=1.5.0 uart:scan=2 uart:net=embeddyn uart:status=3 uart:ssid=embeddyn uart:ip=192.168.1.50 uart:dns=93.184.216.34 uart:time=ok uart:http=200 uart:body=hello-embeddyn uart:NINA_DONE propstr:sysbus.sercom2.wifi_PinValue_25=0x00000080
+mkr1010 | local:wifinina_test | 10.0 | setup:sysbus.sercom4.wifi_HttpBody_"hello-embeddyn" uart:fw=1.5.0 uart:scan=2 uart:status=3 uart:ip=192.168.1.50 uart:http=200 uart:body=hello-embeddyn uart:NINA_DONE propstr:sysbus.sercom4.wifi_PinValue_25=0x00000080
+rp2040connect | local:wifinina_test | 12.0 | setup:sysbus.spi1.wifi_HttpBody_"hello-embeddyn" uart:fw=1.5.0 uart:scan=2 uart:status=3 uart:ip=192.168.1.50 uart:http=200 uart:body=hello-embeddyn uart:NINA_DONE
+nano33blesense | local:sense_libs | 3.0 | uart:imu=ok uart:env=ok uart:baro=ok uart:apds=ok uart:temp=25.0 uart:hum=50.0 uart:press=101.3 uart:LIBS_DONE
+nano33blesense2 | local:sense_libs | 3.0 | define:REV2 setup:sysbus.twi0.hs3003_Temperature_22.5 setup:sysbus.twi0.hs3003_Humidity_40 uart:imu=ok uart:env=ok uart:baro=ok uart:apds=ok uart:accz=1.00 uart:magx=20.0 uart:temp=22.5 uart:hum=40. uart:press=101.3 uart:LIBS_DONE

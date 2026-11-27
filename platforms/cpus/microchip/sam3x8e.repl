@@ -1,7 +1,7 @@
 // Microchip (Atmel) SAM3X8E: Cortex-M3 at 84 MHz, 512 KB flash (two 256 KB banks), 96 KB SRAM (64 KB + 32 KB).
 // NVIC interrupt n is peripheral ID n (DS11057 table 9-1). The PMC reports its oscillators, PLLs and master clock
-// ready at once; blocks only configured by Arduino (SMC, MATRIX, SUPC, RTT, RTC, GPBR, DMAC, PWM, DACC, UOTGHS,
-// EMAC, CAN, HSMCI, SSC) are register storage.
+// ready at once; blocks only configured by Arduino (SMC, MATRIX, SUPC, RTT, RTC, GPBR, DMAC, EMAC, CAN,
+// HSMCI, SSC) are register storage. TC0-2, PWM and DACC drive the Due's PWM and DAC pins; UOTGHS is a USB device.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m3"
@@ -93,23 +93,33 @@ rstc: Miscellaneous.SAM4S_RSTC @ sysbus 0x400E1A00
 wdt: Timers.SAM4S_WDT @ sysbus 0x400E1A50
     resetController: rstc
 
-tc0: Timers.SAM_TC @ sysbus 0x40080000
+// TC0-TC2 with waveform outputs (3 + 2·n = TIOAn, 4 + 2·n = TIOBn of the block) on the pins the Arduino Due uses,
+// all peripheral B: PIO input 32·(1 + 1) + pin
+tc0: Timers.SAM3X_TC @ sysbus 0x40080000
     masterClockFrequency: 84000000
     0 -> nvic@27
     1 -> nvic@28
     2 -> nvic@29
+    3 -> pioB@89
+    4 -> pioB@91
 
-tc1: Timers.SAM_TC @ sysbus 0x40084000
+tc1: Timers.SAM3X_TC @ sysbus 0x40084000
     masterClockFrequency: 84000000
     0 -> nvic@30
     1 -> nvic@31
     2 -> nvic@32
 
-tc2: Timers.SAM_TC @ sysbus 0x40088000
+tc2: Timers.SAM3X_TC @ sysbus 0x40088000
     masterClockFrequency: 84000000
     0 -> nvic@33
     1 -> nvic@34
     2 -> nvic@35
+    3 -> pioC@89
+    4 -> pioC@90
+    5 -> pioC@92
+    6 -> pioC@93
+    7 -> pioD@71
+    8 -> pioD@72
 
 twi0: I2C.SAM4S_TWI @ sysbus 0x4008C000
     IRQ -> nvic@22
@@ -158,13 +168,21 @@ hsmci: Miscellaneous.RegisterStorage @ sysbus 0x40000000
 ssc: Miscellaneous.RegisterStorage @ sysbus 0x40004000
     size: 0x4000
 
-pwm: Miscellaneous.RegisterStorage @ sysbus 0x40094000
-    size: 0x4000
+// PWM controller: PWML4-7 on PC21-PC24 (peripheral B, Due pins 9-6)
+pwm: Timers.SAM3X_PWM @ sysbus 0x40094000
+    masterClockFrequency: 84000000
+    IRQ -> nvic@36
+    4 -> pioC@85
+    5 -> pioC@86
+    6 -> pioC@87
+    7 -> pioC@88
 
-// UOTGHS: SR (0x804) reports CLKUSABLE and VBUS (the USB device stack is not modelled)
-uotghs: Miscellaneous.RegisterStorage @ sysbus 0x400AC000
-    size: 0x4000
-    fixedBits: "0x804=0x4800"
+// UOTGHS (native USB, SerialUSB on the Due) in device mode: registers and the endpoint FIFO window
+uotghs: USB.SAM3X_UOTGHS @ {
+        sysbus 0x400AC000;
+        sysbus new Bus.BusMultiRegistration { address: 0x20180000; size: 0x50000; region: "fifo" }
+    }
+    IRQ -> nvic@40
 
 emac: Miscellaneous.RegisterStorage @ sysbus 0x400B0000
     size: 0x4000
@@ -178,8 +196,9 @@ can1: Miscellaneous.RegisterStorage @ sysbus 0x400B8000
 dmac: Miscellaneous.RegisterStorage @ sysbus 0x400C4000
     size: 0x4000
 
-dacc: Miscellaneous.RegisterStorage @ sysbus 0x400C8000
-    size: 0x4000
+// 12-bit DAC (DAC0/DAC1: Voltage0/Voltage1)
+dacc: Analog.SAM3X_DACC @ sysbus 0x400C8000
+    IRQ -> nvic@38
 
 sysbus:
     init:
