@@ -1,0 +1,52 @@
+# STM32CubeL4 V1.18 examples on the STM32L496 platform: run_examples.py examples_l496.txt
+# LD2 (green) is PB13, active low: level:PB13=0 means "on". LD1 (orange) is MFX I/O 4, active low:
+# mon:sysbus.i2c2.mfx_Level_4~False means "on". Every example also fails if an error handler runs.
+
+board 32L496GDISCOVERY platforms/boards/st/stm32l496g_disco.repl PB13=led2@0
+
+# --- Applications
+# microSD in the SDMMC1 slot: a fresh FAT card; LED2 on when STM32.TXT was written and read back
+Applications/FatFs/FatFs_uSD_Standalone | 4 | sdcard:sdmmc1:sd level:PB13=0 hit:f_close>=2 xfail:f_mkfs_fails_on_the_SDMMC_data_path
+Applications/FatFs/FatFs_uSD_DMA_RTOS | 5 | sdcard:sdmmc1:sd level:PB13=0 hit:f_close>=2 xfail:f_mkfs_fails_on_the_SDMMC_data_path
+# USB OTG FS is not modelled yet (the stacks fault on the register reads)
+Applications/USB_Device/CDC_Standalone | 1 | skip:needs_the_USB_OTG_FS_model
+Applications/USB_Device/DFU_Standalone | 1 | skip:needs_the_USB_OTG_FS_model
+Applications/USB_Device/HID_Standalone | 1 | skip:needs_the_USB_OTG_FS_model
+Applications/USB_Device/HID_Standalone_BCD | 1 | skip:needs_the_USB_OTG_FS_model
+Applications/USB_Device/HID_Standalone_LPM | 1 | skip:needs_the_USB_OTG_FS_model
+Applications/USB_Host/HID_Standalone | 1 | skip:needs_the_USB_OTG_FS_model_and_the_ST7789H2_LCD
+Applications/USB_Host/MSC_Standalone | 1 | skip:needs_the_USB_OTG_FS_model_and_the_ST7789H2_LCD
+
+# --- Examples
+Examples/DCMI/DCMI_CaptureMode | 1 | skip:needs_the_OV9655_camera_and_ST7789H2_LCD_models
+Examples/DCMI/DCMI_Preview | 1 | skip:needs_the_OV9655_camera_and_ST7789H2_LCD_models
+Examples/DCMI/DCMI_SnapshotMode | 1 | skip:needs_the_OV9655_camera_and_ST7789H2_LCD_models
+Examples/DFSDM/DFSDM_AudioRecord | 1 | skip:needs_the_DFSDM_microphones_and_CS42L51_codec_models
+# DMA2D memory to memory: LED2 on when the transferred data matches
+Examples/DMA2D/DMA2D_MemoryToMemory | 1 | level:PB13=0 xfail:HAL_DMA2D_interrupt_completion_is_flaky
+Examples/DMA2D/DMA2D_MemToMemWithBlending | 1 | skip:needs_the_ST7789H2_LCD_model
+Examples/DMA2D/DMA2D_MemToMemWithLCD | 1 | skip:needs_the_ST7789H2_LCD_model
+Examples/DMA2D/DMA2D_MemToMemWithPFC | 1 | skip:needs_the_ST7789H2_LCD_model
+Examples/DMA2D/DMA2D_RegToMemWithLCD | 1 | skip:needs_the_ST7789H2_LCD_model
+Examples_LL/DMA2D/DMA2D_MemoryToMemory | 1 | level:PB13=0
+Examples_MIX/DMA2D/DMA2D_MemToMemWithLCD | 1 | skip:needs_the_ST7789H2_LCD_model
+Examples_MIX/DMA2D/DMA2D_MemToMemWithRBSwap | 1 | skip:needs_the_ST7789H2_LCD_model
+Examples/DMA/DMA_FLASHToRAM | 1 | level:PB13=0
+Examples/FLASH/FLASH_DualBoot | 1 | skip:needs_the_ST7789H2_LCD_model
+# LED1 on: the pages were erased, programmed and verified
+Examples/FLASH/FLASH_EraseProgram | 2 | mon:sysbus.i2c2.mfx_Level_4~False level:PB13=1
+Examples/FLASH/FLASH_FastProgram | 2 | mon:sysbus.i2c2.mfx_Level_4~False level:PB13=1
+Examples/FLASH/FLASH_WriteProtection | 2 | hit:HAL_FLASHEx_OBGetConfig
+# 1 MB PSRAM on FMC: written and read back, LED2 on
+Examples/FMC/FMC_SRAM | 1 | level:PB13=0
+# the joystick SEL button (PC13, EXTI13) toggles LED2
+Examples/GPIO/GPIO_EXTI | 2 | at:0.5:sysbus.gpioPortC.joySel_PressAndRelease at:1.0:sysbus.gpioPortC.joySel_PressAndRelease hit:HAL_GPIO_EXTI_Callback==2
+Examples/GPIO/GPIO_IOToggle | 1 | edges:PB13>=4
+# MX25R6435F on QUADSPI: erase/program/read back (LED2 toggles on every good comparison, LED1 on an error)
+Examples/QSPI/QSPI_ReadWrite_IT | 1 | edges:PB13>=2 mon:sysbus.i2c2.mfx_Level_4~True
+Examples/QSPI/QSPI_ReadWrite_DMA | 3 | edges:PB13>=2 mon:sysbus.i2c2.mfx_Level_4~True
+Examples/QSPI/QSPI_MemoryMapped | 3 | edges:PB13>=2 mon:sysbus.i2c2.mfx_Level_4~True
+Examples/QSPI/QSPI_ExecuteInPlace | 3 | edges:PB13>=2
+Examples/QSPI/QSPI_PreInitConfig | 2 | edges:PB13>=2
+# alarm 30 s after the time set: LED2 on, LED1 toggles every second
+Examples/RTC/RTC_Alarm | 32 | level:PB13=0 hit:HAL_RTC_AlarmAEventCallback

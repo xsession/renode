@@ -1,0 +1,46 @@
+// ST 32L496GDISCOVERY (MB1261): STM32L496AGI6 (Cortex-M4F 80 MHz, 1 MB flash, 320 KB SRAM)
+// LD2 green on PB13 (active low); LD1 orange on the MFX expander I/O 4 (active low); joystick SEL PC13, UP PI8,
+// DOWN PI10, LEFT PI9, RIGHT PF11 (active high, pulled down); ST-LINK VCP on USART2 (PA2/PD6).
+// MFX (STM32L152, I2C2 0x42) with its interrupt on PC5. External memories, LCD, audio and camera come with
+// their device models.
+
+using "platforms/cpus/st/stm32l496.repl"
+
+gpioPortB:
+    13 -> led2@0
+
+led2: Miscellaneous.LED @ gpioPortB 13
+    invert: true
+
+mfx: Sensors.MFXSTM32L152 @ i2c2 0x42
+    4 -> led1@0
+    24 -> gpioPortC@5
+
+led1: Miscellaneous.LED
+    invert: true
+
+joySel: Miscellaneous.Button @ gpioPortC 13
+    -> gpioPortC@13
+
+joyUp: Miscellaneous.Button @ gpioPortI 8
+    -> gpioPortI@8
+
+joyDown: Miscellaneous.Button @ gpioPortI 10
+    -> gpioPortI@10
+
+joyLeft: Miscellaneous.Button @ gpioPortI 9
+    -> gpioPortI@9
+
+joyRight: Miscellaneous.Button @ gpioPortF 11
+    -> gpioPortF@11
+
+// 64 Mbit MX25R6435F QUADSPI NOR flash (memory-mapped at 0x90000000)
+qspiFlashMemory: Memory.MappedMemory @ sysbus 0x90000000
+    size: 0x800000
+
+qspiFlash: SPI.Macronix_MX25R @ quadspi
+    underlyingMemory: qspiFlashMemory
+
+// 8 Mbit IS66WV51216EBLL PSRAM on FMC bank 1, NE2 (0x64000000)
+psram: Memory.MappedMemory @ sysbus 0x64000000
+    size: 0x100000

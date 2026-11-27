@@ -50,3 +50,18 @@ and CC1-4 DMA requests, DMA burst, input-capture prescaler fix), STM32F7_USART (
 (CSELR kept, EN readable, request-paced memory-to-peripheral transfers, mem-to-mem size fix), STM32_ADC_Common
 (AUTOFF, DISCEN), STM32L0_RCC (timer clocks follow SYSCLK/HPRE/PPREx), tlib (the Cortex-M MPU leaves privileged
 PPB accesses alone).
+
+## Results (STM32L496, STM32CubeL4 V1.18)
+
+`examples_l496.txt`, 32L496GDISCOVERY: 13 passed, 3 known failures, 19 skipped.
+
+* Passing: GPIO, EXTI (joystick), DMA, DMA2D (LL), FLASH erase/program/fast program, FMC PSRAM, all five
+  QUADSPI examples (MX25R6435F, indirect, DMA, memory-mapped and execute-in-place), RTC alarm.
+* Skipped: USB OTG FS (not modelled), DCMI/camera, DFSDM/audio, and everything that draws on the ST7789H2 LCD
+  (the display models come next).
+* Known failures: FatFs on the SDMMC (f_mkfs fails on the SDMMC data path) and the HAL DMA2D
+  memory-to-memory example (flaky completion interrupt).
+
+Models added for the L4: STM32L4_RCC, STM32L4_PWR, STM32L4_FlashController, STM32_EXTIMux (SYSCFG_EXTICR port
+selection), Sensors.MFXSTM32L152 (the Discovery IO expander / IDD meter); STM32DMA2D keeps its interrupt
+enables; STM32G0DMA delays memory-to-memory completion in request-paced mode.

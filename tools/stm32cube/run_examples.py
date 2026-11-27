@@ -19,7 +19,8 @@ board file and its LEDs/buttons (connections of a watched pin are kept); the lin
   cmd:CMD           monitor command before the run
   repl:TEXT         extra platform lines ('|' for a new line)
   platform:FILE     an extra platform file (a shield), loaded after the board
-  sdcard:MUX        a fresh FAT-formatted 32 MB SD card (SPI mode) at the SPI multiplexer MUX
+  sdcard:MUX        a fresh FAT-formatted 32 MB SD card (SPI mode) at the SPI multiplexer MUX;
+                    sdcard:SDMMC:sd puts it in SD mode on an SD host controller
   define:SYM        build with -DSYM (an option the example leaves commented out); undef:SYM removes its #define
   skip:REASON       not run (needs hardware the emulation does not have)
   xfail:REASON      run, but a failure is a known model gap (reported as XFAIL, not counted as failed)
@@ -42,7 +43,7 @@ RENODE = os.environ.get("RENODE", os.path.join(ROOT, "bin"))
 OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "stm32cube_examples")
 NM = os.path.join(os.environ.get("GCC_ARM", ""), "bin", "arm-none-eabi-nm") if os.environ.get("GCC_ARM") \
     else "arm-none-eabi-nm"
-ERROR_SYMS = ("Error_Handler", "_Error_Handler", "ErrorHandler", "HardFault_Handler", "assert_failed")
+ERROR_SYMS = ("Error_Handler", "_Error_Handler", "ErrorHandler", "BSP_ErrorHandler", "HardFault_Handler", "assert_failed")
 
 
 def build(board, example, variant=()):
@@ -117,8 +118,11 @@ class Machine:
                 with open(img, "wb") as f:
                     f.truncate(32 << 20)
                 subprocess.run(["mkfs.vfat", "-n", "RENODE", img], capture_output=True)
-                extra += ["", "sdcard: SD.SDCard @ %s 0" % c[7:], "    imageFile: \"%s\"" % img,
-                          "    capacity: 0x2000000", "    spiMode: true"]
+                host, _, mode = c[7:].partition(":")
+                extra += ["", "sdcard: SD.SDCard @ %s%s" % (host, "" if mode == "sd" else " 0"),
+                          "    imageFile: \"%s\"" % img, "    capacity: 0x2000000"]
+                if mode != "sd":
+                    extra.append("    spiMode: true")
         for n, items in conns.items():
             extra += ["", n + ":"] + ["    " + i for i in items]
         self.setup = ['mach create "%s"' % name, "machine LoadPlatformDescription @" + os.path.join(ROOT, repl)]

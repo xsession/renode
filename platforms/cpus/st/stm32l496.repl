@@ -1,0 +1,319 @@
+// STM32L496xG (RM0351, DS11585): Cortex-M4F 80 MHz, 1 MB dual-bank flash, 320 KB SRAM (SRAM1 256 KB + SRAM2 64 KB),
+// FMC, QUADSPI, DMA2D, DCMI, SDMMC, USB OTG FS, 2x CAN, SAI, DFSDM. Standalone L4 platform (embeddyn bench boards:
+// 32L496GDISCOVERY); the L4 core models are STM32L4_RCC, STM32L4_PWR and STM32L4_FlashController.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 4000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x100000
+
+sram1: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x40000
+
+// SRAM2 is at 0x10000000 and, contiguous with SRAM1, at 0x20040000
+sram2: Memory.MappedMemory @ {
+        sysbus 0x10000000;
+        sysbus 0x20040000
+    }
+    size: 0x10000
+
+systemMemory: Memory.MappedMemory @ sysbus 0x1FFF0000
+    size: 0x7000
+
+otp: Memory.MappedMemory @ sysbus 0x1FFF7000
+    size: 0x400
+
+rcc: STM32.STM32L4_RCC @ sysbus 0x40021000
+    systick: nvic
+    apb1Timers: [timer2, timer3, timer4, timer5, timer6, timer7, wwdg]
+    apb2Timers: [timer1, timer8, timer15, timer16, timer17]
+    lptimers: [lptim1, lptim2]
+
+pwr: STM32.STM32L4_PWR @ sysbus 0x40007000
+
+flashController: STM32.STM32L4_FlashController @ sysbus 0x40022000
+    flash: flash
+
+exti: IRQControllers.STM32F4_EXTI @ sysbus 0x40010400
+    numberOfOutputLines: 41
+    firstDirectLine: 23
+    [0-4] -> nvic@[6-10]
+    [5-9] -> nvicInput23@[0-4]
+    [10-15] -> nvicInput40@[0-5]
+    16 -> nvic@1
+    18 -> nvic@41
+    19 -> nvic@2
+    20 -> nvic@3
+    [21, 22] -> nvicInput64@[0, 1]
+
+// EXTI line n takes pin n of the port SYSCFG_EXTICR selects
+extiMux: STM32.STM32_EXTIMux
+    exticrAddress: 0x40010008
+    numberOfPorts: 9
+    [0-15] -> exti@[0-15]
+
+nvicInput23: Miscellaneous.CombinedInput
+    numberOfInputs: 5
+    -> nvic@23
+
+nvicInput40: Miscellaneous.CombinedInput
+    numberOfInputs: 6
+    -> nvic@40
+
+nvicInput64: Miscellaneous.CombinedInput
+    numberOfInputs: 2
+    -> nvic@64
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x48000000, +0x400>
+    modeResetValue: 0xABFFFFFF
+    pullUpPullDownResetValue: 0x64000000
+    numberOfAFs: 16
+    [0-15] -> extiMux@[0-15]
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x48000400, +0x400>
+    modeResetValue: 0xFFFFFEBF
+    pullUpPullDownResetValue: 0x00000100
+    numberOfAFs: 16
+    [0-15] -> extiMux@[16-31]
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x48000800, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> extiMux@[32-47]
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ sysbus <0x48000C00, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> extiMux@[48-63]
+
+gpioPortE: GPIOPort.STM32_GPIOPort @ sysbus <0x48001000, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> extiMux@[64-79]
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ sysbus <0x48001400, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> extiMux@[80-95]
+
+gpioPortG: GPIOPort.STM32_GPIOPort @ sysbus <0x48001800, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> extiMux@[96-111]
+
+gpioPortH: GPIOPort.STM32_GPIOPort @ sysbus <0x48001C00, +0x400>
+    modeResetValue: 0x0000000F
+    numberOfAFs: 16
+    [0-15] -> extiMux@[112-127]
+
+gpioPortI: GPIOPort.STM32_GPIOPort @ sysbus <0x48002000, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> extiMux@[128-143]
+
+dma1: DMA.STM32G0DMA @ sysbus 0x40020000
+    numberOfChannels: 7
+    requestPacedMemoryToPeripheral: true
+    [0-6] -> nvic@[11-17]
+
+dma2: DMA.STM32G0DMA @ sysbus 0x40020400
+    numberOfChannels: 7
+    requestPacedMemoryToPeripheral: true
+    [0-6] -> nvic@[56-60, 68, 69]
+
+usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    frequency: 80000000
+    IRQ -> nvic@37
+
+usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    frequency: 80000000
+    IRQ -> nvic@38
+
+usart3: UART.STM32F7_USART @ sysbus 0x40004800
+    frequency: 80000000
+    IRQ -> nvic@39
+
+uart4: UART.STM32F7_USART @ sysbus 0x40004C00
+    frequency: 80000000
+    IRQ -> nvic@52
+
+uart5: UART.STM32F7_USART @ sysbus 0x40005000
+    frequency: 80000000
+    IRQ -> nvic@53
+
+lpuart1: UART.STM32F7_USART @ sysbus 0x40008000
+    frequency: 80000000
+    lowPowerMode: true
+    IRQ -> nvic@70
+
+spi1: SPI.STM32SPI @ sysbus 0x40013000
+    series: STM32Series.L5
+    IRQ -> nvic@35
+
+spi2: SPI.STM32SPI @ sysbus 0x40003800
+    series: STM32Series.L5
+    IRQ -> nvic@36
+
+spi3: SPI.STM32SPI @ sysbus 0x40003C00
+    series: STM32Series.L5
+    IRQ -> nvic@51
+
+i2c1: I2C.STM32F7_I2C @ sysbus 0x40005400
+    EventInterrupt -> nvic@31
+    ErrorInterrupt -> nvic@32
+
+i2c2: I2C.STM32F7_I2C @ sysbus 0x40005800
+    EventInterrupt -> nvic@33
+    ErrorInterrupt -> nvic@34
+
+i2c3: I2C.STM32F7_I2C @ sysbus 0x40005C00
+    EventInterrupt -> nvic@72
+    ErrorInterrupt -> nvic@73
+
+i2c4: I2C.STM32F7_I2C @ sysbus 0x40008400
+    EventInterrupt -> nvic@83
+    ErrorInterrupt -> nvic@84
+
+timer1: Timers.STM32_Timer @ sysbus 0x40012C00
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvicInput25@0
+
+timer2: Timers.STM32_Timer @ sysbus 0x40000000
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@28
+
+timer3: Timers.STM32_Timer @ sysbus 0x40000400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@29
+
+timer4: Timers.STM32_Timer @ sysbus 0x40000800
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@30
+
+timer5: Timers.STM32_Timer @ sysbus 0x40000C00
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@50
+
+timer6: Timers.STM32_Timer @ sysbus 0x40001000
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvicInput54@0
+
+timer7: Timers.STM32_Timer @ sysbus 0x40001400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@55
+
+timer8: Timers.STM32_Timer @ sysbus 0x40013400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@44
+
+timer15: Timers.STM32_Timer @ sysbus 0x40014000
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@24
+
+timer16: Timers.STM32_Timer @ sysbus 0x40014400
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvicInput25@1
+
+timer17: Timers.STM32_Timer @ sysbus 0x40014800
+    frequency: 4000000
+    initialLimit: 0xFFFF
+    -> nvic@26
+
+nvicInput25: Miscellaneous.CombinedInput
+    numberOfInputs: 2
+    -> nvic@25
+
+nvicInput54: Miscellaneous.CombinedInput
+    numberOfInputs: 2
+    -> nvic@54
+
+lptim1: Timers.STM32L0_LpTimer @ sysbus 0x40007C00
+    frequency: 4000000
+    -> nvic@65
+
+lptim2: Timers.STM32L0_LpTimer @ sysbus 0x40009400
+    frequency: 4000000
+    -> nvic@66
+
+rtc: Timers.STM32F4_RTC @ sysbus 0x40002800
+    AlarmIRQ -> exti@18
+    WakeupIRQ -> exti@20
+
+iwdg: Timers.STM32_IndependentWatchdog @ sysbus 0x40003000
+    frequency: 32000
+    windowOption: true
+    defaultPrescaler: 0x0
+
+wwdg: STM32.STM32_WWDG @ sysbus 0x40002C00
+    IRQ -> nvic@0
+
+crc: CRC.STM32_CRC @ sysbus 0x40023000
+    series: STM32Series.F0
+    configurablePoly: true
+
+rng: STM32.STM32_RNG @ sysbus 0x50060800
+    IRQ -> nvic@80
+
+adc1: Analog.STM32L5_ADC @ sysbus 0x50040000
+    referenceVoltage: 3.3
+    externalEventFrequency: 1000
+    -> nvic@18
+
+dac: STM32.STM32L0_DAC @ sysbus 0x40007400
+    channels: 2
+    IRQ -> nvicInput54@1
+
+tsc: STM32.STM32_TSC @ sysbus 0x40024000
+    ahbHz: 80000000
+    IRQ -> nvic@77
+
+sdmmc1: SD.STM32FSDMMC @ sysbus 0x40012800
+    IRQ -> nvic@49
+
+dma2d: DMA.STM32DMA2D @ sysbus 0x4002B000
+    -> nvic@90
+
+quadspi: SPI.STM32H7_QuadSPI @ sysbus 0xA0001000
+    -> nvic@71
+
+can1: CAN.STMCAN @ sysbus <0x40006400, +0x400>
+
+dbgmcu: STM32.STM32_DBGMCU @ sysbus 0xE0042000
+    idCode: 0x10006461
+
+// SYSCFG (MEMRMP, CFGR1, EXTICR, SCSR, CFGR2, SWPR, SKR), VREFBUF and the COMP registers kept as memory
+syscfg: Memory.MappedMemory @ sysbus 0x40010000
+    size: 0x400
+
+sysbus:
+    init:
+        Tag <0x1FFF75E0, 0x1FFF75E3> "FLASH_SIZE" 0x400
+        Tag <0x1FFF7590, 0x1FFF759B> "UID" 0x12345678
+        Tag <0x40006000, 0x400063FF> "CRS"
+        Tag <0x40006800, 0x40006BFF> "CAN2"
+        Tag <0x40007800, 0x40007BFF> "OPAMP"
+        Tag <0x40008800, 0x40008BFF> "SWPMI1"
+        Tag <0x40011C00, 0x40011FFF> "FIREWALL"
+        Tag <0x40015400, 0x400157FF> "SAI1"
+        Tag <0x40015800, 0x40015BFF> "SAI2"
+        Tag <0x40016000, 0x400163FF> "DFSDM1"
+        Tag <0x50000000, 0x5003FFFF> "USB_OTG_FS"
+        Tag <0x50050000, 0x500503FF> "DCMI"
+        Tag <0xA0000000, 0xA0000FFF> "FMC"
