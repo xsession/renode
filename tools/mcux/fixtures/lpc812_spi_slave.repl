@@ -1,0 +1,3 @@
+// stands in for the second board of the SPI b2b examples (its slave sends the same 0..63 pattern the master
+// sends): a loopback device on SPI0
+spiSlave: Mocks.SPILoopbackDevice @ spi0

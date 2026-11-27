@@ -1,0 +1,4 @@
+// stands in for the second board of the I2C b2b examples: the slave stores [subaddress, length, data...] and
+// sends data back on a read (read offset 2)
+i2cSlave: Mocks.I2CBufferDevice @ i2c0 0x7E
+    readOffset: 2

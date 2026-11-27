@@ -1,0 +1,6 @@
+// an LED on PIO0_12 (the pin the acomp_interrupt example drives), active low like the board LEDs
+pin12Led: Miscellaneous.LED @ gpio 12
+    invert: true
+
+gpio:
+    12 -> pin12Led@0

@@ -1,0 +1,109 @@
+// NXP LPC812M101JDH20 (UM10601): Cortex-M0+ 30 MHz, 16 KB flash, 4 KB SRAM, boot ROM with IAP, switch matrix,
+// three USARTs, two SPIs, I2C, SCTimer/PWM, multi-rate timer, self-wake-up timer, windowed watchdog, analog
+// comparator, CRC engine. Clock tree: LPC8xx_SYSCON (IRC, PLL, main clock, SYSAHBCLKDIV to SysTick, U_PCLK).
+// Used by the LPCXpresso LPC812 (MAX) boards.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 12000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x4000
+
+sram: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x1000
+
+syscon: Miscellaneous.LPC8xx_SYSCON @ sysbus 0x40048000
+    systick: nvic
+
+gpio: GPIOPort.LPC8xx_GPIO @ sysbus 0xA0000000
+
+swm: Miscellaneous.LPC8xx_SWM @ sysbus 0x4000C000
+    gpio: gpio
+    // CTIN_0-3: the pins the switch matrix gives the SCT inputs
+    [23-26] -> sct@[0-3]
+
+pint: Miscellaneous.LPC8xx_PINT @ sysbus 0xA0004000
+    gpio: gpio
+    syscon: syscon
+    [0-7] -> nvic@[24-31]
+    // GPIO_INT_BMAT (the pattern match) is a movable output
+    BooleanMatch -> swm@35
+
+usart0: UART.LPC8xx_USART @ sysbus 0x40064000
+    syscon: syscon
+    IRQ -> nvic@3
+
+usart1: UART.LPC8xx_USART @ sysbus 0x40068000
+    syscon: syscon
+    IRQ -> nvic@4
+
+usart2: UART.LPC8xx_USART @ sysbus 0x4006C000
+    syscon: syscon
+    IRQ -> nvic@5
+
+mrt: Timers.LPC8xx_MRT @ sysbus 0x40004000
+    syscon: syscon
+    IRQ -> nvic@10
+
+sct: Timers.LPC8xx_SCT @ sysbus 0x50004000
+    syscon: syscon
+    IRQ -> nvic@9
+    // CTOUT_0-3 reach their pins through the switch matrix
+    [0-3] -> swm@[27-30]
+
+wkt: Miscellaneous.LPC8xx_WKT @ sysbus 0x40008000
+    IRQ -> nvic@15
+
+wwdt: Miscellaneous.LPC8xx_WWDT @ sysbus 0x40000000
+    syscon: syscon
+    IRQ -> nvic@12
+
+acmp: Miscellaneous.LPC8xx_ACMP @ sysbus 0x40024000
+    IRQ -> nvic@11
+    Output -> swm@33
+
+crc: Miscellaneous.LPC8xx_CRC @ sysbus 0x50000000
+
+pmu: Miscellaneous.LPC8xx_PMU @ sysbus 0x40020000
+    cpu: cpu
+
+// the WAKEUP pin (PIO0_4) ends a deep power-down
+gpio:
+    4 -> pmu@0
+
+i2c0: I2C.LPC8xx_I2C @ sysbus 0x40050000
+    syscon: syscon
+    IRQ -> nvic@8
+
+spi0: SPI.LPC8xx_SPI @ sysbus 0x40058000
+    IRQ -> nvic@0
+
+spi1: SPI.LPC8xx_SPI @ sysbus 0x4005C000
+    IRQ -> nvic@1
+
+flashController: Miscellaneous.LPC8xx_FlashController @ sysbus 0x40040000
+    flash: flash
+
+// boot ROM: the IAP entry (0x1FFF1FF1) is a stub that hands the command to the iap model
+rom: Memory.MappedMemory @ sysbus 0x1FFF0000
+    size: 0x2000
+
+iap: MTD.LPC8xx_IAP @ sysbus 0x1FFF8000
+    rom: rom
+    flash: flash
+    sram: sram
+    flashController: flashController
+    // ISP: IAP 57 or PIO0_12 low at a reset hand USART0 to the boot ROM's UART protocol
+    usart: usart0
+    cpu: cpu
+    gpio: gpio
+
+// IOCON (pin modes) keeps what is written
+iocon: Memory.MappedMemory @ sysbus 0x40044000
+    size: 0x1000

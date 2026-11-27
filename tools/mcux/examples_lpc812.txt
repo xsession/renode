@@ -1,0 +1,57 @@
+# MCUXpresso SDK examples for the LPCXpresso812-MAX (LPC812M101JDH20) on Renode; see run_mcux_examples.py.
+sdk-board lpcxpresso812max
+board platforms/boards/nxp/lpcxpresso812max.repl
+uart sysbus.usart0
+
+demo_apps/hello_world                     | 0.5 | uart~hello_world.
+demo_apps/led_blinky                      | 3   | edges:gpio.ledRed>=4
+# sleep (1), then deep sleep (2), each woken by the self-wake-up timer (choice 1, 3 s); then deep power-down (4)
+# woken by the self-wake-up timer too: the chip resets and the demo starts again
+demo_apps/power_mode_switch_lpc           | 12  | at:0.3:sysbus.usart0_WriteChar_0x31 at:0.4:sysbus.usart0_WriteChar_0x31 at:4.0:sysbus.usart0_WriteChar_0x32 at:4.1:sysbus.usart0_WriteChar_0x31 at:8.0:sysbus.usart0_WriteChar_0x34 at:8.1:sysbus.usart0_WriteChar_0x31 uart~Wakeup.*2 uart~Power_mode_switch_Demo_for_LPC8xx.*2
+driver_examples/acomp/acomp_basic         | 0.5 | cmd:sysbus.acmp_SetInputVoltage_1_0.5 uart~ACOMP_Basic_Example led:gpio.ledRed=true
+driver_examples/acomp/acomp_interrupt     | 0.5 | repl:fixtures/lpc812_pin12_led.repl at:0.3:sysbus.acmp_SetInputVoltage_1_2.5 uart~ACOMP_Interrupt_Example led:gpio.pin12Led=false
+driver_examples/crc                       | 0.5 | uart~CRC-32:_0xcbf43926 nouart~Check_fail
+driver_examples/i2c/polling_b2b/master    | 1   | repl:fixtures/lpc812_i2c_slave.repl uart~End_of_I2C_example nouart~mismatch
+# the master board is scripted: write [subaddress 01, length 32, 00..1f], then write 01 and read 32 bytes back
+driver_examples/i2c/polling_b2b/slave | 1 | at:0.3:sysbus.i2c0_MasterWrite_0x7E_"01_20_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f" at:0.6:sysbus.i2c0_MasterWriteRead_0x7E_"01"_32 uart~End_of_I2C_example log~External_master_read:_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f
+driver_examples/i2c/interrupt_b2b_transfer/master | 1 | repl:fixtures/lpc812_i2c_slave.repl uart~End_of_I2C_example nouart~mismatch
+# the master board is scripted: write [subaddress 01, length 32, 00..1f], then write 01 and read 32 bytes back
+driver_examples/i2c/interrupt_b2b_transfer/slave | 1 | at:0.3:sysbus.i2c0_MasterWrite_0x7E_"01_20_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f" at:0.6:sysbus.i2c0_MasterWriteRead_0x7E_"01"_32 uart~End_of_I2C_example log~External_master_read:_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f
+driver_examples/iap/iap_basic             | 0.5 | uart~End_of_IAP_Example
+driver_examples/iap/iap_flash             | 0.5 | uart~End_of_IAP_Flash_Example nouart~failed
+driver_examples/mrt                       | 2   | uart~Channel_No.0_interrupt_is_occurred edges:gpio.ledRed>=2
+# CTOUT_3 on PIO0_12: 24 kHz centre-aligned, 50 % high-true; CTOUT_2 on PIO0_13: 20 % low-true (80 % high)
+driver_examples/sctimer/simple_pwm        | 0.5 | uart~SCTimer pinedges:12>=1000 duty:12=0.48..0.52 duty:13=0.78..0.82
+# the event interrupt steps the duty cycle of CTOUT_2 (PIO0_13)
+driver_examples/sctimer/pwm_with_dutycyle_change | 0.5 | uart~SCTimer pinedges:13>=1000
+# two 16-bit counters: CTOUT_2 (PIO0_13) toggles every 100 ms, CTOUT_3 (PIO0_12) every 200 ms
+driver_examples/sctimer/16bit_counter     | 1   | uart~SCTimer pinedges:13>=9 pinedges:12>=4
+driver_examples/spi/polling/master        | 0.5 | repl:fixtures/lpc812_spi_slave.repl uart~transfer_succeed
+# the master board is scripted: it clocks 00..3f and gets the slave's 00..3f back
+driver_examples/spi/polling/slave | 1 | at:0.3:sysbus.spi0_MasterTransfer_"00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f" uart~succeed log~External_master_received:_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f
+driver_examples/spi/interrupt/master      | 0.5 | repl:fixtures/lpc812_spi_slave.repl uart~transfer_succeed
+# the master board is scripted: it clocks 00..3f and gets the slave's 00..3f back
+driver_examples/spi/interrupt/slave | 1 | at:0.3:sysbus.spi0_MasterTransfer_"00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f" uart~succeed log~External_master_received:_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f
+driver_examples/spi/transfer_interrupt/master | 0.5 | repl:fixtures/lpc812_spi_slave.repl uart~transfer_succeed
+# the master board is scripted: it clocks 00..3f and gets the slave's 00..3f back
+driver_examples/spi/transfer_interrupt/slave | 1 | at:0.3:sysbus.spi0_MasterTransfer_"00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f" uart~succeed log~External_master_received:_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f
+driver_examples/usart/polling             | 1   | at:0.5:sysbus.usart0_WriteChar_0x41 uart~A
+driver_examples/usart/terminal            | 1   | at:0.5:sysbus.usart0_WriteLine_"hello" uart~The_received_characters_are:hello
+driver_examples/usart/transfer_interrupt  | 1   | at:0.5:sysbus.usart0_WriteLine_"abcdefgh" uart~abcdefgh
+driver_examples/usart/transfer_ring_buffer | 1  | at:0.5:sysbus.usart0_WriteLine_"12345678" uart~Echo_every_8_bytes. uart~12345678
+driver_examples/usart/transfer_sync_mode  | 1   | cmd:emulation_CreateUARTHub_"sync" cmd:connector_Connect_sysbus.usart1_sync cmd:connector_Connect_sysbus.usart2_sync uart~All_data_matched
+driver_examples/wkt                       | 1.5 | uart~Self-wake-up_timer_interrupt_is_occurred edges:gpio.ledRed>=4
+# time-out reset after 4 s; the second boot can feed from 3 s on (window)
+driver_examples/wwdt                      | 9   | uart~Watchdog_reset_occurred uart~WDOG_has_been_refreshed
+
+# --- our test programs (tools/mcux/tests), built on the hello_world project ---
+# PINT pattern match: PIO0_8 low AND PIO0_9 low (term 1), a sticky rise on PIO0_10 (term 2); BMAT on PIO0_14
+tests/lpc812_pint_pattern | 1 | at:0.3:sysbus.gpio_OnGPIO_8_false at:0.4:sysbus.gpio_OnGPIO_9_false at:0.5:sysbus.gpio_OnGPIO_10_false at:0.6:sysbus.gpio_OnGPIO_10_true at:0.7:sysbus.gpio_OnGPIO_8_true uart~start_PMAT=0 uart~PMAT=2_irq1=1_irq2=0_BMAT=1 uart~PMAT=6_irq1=1_irq2=1_BMAT=1 uart~PMAT=4_irq1=1_irq2=1_BMAT=1
+# SCT capture: CTIN_0 (PIO0_8) rises at 0.4 s and 0.6 s
+tests/lpc812_sct_capture | 1 | at:0.3:sysbus.gpio_OnGPIO_8_false at:0.4:sysbus.gpio_OnGPIO_8_true at:0.5:sysbus.gpio_OnGPIO_8_false at:0.6:sysbus.gpio_OnGPIO_8_true uart~start_INPUT=10001 uart~capture_2 uart~delta_ms=200
+# I2C monitor: a NACKed address while only monitoring, then a write to the slave
+tests/lpc812_i2c_monitor | 1 | at:0.3:sysbus.i2c0_MasterWrite_0x50_"01_02" at:0.6:sysbus.i2c0_MasterWrite_0x7E_"aa_55" uart~monitor:_5a0_idle uart~monitor:_1fc_aa_55_idle
+# ISP over USART0 after IAP 57: autobaud, clock, unlock, part ID (0x8122), write a program to SRAM and go
+tests/lpc812_isp | 2 | at:0.3:sysbus.usart0_WriteChar_0x69 at:0.4:sysbus.usart0_WriteChar_0x3F at:0.5:sysbus.usart0_WriteLine_"Synchronized" at:0.6:sysbus.usart0_WriteLine_"12000" at:0.7:sysbus.usart0_WriteLine_"U_23130" at:0.8:sysbus.usart0_WriteLine_"J" at:0.9:sysbus.usart0_WriteLine_"W_268437504_16" at:1.0:sysbus.usart0_WriteChar_0x01 at:1.0:sysbus.usart0_WriteChar_0x48 at:1.0:sysbus.usart0_WriteChar_0x02 at:1.0:sysbus.usart0_WriteChar_0x49 at:1.0:sysbus.usart0_WriteChar_0x01 at:1.0:sysbus.usart0_WriteChar_0x60 at:1.0:sysbus.usart0_WriteChar_0xfe at:1.0:sysbus.usart0_WriteChar_0xe7 at:1.0:sysbus.usart0_WriteChar_0x1c at:1.0:sysbus.usart0_WriteChar_0x40 at:1.0:sysbus.usart0_WriteChar_0x06 at:1.0:sysbus.usart0_WriteChar_0x40 at:1.0:sysbus.usart0_WriteChar_0x51 at:1.0:sysbus.usart0_WriteChar_0x00 at:1.0:sysbus.usart0_WriteChar_0x00 at:1.0:sysbus.usart0_WriteChar_0x00 at:1.2:sysbus.usart0_WriteLine_"G_268437504_T" uart~Synchronized uart~12000 uart~33058 log~ISP:_go_to_0x10000800 uart~Q nouart~ISP_returned
+# ISP entered by the ISP pin (PIO0_12) held low through a reset
+demo_apps/hello_world | 1 | at:0.3:sysbus.gpio_OnGPIO_12_false at:0.4:machine_Reset at:0.6:sysbus.usart0_WriteChar_0x3F uart~hello_world.*1 uart~Synchronized log~ISP_pin_low_at_reset

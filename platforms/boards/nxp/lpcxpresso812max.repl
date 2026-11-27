@@ -1,0 +1,23 @@
+// NXP LPCXpresso812-MAX (OM13053): LPC812M101JDH20, RGB LED (red PIO0_7, blue PIO0_16, green PIO0_17, active
+// low), SW1 on PIO0_5 (wake-up/user button), debug console USART0 (TXD PIO0_4, RXD PIO0_0) on the CMSIS-DAP
+// probe. SW1 doubles as the RESET pin until the switch matrix frees it (PINENABLE0.RESETN).
+
+using "platforms/cpus/nxp/lpc812.repl"
+
+ledRed: Miscellaneous.LED @ gpio 7
+    invert: true
+
+ledBlue: Miscellaneous.LED @ gpio 16
+    invert: true
+
+ledGreen: Miscellaneous.LED @ gpio 17
+    invert: true
+
+gpio:
+    7 -> ledRed@0
+    16 -> ledBlue@0
+    17 -> ledGreen@0
+
+sw1: Miscellaneous.Button @ gpio 5
+    invert: true
+    -> gpio@5
