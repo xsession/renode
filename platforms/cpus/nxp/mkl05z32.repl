@@ -1,6 +1,7 @@
 // NXP Kinetis KL05Z32 (MKL05Z32VFM4, KL05 RM KL05P48M48SF1RM): Cortex-M0+ 48 MHz, 32 KB flash, 4 KB SRAM,
 // MCG (FLL, no PLL), UART0, SPI0, I2C0, TPM0 (6 ch) / TPM1 (2 ch), PIT, LPTMR, RTC, 12-bit ADC0, 12-bit DAC0,
-// PORTA/PORTB with GPIO and the single-cycle FGPIO alias. Clock tree: KinetisL_MCG -> KinetisL_SIM (core clock to
+// PORTA/PORTB with GPIO and the single-cycle FGPIO alias, DMA (4 channels) with DMAMUX0, TSI0, CMP0, LLWU, COP,
+// FTFA flash programming. The MTB (micro trace buffer) is a debug block and stays a tag. Clock tree: KinetisL_MCG -> KinetisL_SIM (core clock to
 // SysTick, bus clock to the PIT, SOPT2 to the TPMs and UART0). Used by the FRDM-KL05Z.
 
 cpu: CPU.CortexM @ sysbus
@@ -25,6 +26,10 @@ mcg: Miscellaneous.KinetisL_MCG @ sysbus 0x40064000
 sim: Miscellaneous.KinetisL_SIM @ sysbus 0x40047000
     mcg: mcg
     systick: nvic
+
+ftfa: MTD.KinetisL_FTFA @ sysbus 0x40020000
+    flash: flash
+    IRQ -> nvic@5
 
 smc: Miscellaneous.KinetisL_SMC @ sysbus 0x4007E000
 
@@ -82,11 +87,11 @@ pit: Timers.KinetisL_PIT @ sysbus 0x40037000
 lptmr0: Timers.KinetisL_LPTMR @ sysbus 0x40040000
     mcg: mcg
     sim: sim
-    IRQ -> nvic@28
+    IRQ -> nvic@28 | llwu@8
 
 rtc: Timers.KinetisL_RTC @ sysbus 0x4003D000
-    IRQ -> nvic@20
-    SecondsIRQ -> nvic@21
+    IRQ -> nvic@20 | llwu@13
+    SecondsIRQ -> nvic@21 | llwu@15
 
 dac0: Analog.KinetisL_DAC @ sysbus 0x4003F000
     referenceVoltage: 3.3
@@ -97,11 +102,60 @@ adc0: Analog.KinetisL_ADC @ sysbus 0x4003B000
     dac: dac0
     IRQ -> nvic@15
 
-// OSC0 (CR), LLWU and MCM keep what is written
-osc0: Memory.MappedMemory @ sysbus 0x40065000
-    size: 0x1000
+cmp0: Analog.KinetisL_CMP @ sysbus 0x40073000
+    dac: dac0
+    IRQ -> nvic@16 | llwu@9
+    DmaRequest -> dmamux@42
 
-llwu: Memory.MappedMemory @ sysbus 0x4007C000
+tsi0: Sensors.KinetisL_TSI @ sysbus 0x40045000
+    IRQ -> nvic@26 | llwu@12
+    DmaRequest -> dmamux@57
+
+dma: DMA.KinetisL_DMA @ sysbus 0x40008000
+    [0-3] -> nvic@[0-3]
+
+// DMA request sources (KL05 RM table 3-20) reach the channels through the DMAMUX
+dmamux: DMA.KinetisL_DMAMUX @ sysbus 0x40021000
+    dma: dma
+
+uart0:
+    ReceiveDmaRequest -> dmamux@2
+    TransmitDmaRequest -> dmamux@3
+
+spi0:
+    ReceiveDmaRequest -> dmamux@16
+    TransmitDmaRequest -> dmamux@17
+
+adc0:
+    DmaRequest -> dmamux@40
+
+tpm0:
+    OverflowDmaRequest -> dmamux@54
+
+tpm1:
+    OverflowDmaRequest -> dmamux@55
+
+// LLWU: wake-up pins LLWU_P0-P7 and the module sources (M0 LPTMR0, M1 CMP0, M4 TSI0, M5 RTC alarm, M7 seconds)
+llwu: Miscellaneous.KinetisL_LLWU @ sysbus 0x4007C000
+    smc: smc
+    IRQ -> nvic@7
+
+porta:
+    DmaRequest -> dmamux@49
+    4 -> llwu@0
+    5 -> llwu@1
+    6 -> llwu@2
+    7 -> llwu@3
+    0 -> llwu@7
+
+portb:
+    DmaRequest -> dmamux@50
+    0 -> llwu@4
+    2 -> llwu@5
+    4 -> llwu@6
+
+// OSC0 (CR) and MCM keep what is written
+osc0: Memory.MappedMemory @ sysbus 0x40065000
     size: 0x1000
 
 mcm: Memory.MappedMemory @ sysbus 0xF0003000
@@ -109,12 +163,4 @@ mcm: Memory.MappedMemory @ sysbus 0xF0003000
 
 sysbus:
     init:
-        // FTFA: no command in progress (FSTAT.CCIF = 1), flash unsecured (FSEC = 0xFE)
-        Tag <0x40020000, 0x40020000> "FTFA_FSTAT" 0x80
-        Tag <0x40020002, 0x40020002> "FTFA_FSEC" 0xFE
-        Tag <0x40020001, 0x40020001> "FTFA_FCNFG" 0x00
-        Tag <0x40021000, 0x40021FFF> "DMAMUX0"
-        Tag <0x40008100, 0x4000813F> "DMA"
-        Tag <0x40045000, 0x40045FFF> "TSI0"
-        Tag <0x40073000, 0x40073FFF> "CMP0"
         Tag <0xF0000000, 0xF0001FFF> "MTB"

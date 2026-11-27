@@ -9,7 +9,8 @@ What mbed-cli would do, cut to what a bare-metal build needs:
   * mbed_config.h from the "config" and "target_overrides" of platform/ and drivers/ mbed_lib.json files,
     the target's targets.json config, and the program's own mbed_app.json (optional, next to the first source);
   * the GCC_ARM release profile (tools/profiles/release.json), newlib-nano, the target's linker script run
-    through the C preprocessor.
+    through the C preprocessor;
+  * link options a program asks for in a "// mbed-build: ..." line (e.g. -Wl,--wrap,SystemInit).
 Objects are cached per source and command line under <out>/../mbed_objects/<target>.
 """
 import argparse
@@ -199,6 +200,11 @@ def main():
     sources, includes = collect(mbed, target["labels"])
     sources = [s for s in sources if not s.endswith(("mbed_lp_ticker_wrapper.cpp", "LowPowerTickerWrapper.cpp"))]
     program = [os.path.abspath(s) for s in a.sources]
+    # a program can ask for link options in a "// mbed-build: <options>" line (e.g. -Wl,--wrap,SystemInit)
+    extra_link = []
+    for line in open(program[0], errors="replace"):
+        if line.startswith("// mbed-build:"):
+            extra_link += line.split(":", 1)[1].split()
     includes = [a.out, os.path.dirname(program[0])] + includes
 
     profile = json.load(open(os.path.join(mbed, "tools", "profiles", "release.json")))["GCC_ARM"]
@@ -236,7 +242,7 @@ def main():
     open(script, "w").write(re.sub(r"(^|\s)\.=", r"\1. =", text, flags=re.M))
     elf = os.path.join(a.out, "program.elf")
     # the gcc driver: g++ would add -lstdc++, which nano.specs turns into a library this newlib lacks
-    run([gcc + "gcc"] + cpu + profile["ld"] + wraps + ["--specs=nano.specs", "-T", script, "-o", elf,
+    run([gcc + "gcc"] + cpu + profile["ld"] + wraps + extra_link + ["--specs=nano.specs", "-T", script, "-o", elf,
          "-Wl,-Map=" + os.path.join(a.out, "program.map"), "-Wl,--start-group"] + objects +
         ["-l:libsupc++.a", "-lm", "-lc", "-lgcc", "-lnosys", "-Wl,--end-group"])
     size = run([gcc + "size", elf]).stdout.splitlines()[-1].split()

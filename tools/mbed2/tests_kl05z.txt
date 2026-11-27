@@ -15,3 +15,9 @@ interrupt | 2   | at:0.3:sysbus.porta_OnGPIO_11_true at:0.4:sysbus.porta_OnGPIO_
 spi_flash | 1   | repl:fixtures/spi_flash_kl05z.repl pass:spi
 sleep     | 1   | pass:sleep pass:deepsleep
 serial_irq | 1  | at:0.3:sysbus.uart0_WriteChar_0x61 at:0.31:sysbus.uart0_WriteChar_0x62 at:0.32:sysbus.uart0_WriteChar_0x63 pass:serial_irq
+dma       | 1   | pass:dma_copy pass:dma_uart uart~dma_uart_ok
+tsi       | 1   | at:0.3:sysbus.tsi0_Touch_9_true at:0.55:sysbus.tsi0_Slide_9_8_0.25 pass:tsi_touch pass:tsi_slider
+cmp       | 1   | cmd:sysbus.cmp0_SetInputVoltage_0_1.2 pass:cmp pass:cmp_dac
+llwu      | 1   | at:0.3:sysbus.portb_OnGPIO_0_true pass:llwu_pin pass:llwu_module
+cop       | 4   | pass:cop uart~serviced_for
+flash     | 1   | pass:flash pass:flash_verify pass:flash_protect

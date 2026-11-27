@@ -72,7 +72,9 @@ def run(config, name, seconds, checks):
     for c in checks:
         if c.startswith("repl:"):
             lines.append("machine LoadPlatformDescription @" + os.path.join(HERE, c[5:]))
-    lines += ["sysbus LoadELF @" + elf, "%s CreateFileBackend @%s true" % (config["uart"], uart_log)]
+    # a machine reset (watchdog) reloads the program, as flash keeps it on the board
+    lines += ["sysbus LoadELF @" + elf, 'macro reset', '"""', "    sysbus LoadELF @" + elf, '"""',
+              "%s CreateFileBackend @%s true" % (config["uart"], uart_log)]
     lines += ["logLevel -1 sysbus.%s" % led for led in leds]
     lines += [c[4:].replace("_", " ") for c in checks if c.startswith("cmd:")]
     t = 0.0

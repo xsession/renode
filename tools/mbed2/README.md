@@ -23,7 +23,7 @@ MBED=/path/to/mbed-os-5.15 GCC_ARM=/path/to/arm-gnu-toolchain RENODE=/path/to/re
 
 ## Results (NXP KL05Z, Mbed OS 5.15.9)
 
-`tests_kl05z.txt`, FRDM-KL05Z: 11 programs, all passing. Together they exercise the vendor KL05Z HAL
+`tests_kl05z.txt`, FRDM-KL05Z: 17 programs, all passing. Together they exercise the vendor KL05Z HAL
 (`targets/TARGET_Freescale/TARGET_KLXX`):
 
 | Program | What it covers |
@@ -38,10 +38,22 @@ MBED=/path/to/mbed-os-5.15 GCC_ARM=/path/to/arm-gnu-toolchain RENODE=/path/to/re
 | interrupt | PORTA pin interrupts with the core sleeping |
 | sleep | hal_sleep and hal_deepsleep (VLPS) woken by the LPTMR |
 | spi_flash | SPI0 master reading a serial flash's JEDEC ID, with a GPIO chip select |
+| dma | DMA memory copy with the channel interrupt; UART0 transmit through DMAMUX source 3 |
+| tsi | TSI0 scans on the slider electrodes, a touch (out-of-range interrupt), a slider position |
+| cmp | CMP0 against its 6-bit DAC (rising-edge interrupt), and against DAC0 |
+| llwu | LLS wake-up through an LLWU pin and through the LPTMR module source |
+| cop | the COP watchdog running from reset, serviced, then resetting the chip (RCM_SRS0.WDOG) |
+| flash | FTFA erase sector, program longword, Read 1s Section, Program Check, FPROT protection |
 
-The KL05Z models are KinetisL_MCG, KinetisL_SIM, KinetisL_GPIO (PORT, GPIO and FGPIO), KinetisL_UART0,
-KinetisL_SPI, KinetisL_I2C, KinetisL_TPM, KinetisL_PIT, KinetisL_LPTMR, KinetisL_RTC, KinetisL_ADC,
-KinetisL_DAC, and KinetisL_SMC/PMC/RCM. The board's accelerometer is Sensors.MMA8451Q. See
+The KL05Z models are:
+* clocks and system: KinetisL_MCG, KinetisL_SIM (with the COP watchdog), KinetisL_SMC/PMC/RCM, KinetisL_LLWU,
+  KinetisL_FTFA (flash programming);
+* I/O: KinetisL_GPIO (PORT, GPIO and FGPIO), KinetisL_UART0, KinetisL_SPI, KinetisL_I2C;
+* timers: KinetisL_TPM, KinetisL_PIT, KinetisL_LPTMR, KinetisL_RTC;
+* analog and touch: KinetisL_ADC, KinetisL_DAC, KinetisL_CMP, KinetisL_TSI;
+* DMA: KinetisL_DMA with KinetisL_DMAMUX.
+
+The board's accelerometer is Sensors.MMA8451Q. See
 `platforms/cpus/nxp/mkl05z32.repl` and `platforms/boards/nxp/frdm_kl05z.repl`.
 
 Notes:
@@ -49,4 +61,11 @@ Notes:
   of the larger Kinetis ADC. The model returns results in that 16-bit format.
 * DAC0_OUT is PTB1, the board's UART0 TX. The model doesn't route pins, so the console keeps working after
   AnalogOut takes the pin.
-* Not modelled: TSI0 (the touch slider), CMP0, DMA/DMAMUX, the COP watchdog and the LLWU wake-up sources.
+* Stimuli:
+  * the slider: `sysbus.tsi0 Touch 9 true`, `sysbus.tsi0 Slide 9 8 0.25` (TSI0_IN9 PTA13 and TSI0_IN8 PTB12);
+  * comparator inputs: `sysbus.cmp0 SetInputVoltage 0 1.2`;
+  * LLWU wake-up pins: driven like any pin (`sysbus.portb OnGPIO 0 true` is LLWU_P4).
+* The LLWU only latches wake-ups while the SMC selects LLS/VLLS. A VLLS exit resumes the core instead of
+  resetting it.
+* The DMAMUX's periodic trigger (TRIG) and the MTB trace buffer are not modelled.
+* A COP test has to keep SystemInit from disabling the watchdog: `cop.cpp` wraps it (`// mbed-build:` line).
