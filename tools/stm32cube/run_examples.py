@@ -301,18 +301,24 @@ def run(board, example, seconds, checks):
     resc = os.path.join(work, "run.resc")
     open(resc, "w").write("\n".join(lines) + "\n")
     renode_root = os.environ.get("RENODE_ROOT_DIR", os.path.join(ROOT, "..", "renode"))
+    # Renode's console reader spins on end-of-file (slowing the emulation): its stdin stays open for the run
+    feeder = subprocess.Popen(["sleep", "1000000"], stdout=subprocess.PIPE)
     try:
         r = subprocess.run(["dotnet", os.path.join(RENODE, "Renode.dll"), "--disable-gui", "--console", "-e",
-                            "include @" + resc], cwd=renode_root, stdin=subprocess.DEVNULL, capture_output=True,
+                            "include @" + resc], cwd=renode_root, stdin=feeder.stdout, capture_output=True,
                            text=True, errors="replace", timeout=60 + seconds * 40 * len(machines))
         out = r.stdout + r.stderr
     except subprocess.TimeoutExpired as e:
         partial = e.stdout if isinstance(e.stdout, str) else (e.stdout or b"").decode("utf-8", "replace")
         open(os.path.join(work, "renode.log"), "w").write(re.sub(r"\x1b\[[0-9;]*m", "", partial))
         return False, "timeout (%s)" % work
+    finally:
+        feeder.kill()
+        feeder.wait()
     out = re.sub(r"\x1b\[[0-9;]*m", "", out)
     open(os.path.join(work, "renode.log"), "w").write(out)
-    bad = re.search(r"There was an error executing command|Could not find|No such command", out)
+    # (a Renode started outside its source tree warns that it "Could not find '.renode-root'": not an error)
+    bad = re.search(r"There was an error executing command|Could not find (?!'\.renode-root')|No such command", out)
     if bad:
         return False, "monitor error: " + out[bad.start():bad.start() + 600]
     fails, details = [], []

@@ -1,13 +1,13 @@
-// ST Nucleo-L476RG — STM32L476RGT6, Cortex-M4F @ 80 MHz
-// 1 MB Flash, 128 KB SRAM, ultra-low-power
-// User LED (LD2) on PA5, User button (B1) on PC13
+// ST NUCLEO-L476RG: STM32L476RGT6 (Cortex-M4F 80 MHz, 1 MB flash, 128 KB SRAM)
+// User LED LD2 on PA5, user button B1 on PC13 (active low), ST-LINK VCP on USART2 (PA2/PA3), LSE 32.768 kHz
 
 using "platforms/cpus/st/stm32l476.repl"
 
 gpioPortA:
-    5 -> userLed@0
+    5 -> led2@0
 
-userLed: Miscellaneous.LED @ gpioPortA 5
+led2: Miscellaneous.LED @ gpioPortA 5
 
-userButton: Miscellaneous.Button @ gpioPortC
+userButton: Miscellaneous.Button @ gpioPortC 13
+    invert: true
     -> gpioPortC@13
