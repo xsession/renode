@@ -1,0 +1,12 @@
+// 16x2 LCD in 4-bit mode: RS D12 (PB4), E D11 (PB3), D4 D5 (PD5), D5 D4 (PD4), D6 D3 (PD3), D7 D2 (PD2)
+lcd: Parts.HD44780 @ portb 4
+
+portb:
+    4 -> lcd@0
+    3 -> lcd@2
+
+portd:
+    5 -> lcd@7
+    4 -> lcd@8
+    3 -> lcd@9
+    2 -> lcd@10

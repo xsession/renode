@@ -1,0 +1,5 @@
+// SG90 servo signal on D9 (PB1)
+servo: Parts.Servo @ portb 1
+
+portb:
+    1 -> servo@0

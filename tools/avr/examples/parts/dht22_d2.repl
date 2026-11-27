@@ -1,0 +1,9 @@
+// DHT22 data on D2 (PD2)
+dht: Parts.DHT @ portd 2
+    model: "DHT22"
+
+portd:
+    10 -> dht@0
+
+dht:
+    Data -> portd@2

@@ -1,0 +1,3 @@
+// Arduino Micro: the Leonardo's ATmega32U4 design on a 48 x 18 mm board (same pins, LEDs and USB).
+
+using "platforms/boards/arduino/arduino_leonardo.repl"

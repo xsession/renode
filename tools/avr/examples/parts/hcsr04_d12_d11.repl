@@ -1,0 +1,8 @@
+// HC-SR04: TRIG on D12 (PB4), ECHO on D11 (PB3)
+sonar: Parts.HCSR04 @ portb 4
+
+portb:
+    4 -> sonar@0
+
+sonar:
+    Echo -> portb@3

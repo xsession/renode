@@ -1,0 +1,128 @@
+# board | sketch | seconds | checks and options (see run_examples.py)
+
+# ---- platform self-test ----
+uno  | local:selftest | 1.3 | uart:SELFTEST_DONE uart:delay250_millis=250 uart:A0=512 uart:A1=204 uart:eeprom10=5A uart:int0Count=3 uart:float=6.2832 adc:0=2.5 adc:1=1.0 at:0.6:portd_SetInput_2_false at:0.61:portd_SetInput_2_true at:0.62:portd_SetInput_2_false at:0.63:portd_SetInput_2_true at:0.64:portd_SetInput_2_false toggles:13>=1
+mega | local:selftest | 1.3 | uart:SELFTEST_DONE uart:delay250_millis=250 uart:A0=512 uart:A1=204 uart:eeprom10=5A uart:int0Count=3 adc:0=2.5 adc:1=1.0 at:0.6:porte_SetInput_4_false at:0.61:porte_SetInput_4_true at:0.62:porte_SetInput_4_false at:0.63:porte_SetInput_4_true at:0.64:porte_SetInput_4_false
+
+uno  | local:pwm | 0.3 | uart:PWM_ON dutyfrom:0.1 duty:3=0.800~0.01 duty:5=0.400~0.01 duty:6=0.600~0.01 duty:9=0.400~0.01 duty:10=0.600~0.01 duty:11=0.800~0.01
+mega | local:pwm | 0.3 | uart:PWM_ON dutyfrom:0.1 duty:2=0.600~0.01 duty:3=0.800~0.01 duty:4=0.200~0.01 duty:5=0.400~0.01 duty:6=0.600~0.01 duty:7=0.800~0.01 duty:8=0.200~0.01 duty:9=0.400~0.01 duty:10=0.600~0.01 duty:11=0.800~0.01 duty:12=0.200~0.01 duty:13=0.400~0.01 duty:44=0.200~0.01 duty:45=0.400~0.01 duty:46=0.600~0.01
+
+# ---- IDE built-in examples (arduino-examples, CC0) ----
+uno  | ex:01.Basics/AnalogReadSerial      | 0.5 | adc:0=2.5 uart:512
+uno  | ex:01.Basics/BareMinimum           | 0.2 |
+uno  | ex:01.Basics/Blink                 | 3.5 | toggles:13>=3
+nano | ex:01.Basics/Blink                 | 3.5 | toggles:13>=3
+promini | ex:01.Basics/Blink              | 3.5 | toggles:13>=3
+mega | ex:01.Basics/Blink                 | 3.5 | toggles:13>=3
+uno  | ex:01.Basics/DigitalReadSerial     | 0.6 | uart:0 input:0.3:2=1 uart:1
+uno  | ex:01.Basics/Fade                  | 1   | toggles:9>=100
+uno  | ex:01.Basics/ReadAnalogVoltage     | 0.5 | adc:0=2.5 uart:2.50
+uno  | ex:02.Digital/BlinkWithoutDelay    | 3.5 | toggles:13>=3
+uno  | ex:02.Digital/Button               | 0.5 | input:0.2:2=1 pin:13=1
+uno  | ex:02.Digital/Debounce             | 0.6 | input:0.2:2=1 pin:13=0
+uno  | ex:02.Digital/DigitalInputPullup   | 0.6 | uart:1 input:0.3:2=0 uart:0 pin:13=1
+uno  | ex:02.Digital/StateChangeDetection | 1.2 | input:0.1:2=1 input:0.2:2=0 input:0.4:2=1 input:0.5:2=0 input:0.7:2=1 input:0.8:2=0 uart:number_of_button_pushes:_3
+uno  | ex:02.Digital/toneKeyboard         | 0.5 | adc:0=2.5 toggles:8>=50
+uno  | ex:02.Digital/toneMelody           | 2   | toggles:8>=200
+uno  | ex:02.Digital/toneMultiple         | 1   | toggles:6>=50 toggles:7>=50 toggles:8>=50
+uno  | ex:02.Digital/tonePitchFollower    | 0.5 | adc:0=2.5 uart:512 toggles:9>=50
+uno  | ex:03.Analog/AnalogInOutSerial     | 0.6 | adc:0=2.5 uart:sensor_=_512 duty:9=0.498~0.01
+uno  | ex:03.Analog/AnalogInput           | 2.2 | adc:0=2.5 toggles:13>=3
+mega | ex:03.Analog/AnalogWriteMega       | 1   | toggles:2>=50
+uno  | ex:03.Analog/Calibration           | 0.5 | pin:13=1
+uno  | ex:03.Analog/Fading                | 1   | toggles:9>=100
+uno  | ex:03.Analog/Smoothing             | 0.5 | adc:0=2.5 uart:512
+uno  | ex:04.Communication/ASCIITable     | 5   | uart:~,_dec:_126,_hex:_7E,_oct:_176,_bin:_1111110
+uno  | ex:04.Communication/Dimmer         | 0.5 | uartin:0.2:A dutyfrom:0.3 duty:9=0.039~0.005
+uno  | ex:04.Communication/Graph          | 0.3 | adc:0=2.5 uart:512
+uno  | ex:04.Communication/Midi           | 0.5 |
+mega | ex:04.Communication/MultiSerial    | 0.5 |
+uno  | ex:04.Communication/PhysicalPixel  | 0.5 | uartin:0.2:H pin:13=1
+uno  | ex:04.Communication/ReadASCIIString | 0.5 | uartin:0.2:255,0,128 uart:FF
+uno  | ex:04.Communication/SerialCallResponse | 0.3 | uart:A
+uno  | ex:04.Communication/SerialCallResponseASCII | 0.6 | uart:0,0,0
+uno  | ex:04.Communication/SerialEvent    | 0.5 | uartin:0.2:hello uart:hello
+mega | ex:04.Communication/SerialPassthrough | 0.3 |
+uno  | ex:04.Communication/VirtualColorMixer | 0.3 | adc:0=2.5 adc:1=1.25 adc:2=3.3 uart:512,256,675
+uno  | ex:05.Control/Arrays               | 2   | toggles:2>=2 toggles:7>=2
+uno  | ex:05.Control/ForLoopIteration     | 2   | toggles:2>=2 toggles:7>=2
+uno  | ex:05.Control/IfStatementConditional | 0.3 | adc:0=2.5 uart:512 pin:13=1
+uno  | ex:05.Control/switchCase           | 0.3 | adc:0=2.5 uart:medium
+uno  | ex:05.Control/switchCase2          | 0.5 | uartraw:0.2:a pin:2=1
+uno  | ex:05.Control/WhileStatementConditional | 0.3 |
+uno  | ex:06.Sensors/ADXL3xx              | 0.3 | adc:1=1.25 adc:2=3.3 uart:675
+uno  | ex:06.Sensors/Knock                | 0.3 | adc:0=2.5 uart:Knock!
+uno  | ex:06.Sensors/Memsic2125           | 0.3 |
+uno  | ex:07.Display/barGraph             | 0.3 | adc:0=2.5 pin:2=1 pin:6=1 pin:7=0 pin:11=0
+uno  | ex:07.Display/RowColumnScanning    | 0.3 | toggles:13>=10
+uno  | ex:08.Strings/CharacterAnalysis    | 0.5 | uartin:0.2:a uart:You_sent_me:_'a'__ASCII_Value:_97 uart:it's_lower_case
+uno  | ex:08.Strings/StringAdditionOperator | 0.5 | uart:You_added_this_string uart:Sensor_value:_512 adc:0=2.5
+uno  | ex:08.Strings/StringAppendOperator | 0.5 | uart:A_long_integer:_123456789
+uno  | ex:08.Strings/StringCaseChanges    | 0.5 | uart:<HTML><HEAD><BODY>
+uno  | ex:08.Strings/StringCharacters     | 0.5 | uart:Most_significant_digit_of_the_sensor_reading_is:_4
+uno  | ex:08.Strings/StringComparisonOperators | 0.5 | uart:Cucumber_comes_before_Cucuracha
+uno  | ex:08.Strings/StringConstructors   | 0.5 | uart:11111111 uart:5.698 uart:5.70
+uno  | ex:08.Strings/StringIndexOf        | 0.5 | uart:is_28
+uno  | ex:08.Strings/StringLength         | 0.5 | uartin:0.2:hi uart:String__length():
+uno  | ex:08.Strings/StringLengthTrim     | 0.5 | uart:Length:_13 uart:Length:_6
+uno  | ex:08.Strings/StringReplace        | 0.5 | uart:l33tspeak:_b00kk33p3r
+uno  | ex:08.Strings/StringStartsWithEndsWith | 0.5 | uart:Got_an_OK_from_the_server adc:0=2.5
+uno  | ex:08.Strings/StringSubstring      | 0.5 | uart:It's_a_text-based_file
+uno  | ex:08.Strings/StringToInt          | 0.5 | uartin:0.2:123 uart:Value:123
+
+# ---- core libraries ----
+uno  | lib:EEPROM/eeprom_crc       | 0.5 | uart:EEPROM_length:_1024 uart:CRC32_of_EEPROM_data:_0xFFA07F7F uart:Done!
+mega | lib:EEPROM/eeprom_crc       | 1   | uart:EEPROM_length:_4096 uart:CRC32_of_EEPROM_data:_0x7DCF4209
+uno  | lib:EEPROM/eeprom_put       | 0.5 | uart:Written_custom_data_type!
+uno  | lib:EEPROM/eeprom_iteration | 0.5 |
+uno  | lib:Wire/i2c_scanner        | 6   | uart:No_I2C_devices_found
+uno  | lib:Wire/i2c_scanner        | 6   | uart:I2C_device_found_at_address_0x76 repl:bme:_Sensors.BME280_@_twi_0x76
+
+# ---- sensors, actuators, displays (parts/*.repl wiring) with their usual libraries ----
+uno  | lib:DHT_sensor_library/DHTtester  | 2.6 | parts:dht22_d2 uart:Humidity:_45.20% uart:Temperature:_23.50
+uno  | lib:DallasTemperature/Simple      | 3.2 | parts:ds18b20_d2 uart:is:_21.50
+uno  | lib:NewPing/NewPingExample        | 0.5 | parts:hcsr04_d12_d11 uart:Ping:_20cm
+uno  | ex:06.Sensors/Ping                | 0.5 | parts:ping_d7 uart:7in,_20cm
+uno  | lib:Servo/Knob                    | 1.5 | parts:servo_d9 adc:0=4.0 prop:sysbus.portb.servo_Angle=143~1.5
+uno  | lib:Adafruit_NeoPixel/simple      | 2.2 | parts:neopixel16_d6 propstr:sysbus.portd.neo_Color_0=009600 propstr:sysbus.portd.neo_Color_3=009600
+uno  | lib:TM1637/TM1637Test             | 0.5 | parts:tm1637_d2_d3 propstr:sysbus.portd.disp_DisplayOn=True
+uno  | lib:LiquidCrystal_I2C/HelloWorld  | 3   | parts:lcd_i2c_27 propstr:sysbus.twi.lcd_Line_0=Hello,_world! propstr:sysbus.twi.lcd_Line_3=Power_By_Ec-yuan!
+uno  | lib:LiquidCrystal/HelloWorld      | 1.5 | parts:lcd_parallel propstr:sysbus.portb.lcd_Line_0=hello,_world! propstr:sysbus.portb.lcd_Line_1=1
+uno  | lib:Stepper/stepper_oneRevolution | 1.2 | parts:stepper_d8_d11 prop:sysbus.portb.stepper_Steps=398~3
+uno  | lib:Adafruit_BME280_Library/bme280test | 1.5 | parts:bme280_77 uart:Temperature_=_22.50 uart:Pressure_=_1013.25 uart:Humidity_=_48.00
+uno  | lib:Adafruit_MPU6050/basic_readings | 1   | parts:mpu6050_68 uart:MPU6050_Found! uart:Z:_9.8 uart:Temperature:_25.00
+uno  | lib:IRremote/SimpleReceiver       | 1   | parts:ir_d2 at:0.4:sysbus.portd.ir_SendNEC_4_8 uart:Command=0x8 uart:Address=0x4
+uno  | lib:Encoder/Basic                 | 0.6 | parts:encoder_d5_d6 at:0.2:sysbus.portd.knob_Turn_3 uart:12
+uno  | lib:LedControl/LCDemoMatrix       | 1   | parts:max7219_d12_d11_d10 propstr:sysbus.portb.matrix_Matrix_0=#
+uno  | lib:HX711/HX711_plotter           | 1.5 | parts:hx711_d6_d7 at:0.6:sysbus.portd.scale_Weight_100 uart:99.98
+uno  | lib:Adafruit_PWM_Servo_Driver_Library/servo | 1 | parts:pca9685_40_servo prop:sysbus.twi.pca_Frequency=46.2~0.2 prop:sysbus.pcaservo_Pulses=10~10
+uno  | lib:Adafruit_SSD1306/ssd1306_128x64_i2c | 3 | parts:ssd1306_3d propstr:sysbus.twi.oled_DisplayOn=True prop:sysbus.twi.oled_LitPixels=1000~999
+uno  | lib:Adafruit_ILI9341/graphicstest | 4   | parts:ili9341_spi uart:ILI9341_Test! uart:Screen_fill propstr:sysbus.spi.tft_DisplayOn=True
+uno  | lib:BH1750/BH1750test             | 2.2 | parts:bh1750_23 uart:Light:_250
+uno  | lib:Adafruit_INA219/getcurrent    | 2.5 | parts:ina219_40 uart:Bus_Voltage:___5.00_V uart:Current:_______100.00_mA
+uno  | lib:Adafruit_SHT31_Library/SHT31test | 1.5 | parts:sht31_44 uart:Temp_*C_=_24.00 uart:Hum._%_=_39.99
+uno  | lib:Adafruit_BMP280_Library/bmp280test | 2.5 | parts:bmp280_77 uart:Temperature_=_22.50 uart:Pressure_=_10132
+uno  | lib:QMC5883LCompass/xyz           | 1   | parts:qmc5883l_0d uart:X:_600_Y:_0_Z:_-1200
+uno  | lib:VL53L0X/Single                | 1   | parts:vl53l0x_29 uart:250
+uno  | lib:DFRobotDFPlayerMini/GetStarted | 4  | parts:dfplayer_d4_d5 setup:sysbus.portd.dfuart_AttachDevice_sysbus.dfplayer uart:DFPlayer_Mini_online. propstr:sysbus.dfplayer_Status=playing
+uno  | lib:MFRC522/ReadNUID              | 1   | parts:rc522_spi uart:DE_AD_BE_EF
+uno  | local:actuators                   | 2   | parts:actuators uart:ACTUATORS_READY prop:sysbus.portd.a4988_Position=200~0 prop:sysbus.portb.motor_Speed=174.8~3 propstr:sysbus.portd.relay_Closed=True propstr:sysbus.portb.sr_Value=0xA5
+uno  | local:modules                     | 1   | parts:modules at:0.5:sysbus.pir_Trigger at:0.5:sysbus.button_Press uart:ldr=170_soil=430_mq2=221_gas=no_pir=0_button=released uart:pir=1_button=pressed
+uno  | ex:02.Digital/toneMelody          | 2.5 | parts:buzzer_d8 propstr:sysbus.portb.buzzer_Notes=263Hz/248ms_197Hz/117ms_197Hz/117ms_220Hz/241ms_197Hz/239ms_247Hz/243ms_263Hz/244ms
+uno  | lib:SparkFun_MAX3010x_Pulse_and_Proximity_Sensor_Library/Example1_Basic_Readings | 1 | parts:max30102_57 uart:IR[1
+uno  | lib:SparkFun_MAX3010x_Pulse_and_Proximity_Sensor_Library/Example3_Temperature_Sense | 1.5 | parts:max30102_57 uart:temperatureC=30.5
+uno  | lib:Adafruit_ADXL345/sensortest   | 1   | parts:adxl345_53 uart:X:
+
+# ---- ATmega32U4 boards (native USB) ----
+leonardo | local:usbserial | 1.5 | usbhost uart:SERIAL1_UP uart:USB_OPEN log:USB_configured log:CDC_DTR_set propstr:sysbus.usbhost_Received=USB_SERIAL_OK usbwrite:1.0:hello propstr:sysbus.usbhost_Received=ECHO_HELLO toggles:13>=3
+leonardo | local:pwm | 0.3 | dutyfrom:0.1 duty:3=0.800~0.01 duty:5=0.400~0.01 duty:6=0.600~0.01 duty:9=0.400~0.01 duty:10=0.600~0.01 duty:11=0.800~0.01 duty:13=0.400~0.01
+micro    | local:usbserial | 1.5 | usbhost uart:USB_OPEN propstr:sysbus.usbhost_Received=USB_SERIAL_OK toggles:13>=3
+
+# ---- ATmega4809 boards (megaAVR 0-series) ----
+every    | local:selftest | 1.3 | uart:SELFTEST_DONE uart:delay250_millis=250 uart:A0=512 uart:A1=204 uart:eeprom10=5A uart:int0Count=3 uart:float=6.2832 adc:0=2.5 adc:1=1.0 at:0.6:porta_SetInput_0_false at:0.61:porta_SetInput_0_true at:0.62:porta_SetInput_0_false at:0.63:porta_SetInput_0_true at:0.64:porta_SetInput_0_false toggles:13>=1
+every    | ex:01.Basics/Blink | 3.5 | toggles:13>=3
+every    | local:pwm | 0.3 | uart:PWM_ON dutyfrom:0.1 duty:3=0.800~0.01 duty:5=0.400~0.01 duty:6=0.600~0.01 duty:9=0.400~0.01 duty:10=0.600~0.01
+every    | ex:04.Communication/ASCIITable | 5 | uart:~,_dec:_126,_hex:_7E,_oct:_176,_bin:_1111110
+every    | lib:DHT_sensor_library/DHTtester  | 2.6 | parts:dht22_every_d2 uart:Humidity:_45.20%_ uart:Temperature:_23.50
+unowifi2 | ex:01.Basics/Blink | 3.5 | toggles:25>=3
+unowifi2 | ex:01.Basics/AnalogReadSerial | 0.5 | adc:0=2.5 uart:512

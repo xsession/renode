@@ -1,0 +1,2 @@
+// RC522 RFID reader on hardware SPI, SDA/SS D10 (PB2), RST D9; a MIFARE Classic card DE AD BE EF in the field
+rfid: Parts.MFRC522 @ spi 10

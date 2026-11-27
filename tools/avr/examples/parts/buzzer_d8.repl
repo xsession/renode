@@ -1,0 +1,5 @@
+// passive buzzer (or 8 Ohm speaker) on D8 (PB0)
+buzzer: Parts.Buzzer @ portb 0
+
+portb:
+    0 -> buzzer@0

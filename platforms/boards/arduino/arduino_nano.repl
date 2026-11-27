@@ -1,11 +1,10 @@
-// Arduino Nano — ATmega328P, 16 MHz
-// 32 KB Flash, 2 KB SRAM, 1 KB EEPROM
-// On-board LED on PB5 (Arduino digital pin 13)
+// Arduino Nano (V3): ATmega328P at 16 MHz, FT232RL/CH340 USB-serial bridge on USART0 (Serial).
+// Same pin map as the Uno plus A6/A7 (ADC channels 6 and 7, analog only). LED_BUILTIN (D13) on PB5.
+// The Arduino Pro Mini (5 V, 16 MHz) is the same platform without the USB bridge.
 
 using "platforms/cpus/microchip/atmega328p.repl"
 
-// LED on PB5 (digital pin 13)
+led: Miscellaneous.LED @ portb 5
+
 portb:
     5 -> led@0
-
-led: Miscellaneous.LED @ portb 5

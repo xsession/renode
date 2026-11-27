@@ -1,0 +1,3 @@
+// BMP280 at 0x77
+bmp: Parts.BME280 @ twi 0x77
+    bmp280: true

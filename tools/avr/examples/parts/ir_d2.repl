@@ -1,0 +1,5 @@
+// VS1838B IR receiver module, output on D2 (PD2)
+ir: Parts.IRReceiver @ portd 2
+
+ir:
+    Output -> portd@2

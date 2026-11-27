@@ -1,0 +1,9 @@
+// TM1637 4-digit display: CLK on D2 (PD2), DIO on D3 (PD3)
+disp: Parts.TM1637 @ portd 2
+
+portd:
+    10 -> disp@0
+    11 -> disp@1
+
+disp:
+    Dio -> portd@3

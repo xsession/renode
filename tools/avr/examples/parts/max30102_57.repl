@@ -1,0 +1,2 @@
+// MAX30102 pulse oximeter at 0x57, a finger on it
+pox: Parts.MAX30102 @ twi 0x57

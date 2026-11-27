@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Build Arduino sketches with arduino-cli and run them on the Renode AVR boards, checking their behaviour.
+
+  ARDUINO_CONFIG_FILE=... RENODE_BIN=... run_examples.py [spec] [filter ...]
+
+arduino-cli (on PATH) with the arduino:avr and arduino:megaavr cores and the libraries used in the spec;
+ARDUINO_HOME is the directory holding its data/ and user/ folders (default: the parent of arduino-cli's data
+directory), ARDUINO_EXAMPLES the IDE's built-in examples (github.com/arduino/arduino-examples, examples/).
+
+Spec lines (default examples.txt; '#' starts a comment): "board | sketch | seconds | checks and options".
+Boards: uno, nano, promini, mega. Sketches: ex:01.Basics/Blink (the IDE's built-in examples,
+$ARDUINO_EXAMPLES), lib:Servo/Sweep (an installed library's example), local:selftest (tools/avr/sketches).
+Checks (space separated; '_' stands for a space in TEXT):
+  uart:TEXT       Serial (USART0) printed TEXT; uart1:..uart3: Serial1-3 on the Mega
+  nouart:TEXT     Serial did not print TEXT
+  pin:D=L         Arduino pin D ends at level L (0/1)
+  toggles:D>=K    pin D changed at least K times
+  duty:D=X~T      pin D was high for a fraction X (within T) of the time since its first edge
+  log:TEXT        the Renode log contains TEXT
+  prop:CMD=V~T    the monitor command CMD ('_' for spaces, e.g. sysbus.portb.servo_Angle) prints a number
+                  within T of V
+  propstr:CMD=TEXT  the monitor command CMD prints TEXT ('_' for spaces in both)
+Options:
+  parts:NAME      add the wiring in parts/NAME.repl (sensors, actuators and displays on the board)
+  adc:CH=V        analog input CH (A0 = 0) at V volts
+  at:T:CMD        monitor command at time T s ('_' for spaces)
+  setup:CMD       monitor command before the run
+  uartin:T:TEXT   type TEXT (and a newline) into Serial at time T; uartraw:T:TEXT without the newline
+  dutyfrom:T      measure duty cycles (and edges) only from time T
+  usbhost         a USB host (Concerto_USBTestHost "usbhost") attached to the board's USB device; it enumerates
+                  it, sets CDC DTR and logs what the device sends (check with log: or propstr:sysbus.usbhost_Received=...)
+  usbwrite:T:TEXT the USB host sends TEXT (and a newline) to the device's CDC data endpoint at time T
+  input:T:D=L     drive Arduino pin D to level L from time T (L = z releases it)
+  repl:LINE;LINE  extra platform description lines ('_' for spaces, ';' for newlines)
+Builds go to $TMPDIR/avr_examples (AVR_REBUILD=1 forces them). Exit status 1 on any failure.
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+def arduino_home():
+    if os.environ.get("ARDUINO_HOME"):
+        return os.environ["ARDUINO_HOME"]
+    data = subprocess.run(["arduino-cli", "config", "get", "directories.data"], capture_output=True, text=True).stdout.strip()
+    return os.path.dirname(data)
+
+
+ARDUINO = arduino_home()
+EXAMPLES = os.environ.get("ARDUINO_EXAMPLES", os.path.join(ARDUINO, "arduino-examples", "examples"))
+TMP = os.path.join(os.environ.get("TMPDIR", "/tmp"), "avr_examples")
+
+BOARDS = {
+    "uno": dict(fqbn="arduino:avr:uno", repl="platforms/boards/arduino/arduino_uno.repl", variant="standard", uarts=["usart0"]),
+    "nano": dict(fqbn="arduino:avr:nano:cpu=atmega328", repl="platforms/boards/arduino/arduino_nano.repl", variant="eightanaloginputs", uarts=["usart0"]),
+    "promini": dict(fqbn="arduino:avr:pro:cpu=16MHzatmega328", repl="platforms/boards/arduino/arduino_nano.repl", variant="eightanaloginputs", uarts=["usart0"]),
+    "mega": dict(fqbn="arduino:avr:mega:cpu=atmega2560", repl="platforms/boards/arduino/arduino_mega_2560.repl", variant="mega", uarts=["usart0", "usart1", "usart2", "usart3"]),
+    # native USB: Serial is the USB CDC port (see the usbhost option), Serial1 is USART1
+    "leonardo": dict(fqbn="arduino:avr:leonardo", repl="platforms/boards/arduino/arduino_leonardo.repl", variant="leonardo", uarts=["usart1"]),
+    "micro": dict(fqbn="arduino:avr:micro", repl="platforms/boards/arduino/arduino_micro.repl", variant="micro", uarts=["usart1"]),
+    # megaAVR 0-series: Serial is USART3 (through the board's USB bridge), Serial1 USART1
+    "every": dict(fqbn="arduino:megaavr:nona4809", repl="platforms/boards/arduino/arduino_nano_every.repl", variant="nona4809",
+                  core="megaavr", uarts=["usart3", "usart1"], adc="adc0"),
+    "unowifi2": dict(fqbn="arduino:megaavr:uno2018", repl="platforms/boards/arduino/arduino_uno_wifi_rev2.repl", variant="uno2018",
+                     core="megaavr", uarts=["usart3", "usart1"], adc="adc0"),
+}
+
+
+def core_dir(core="avr"):
+    dirs = sorted(glob.glob(os.path.join(ARDUINO, "data", "packages", "arduino", "hardware", core, "*")))
+    return dirs[-1]
+
+
+def pin_map(variant, core="avr"):
+    """Arduino pin -> (port letter, bit) from the core's pins_arduino.h."""
+    path = os.path.join(core_dir(core), "variants", variant, "pins_arduino.h")
+    text = open(path).read()
+    inc = re.search(r'#include\s+"([^"]*pins_arduino\.h)"', text)
+    if "digital_pin_to_port" not in text and inc:
+        text = open(os.path.normpath(os.path.join(os.path.dirname(path), inc.group(1)))).read()
+
+    def table(name):
+        m = re.search(name + r"\[\]\s*=\s*\{(.*?)\};", text, re.S)
+        body = re.sub(r"/\*.*?\*/", "", re.sub(r"//[^\n]*", "", m.group(1)), flags=re.S)
+        return [x.strip() for x in body.split(",") if x.strip()]
+    out = {}
+    if "digital_pin_to_port_PGM" in text:
+        ports = table("digital_pin_to_port_PGM")
+        bits = table("digital_pin_to_bit_mask_PGM")
+        for i, (p, b) in enumerate(zip(ports, bits)):
+            pm = re.match(r"P([A-L])", p)
+            bm = re.match(r"_BV\(\s*(\d+)\s*\)", b)
+            if pm and bm:
+                out[i] = (pm.group(1).lower(), int(bm.group(1)))
+        return out
+    # megaAVR: port letters (PA..PF) and bit positions (PINn_bp)
+    ports = table("digital_pin_to_port")
+    bits = table("digital_pin_to_bit_position")
+    for i, (p, b) in enumerate(zip(ports, bits)):
+        pm = re.match(r"P([A-F])$", p)
+        bm = re.match(r"PIN(\d)_bp", b)
+        if pm and bm:
+            out[i] = (pm.group(1).lower(), int(bm.group(1)))
+    return out
+
+
+def adc_channel(board, analog_pin):
+    """ADC channel of analog pin An (megaAVR boards map A0.. to AIN channels)."""
+    b = BOARDS[board]
+    if b.get("core", "avr") != "megaavr":
+        return analog_pin
+    text = open(os.path.join(core_dir("megaavr"), "variants", b["variant"], "pins_arduino.h")).read()
+    m = re.search(r"analog_pin_to_channel\[\]\s*=\s*\{(.*?)\};", text, re.S)
+    if not m:
+        return analog_pin     # e.g. uno2018: An is AINn
+    body = re.sub(r"//[^\n]*", "", m.group(1))
+    chans = [int(x.strip()) for x in body.split(",") if x.strip()]
+    return chans[analog_pin]
+
+
+def sketch_path(spec):
+    kind, _, name = spec.partition(":")
+    if kind == "ex":
+        return os.path.join(EXAMPLES, name)
+    if kind == "lib":
+        lib, _, ex = name.partition("/")
+        for base in (os.path.join(ARDUINO, "user", "libraries"), os.path.join(core_dir(), "libraries"),
+                     os.path.join(core_dir("megaavr"), "libraries")):
+            for d in glob.glob(os.path.join(base, "*")):
+                if os.path.basename(d).replace(" ", "_").lower() == lib.replace(" ", "_").lower():
+                    p = os.path.join(d, "examples", ex)
+                    if os.path.isdir(p):
+                        return p
+        raise SystemExit("no library example " + name)
+    if kind == "local":
+        return os.path.join(HERE, "..", "sketches", name)
+    raise SystemExit("bad sketch " + spec)
+
+
+def build(board, spec):
+    src = sketch_path(spec)
+    out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
+    hexes = [h for h in glob.glob(os.path.join(out, "*.hex")) if "with_bootloader" not in h]
+    newest = max(os.path.getmtime(f) for f in glob.glob(os.path.join(src, "*")) if os.path.isfile(f))
+    if hexes and not os.environ.get("AVR_REBUILD") and os.path.getmtime(hexes[0]) > newest:
+        return hexes[0], None
+    os.makedirs(out, exist_ok=True)
+    r = subprocess.run(["arduino-cli", "compile", "--fqbn", BOARDS[board]["fqbn"], "--output-dir", out, src],
+                       capture_output=True, text=True)
+    hexes = [h for h in glob.glob(os.path.join(out, "*.hex")) if "with_bootloader" not in h]
+    if r.returncode != 0 or not hexes:
+        return None, (r.stdout + r.stderr)[-1500:]
+    return hexes[0], None
+
+
+def unescape(s):
+    return s.replace("_", " ")
+
+
+def run(board, spec, seconds, items, pins):
+    hexfile, err = build(board, spec)
+    if not hexfile:
+        return ["build failed: " + err]
+    b = BOARDS[board]
+    work = os.path.join(TMP, board, "run")
+    os.makedirs(work, exist_ok=True)
+    tag = spec.replace(":", "_").replace("/", "_")
+    uart_files = [os.path.join(work, "%s.%s.txt" % (tag, u)) for u in b["uarts"]]
+    pinfile = os.path.join(work, tag + ".pins.txt")
+    logfile = os.path.join(work, tag + ".log")
+    for f in uart_files + [pinfile]:
+        if os.path.exists(f):
+            os.remove(f)
+    repl = ["pins: Miscellaneous.PinRecorder @ sysbus"]
+    byport = {}
+    seen = set()
+    for d, (p, bit) in sorted(pins.items()):
+        if (p, bit) in seen:
+            continue    # several Arduino pin numbers for one port pin (32U4 analog aliases): record the first
+        seen.add((p, bit))
+        byport.setdefault(p, []).append((bit, d))
+    for p, lst in sorted(byport.items()):
+        repl.append("port%s:" % p)
+        for bit, d in sorted(lst):
+            repl.append("    %d -> pins@%d" % (8 + bit, d))   # the bus view: follows outputs, high when released
+    for x in items:
+        if x.startswith("parts:"):
+            repl.append(open(os.path.join(HERE, "parts", x[6:] + ".repl")).read())
+    extra_repl = [unescape(x[5:]).split(";") for x in items if x.startswith("repl:")]
+    for chunk in extra_repl:
+        repl.extend(chunk)
+    extra = os.path.join(work, tag + ".repl")
+    open(extra, "w").write("\n".join(repl) + "\n")
+    lines = ['mach create "%s"' % board,
+             "machine LoadPlatformDescription @%s" % b["repl"],
+             "machine LoadPlatformDescription @%s" % extra,
+             "sysbus LoadHEX @%s" % hexfile]
+    for u, f in zip(b["uarts"], uart_files):
+        lines.append("%s CreateFileBackend @%s true" % (u, f))
+    if "usbhost" in items:
+        repl.append("usbhost: Concerto.Concerto_USBTestHost @ sysbus")
+        open(extra, "w").write("\n".join(repl) + "\n")
+        lines.append("usbhost Attach sysbus.usb")
+    timed = []
+    for x in items:
+        if x.startswith("adc:"):
+            ch, v = x[4:].split("=")
+            lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
+        elif x.startswith("setup:"):
+            lines.append(unescape(x[6:]))
+        elif x.startswith("at:"):
+            _, t, cmd = x.split(":", 2)
+            timed.append((float(t), [unescape(cmd)]))
+        elif x.startswith("uartin:") or x.startswith("uartraw:"):
+            _, t, text = x.split(":", 2)
+            text = unescape(text) + ("\n" if x.startswith("uartin:") else "")
+            cmds = ["%s WriteChar %d" % (b["uarts"][0], ord(c)) for c in text]
+            timed.append((float(t), cmds))
+        elif x.startswith("usbwrite:"):
+            _, t, text = x.split(":", 2)
+            timed.append((float(t), ['usbhost Write "%s\\n"' % unescape(text)]))
+        elif x.startswith("dutyfrom:"):
+            timed.append((float(x[9:]), ["pins Clear"]))
+        elif x.startswith("input:"):
+            _, t, assign = x.split(":", 2)
+            d, level = assign.split("=")
+            p, bit = pins[int(d)]
+            cmd = "port%s ReleaseInput %d" % (p, bit) if level == "z" else "port%s SetInput %d %s" % (p, bit, "true" if level == "1" else "false")
+            timed.append((float(t), [cmd]))
+    timed.sort(key=lambda e: e[0])
+    now = 0.0
+    for t, cmds in timed:
+        if t > now:
+            lines.append('emulation RunFor "%.6f"' % (t - now))
+            now = t
+        lines.extend(cmds)
+    if seconds > now:
+        lines.append('emulation RunFor "%.6f"' % (seconds - now))
+    lines.append("pins DumpDuty @%s" % pinfile)
+    props = [x for x in items if x.startswith("prop:") or x.startswith("propstr:")]
+    for i, x in enumerate(props):
+        cmd = x.split(":", 1)[1].split("=", 1)[0]
+        lines.append('echo "PROPERTY-%d"' % i)
+        lines.append(unescape(cmd))
+    lines.append("quit")
+    script = os.path.join(work, tag + ".resc")
+    open(script, "w").write("\n".join(lines) + "\n")
+    try:
+        r = subprocess.run([os.environ["RENODE_BIN"], "--disable-xwt", "--console", "-e", "include @" + script],
+                           capture_output=True, text=True, cwd=ROOT, timeout=600, stdin=subprocess.DEVNULL)
+        log = r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e:
+        log = (e.stdout or b"").decode(errors="ignore") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        log += "\nTIMEOUT"
+    open(logfile, "w").write(log)
+    uart = [open(f, errors="ignore").read() if os.path.exists(f) else "" for f in uart_files]
+    pinstate = {}
+    if os.path.exists(pinfile):
+        for l in open(pinfile):
+            f = l.split()
+            pinstate[int(f[0])] = (int(f[1]), int(f[2]), float(f[3]))
+    failures = []
+    if "There was an error executing command" in log or "TIMEOUT" in log or "No such command or device" in log:
+        m = re.search(r"(There was an error executing command.*?\n.*?\n)", log)
+        failures.append("monitor error: " + (m.group(1) if m else log[-500:]).strip())
+    for c in items:
+        m = re.match(r"(no)?uart(\d?):(.*)", c)
+        if m:
+            i = int(m.group(2) or 0)
+            text = unescape(m.group(3))
+            have = i < len(uart) and text in uart[i]
+            if have == bool(m.group(1)):
+                failures.append("%s: got %r" % (c, uart[i][-200:] if i < len(uart) else ""))
+        elif c.startswith("pin:"):
+            d, level = c[4:].split("=")
+            got = pinstate.get(int(d), (0, -1, 0))[1]
+            if got != int(level):
+                failures.append("%s: level %d" % (c, got))
+        elif c.startswith("toggles:"):
+            d, k = c[8:].split(">=")
+            got = pinstate.get(int(d), (0, 0, 0))[0]
+            if got < int(k):
+                failures.append("%s: %d edges" % (c, got))
+        elif c.startswith("duty:"):
+            d, rest = c[5:].split("=")
+            x, _, tol = rest.partition("~")
+            got = pinstate.get(int(d), (0, 0, 0))[2]
+            if abs(got - float(x)) > float(tol or 0.01):
+                failures.append("%s: duty %.4f" % (c, got))
+        elif c.startswith("log:") and unescape(c[4:]) not in log:
+            failures.append(c)
+        elif c.startswith("prop:") or c.startswith("propstr:"):
+            i = props.index(c)
+            m = re.search(r"PROPERTY-%d\s*\n(.*?)(?=PROPERTY-\d|\x1b\[92mR|\Z)" % i, log, re.S)
+            got = m.group(1).strip() if m else None
+            if got is not None and not c.startswith("propstr:"):
+                got = got.splitlines()[0] if got else got
+            want = c.split(":", 1)[1].split("=", 1)[1]
+            if c.startswith("propstr:"):
+                if got is None or unescape(want) not in got:
+                    failures.append("%s: got %r" % (c, got))
+            else:
+                v, _, tol = want.partition("~")
+                try:
+                    value = int(got, 16) if got.lower().startswith("0x") else float(got)
+                    if abs(value - float(v)) > float(tol or 0):
+                        failures.append("%s: got %s" % (c, got))
+                except (TypeError, ValueError):
+                    failures.append("%s: got %r" % (c, got))
+    return failures
+
+
+def main():
+    args = sys.argv[1:]
+    spec = os.path.join(HERE, "examples.txt")
+    if args and os.path.isfile(args[0]):
+        spec = args.pop(0)
+    pinmaps = {}
+    total = passed = 0
+    for line in open(spec):
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        board, sketch, seconds, *rest = [x.strip() for x in line.split("|")]
+        items = (rest[0] if rest else "").split()
+        name = "%s/%s" % (board, sketch)
+        if args and not any(a in name for a in args):
+            continue
+        if board not in pinmaps:
+            pinmaps[board] = pin_map(BOARDS[board]["variant"], BOARDS[board].get("core", "avr"))
+        total += 1
+        failures = run(board, sketch, float(seconds), items, pinmaps[board])
+        if failures:
+            print("%-48s FAIL %s" % (name, "; ".join(failures)))
+        else:
+            passed += 1
+            print("%-48s PASS" % name)
+        sys.stdout.flush()
+    print("%d/%d passed" % (passed, total))
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

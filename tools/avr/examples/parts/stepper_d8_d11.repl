@@ -1,0 +1,10 @@
+// 28BYJ-48 on a ULN2003 board: IN1..IN4 on D8..D11 (PB0..PB3). The Stepper library's sequence for pins
+// (8, 9, 10, 11) energises IN1+IN3, IN2+IN3, IN2+IN4, IN1+IN4: wire IN2 and IN3 crossed (8, 10, 9, 11), as the
+// library example's comment for the 28BYJ-48 asks.
+stepper: Parts.UnipolarStepper @ portb 0
+
+portb:
+    0 -> stepper@0
+    1 -> stepper@2
+    2 -> stepper@1
+    3 -> stepper@3

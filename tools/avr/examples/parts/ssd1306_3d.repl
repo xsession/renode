@@ -1,0 +1,2 @@
+// 128x64 SSD1306 OLED at 0x3D
+oled: Parts.SSD1306 @ twi 0x3D

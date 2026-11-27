@@ -1,0 +1,14 @@
+// Arduino Uno WiFi Rev2: ATmega4809 at 16 MHz. Serial is USART3 (PB4/PB5) through the SAMD11 USB bridge,
+// Serial1 USART1 on D0/D1. LED_BUILTIN (pin 25) on PD6. The u-blox NINA-W102 Wi-Fi module and the LSM6DS3 IMU
+// on SPI are not modelled.
+
+using "platforms/cpus/microchip/atmega4809.repl"
+
+led: Miscellaneous.LED @ portd 6
+
+portd:
+    6 -> led@0
+
+// BOOTEND = 2: sketches start at 0x200, behind the 512-byte bootloader section
+cpu:
+    ApplicationStart: 0x200

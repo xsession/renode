@@ -1,0 +1,22 @@
+// A4988 STEP D3 (PD3), DIR D4 (PD4); L298N IN1 D8 (PB0), IN2 D7 (PD7), ENA D9 (PB1); relay D2 (PD2);
+// 74HC595 DS D11 (PB3), SHCP D13 (PB5), STCP D12 (PB4)
+a4988: Parts.StepDirDriver @ portd 3
+
+portd:
+    3 -> a4988@0
+    4 -> a4988@1
+    7 -> motor@1
+    2 -> relay@0
+
+motor: Parts.HBridgeMotor @ portb 0
+
+relay: Parts.Relay @ portd 2
+
+sr: Parts.ShiftRegister595 @ portb 3
+
+portb:
+    0 -> motor@0
+    1 -> motor@2
+    3 -> sr@0
+    5 -> sr@1
+    4 -> sr@2

@@ -1,0 +1,92 @@
+# Arduino AVR boards in Renode
+
+This fork runs unmodified Arduino sketches for the 8-bit AVR boards, together with models of the
+sensors, actuators and displays most often wired to them.
+
+| Board | MCU | Platform | Serial |
+|---|---|---|---|
+| Arduino Uno R3 | ATmega328P | `platforms/boards/arduino/arduino_uno.repl` | USART0 |
+| Arduino Nano, Pro Mini | ATmega328P | `arduino_nano.repl` | USART0 |
+| Arduino Mega 2560 | ATmega2560 | `arduino_mega_2560.repl` | USART0 (Serial1-3: USART1-3) |
+| Arduino Leonardo, Micro | ATmega32U4 | `arduino_leonardo.repl`, `arduino_micro.repl` | USB CDC (Serial1: USART1) |
+| SparkFun Pro Micro | ATmega32U4 | `sparkfun_pro_micro.repl` | USB CDC |
+| Arduino Nano Every | ATmega4809 | `arduino_nano_every.repl` | USART3 (Serial1: USART1) |
+| Arduino Uno WiFi Rev2 | ATmega4809 | `arduino_uno_wifi_rev2.repl` | USART3 (Wi-Fi module not modelled) |
+
+## CPU
+
+`CPU.AVR` (`src/Infrastructure/src/Emulator/Cores/AVR/AVR.cs`) runs the interpreter in
+`Cores/tlib/arch/avr/avr_core.c`. It covers the whole AVRe/AVRe+ instruction set, including 22-bit PC
+parts, ELPM/EIJMP/EICALL and SPM. It also covers AVRxt (megaAVR 0-series), which has its own cycle counts,
+keeps the registers out of data space, maps flash at data 0x4000, and does not clear SREG.I on interrupt entry.
+
+- **Cycle counts.** Every instruction declares its AVR cycle count. Before each I/O access the CPU reports
+  the cycles it has executed so far, so a peripheral reading its timer sees the exact cycle.
+  With `PerformanceInMips` equal to the clock in MHz, `delayMicroseconds(1000)` takes 15,980 cycles, as on hardware.
+- **Interrupts.** GPIO input n of the CPU is interrupt vector n. The lowest pending vector is taken when
+  SREG.I is set. Nothing is taken until one instruction after SEI/RETI.
+  - Classic parts: peripherals implementing `IAVRInterruptAcknowledge` clear their flag when the CPU
+    enters the vector, as the hardware does.
+  - AVRxt parts: no second level-0 interrupt is taken until RETI.
+- **Sleep.** SLEEP stops the CPU when SMCR.SE (or SLPCTRL.SEN) is set; any pending interrupt wakes it.
+
+`tools/avr/run_isa.sh` checks the interpreter natively (`tools/avr/native/avr_run.c`). It runs
+`tests/isa_c.c`, compiled C covering 8/16/32/64-bit and float arithmetic, memory, recursion and
+indirect calls, against the same program built for the host. It does this for the ATmega328P,
+ATmega2560 and ATmega4809 at -Os and -O2.
+
+## Peripherals
+
+- **Classic megaAVR** (`Peripherals/AVR/`):
+  - **Port** (PINx toggle, pull-ups, MCUCR.PUD).
+  - **External and pin-change interrupts.**
+  - **8/16-bit timers:** all waveform modes, buffered OCR, OCnx outputs on pins, input capture, external clock.
+  - **ATmega32U4 Timer4.**
+  - **USART** with real frame timing.
+  - **SPI:** slaves addressed by their chip-select pin, 8 × port index + pin.
+  - **TWI master:** devices at their 7-bit address; NACK for empty addresses.
+  - **ADC:** voltages per channel, internal channels, MUX5.
+  - **EEPROM.**
+  - **System control:** watchdog with interrupt and reset, MCUSR flags, IVSEL, CLKPR.
+  - **ATmega32U4 USB device controller:** endpoints, control transfers, SOF, PLL.
+  - **Register aliases:** the classic parts' scattered registers (TIMSKn, TIFRn, ...) reach their owner
+    through `AVR_RegisterAlias`.
+- **megaAVR 0-series** (`AVRxt.cs`): PORT/VPORT with PINnCTRL interrupts, TCA (single and split), TCB
+  (periodic, 8-bit PWM), USART, SPI, TWI host, ADC0 with VREF, NVMCTRL with EEPROM, signature row,
+  CPUINT/CLKCTRL/RSTCTRL, and storage for the remaining blocks.
+- **Platform generator.** `tools/avr/gen_platform.py` writes the classic platform descriptions from
+  datasheet tables; the ATmega4809 description is written by hand.
+
+## Parts (sensors, actuators, displays)
+
+`Peripherals/Parts/` holds MCU-independent models. Pin-level parts take the MCU pin's push-pull view or
+its open-drain view: on an AVR port, outputs 0-7 are push-pull and 8-15 the bus view. They drive the pin's
+input, and time their signals in exact virtual time. Ready-made wiring snippets are in
+`tools/avr/examples/parts/`.
+
+| Kind | Models |
+|---|---|
+| Sensors | DHT11/DHT22, DS18B20 (1-Wire with ROM search), HC-SR04 / PING))), BME280/BMP280 (real trimming and compensation), MPU-6050, BH1750, INA219, SHT31, QMC5883L, HMC5883L, VL53L0X, MAX30102, HX711, MFRC522 with a MIFARE Classic card, IR receiver (NEC), KY-040 encoder, analog modules (potentiometer, joystick, LDR, soil, MQ-2, sound, LM35, TMP36), digital modules (PIR, button, tilt, obstacle) |
+| Actuators | servo, relay/MOSFET, buzzer (note log), WS2812 strip, 28BYJ-48 + ULN2003, STEP/DIR driver (A4988, DRV8825, TMC2208), H-bridge with DC motor (L298N, L293D, TB6612FNG), PCA9685, DFPlayer Mini, 74HC595 |
+| Displays | HD44780 (parallel and PCF8574 backpack), SSD1306, ILI9341/ST7735/ST7789 (MIPI DCS), TM1637, MAX7219 |
+| Helpers | `PinUART` (a UART on GPIO lines, e.g. for SoftwareSerial devices), `PartTime`, `PinWaveform` |
+
+## Running sketches
+
+```bash
+# arduino-cli on PATH with arduino:avr, arduino:megaavr and the libraries (ARDUINO_CONFIG_FILE if not the default),
+# ARDUINO_EXAMPLES pointing at arduino-examples/examples
+RENODE_BIN=... python3 tools/avr/examples/run_examples.py [filter ...]
+```
+
+`run_examples.py` builds each sketch with arduino-cli and runs it on its board. It then checks Serial
+output, pin levels, toggles and PWM duty (PinRecorder), monitor properties of the parts, and the log.
+The spec is `examples.txt`, where each line is `board | sketch | seconds | checks`. It covers:
+
+- the IDE's built-in examples;
+- the core libraries;
+- the usual library for every part above;
+- USB CDC on the 32U4 boards, through `Concerto_USBTestHost`;
+- the megaAVR boards.
+
+Sketches are built from the installed cores and libraries, which are LGPL, so no binaries are committed.

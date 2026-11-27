@@ -1,0 +1,11 @@
+// DFPlayer Mini on SoftwareSerial: MCU RX D4 (PD4) <- player TX, MCU TX D5 (PD5) -> player RX
+dfuart: Parts.PinUART @ portd 5
+    baud: 9600
+
+portd:
+    5 -> dfuart@0
+
+dfuart:
+    TX -> portd@4
+
+dfplayer: Parts.DFPlayerMini @ sysbus

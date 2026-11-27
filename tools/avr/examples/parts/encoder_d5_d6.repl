@@ -1,0 +1,7 @@
+// KY-040 rotary encoder: CLK (A) on D5 (PD5), DT (B) on D6 (PD6), SW on D7 (PD7)
+knob: Parts.RotaryEncoder @ portd 5
+
+knob:
+    A -> portd@5
+    B -> portd@6
+    Switch -> portd@7

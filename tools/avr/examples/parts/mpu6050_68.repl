@@ -1,0 +1,2 @@
+// GY-521 MPU-6050 at 0x68
+mpu: Parts.MPU6050 @ twi 0x68

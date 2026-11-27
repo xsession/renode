@@ -1,0 +1,8 @@
+// DS18B20 on the 1-Wire bus on D2 (PD2), 4.7 kOhm pull-up
+temp: Parts.DS18B20 @ portd 2
+
+portd:
+    10 -> temp@0
+
+temp:
+    Data -> portd@2

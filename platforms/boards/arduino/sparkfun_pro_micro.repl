@@ -1,0 +1,16 @@
+// SparkFun Pro Micro (5 V/16 MHz) and its clones: ATmega32U4 with native USB, RX LED on PB0 and TX LED on
+// PD5 (lit while low), no D13 LED.
+
+using "platforms/cpus/microchip/atmega32u4.repl"
+
+txLed: Miscellaneous.LED @ portd 5
+    invert: true
+
+rxLed: Miscellaneous.LED @ portb 0
+    invert: true
+
+portd:
+    13 -> txLed@0
+
+portb:
+    8 -> rxLed@0

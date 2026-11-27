@@ -1,0 +1,2 @@
+// BH1750 light sensor at 0x23
+light: Parts.BH1750 @ twi 0x23

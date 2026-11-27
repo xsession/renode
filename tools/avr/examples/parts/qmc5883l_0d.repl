@@ -1,0 +1,2 @@
+// QMC5883L compass at 0x0D
+compass: Parts.QMC5883L @ twi 0x0D

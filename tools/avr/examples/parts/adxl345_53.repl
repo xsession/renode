@@ -1,0 +1,2 @@
+// ADXL345 accelerometer at 0x53 (Antmicro's model)
+accel: Sensors.ADXL345 @ twi 0x53

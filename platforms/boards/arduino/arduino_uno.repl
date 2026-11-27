@@ -1,0 +1,10 @@
+// Arduino Uno R3: ATmega328P at 16 MHz (32 KB flash, 2 KB SRAM, 1 KB EEPROM), ATmega16U2 USB-serial bridge
+// on USART0 (Serial, pins 0/1). LED_BUILTIN (D13) on PB5. Pin map: D0-D7 = PD0-PD7, D8-D13 = PB0-PB5,
+// A0-A5 = PC0-PC5 (ADC channels 0-5), SDA/SCL = A4/A5 (TWI), SPI on D10-D13 (SS = PB2).
+
+using "platforms/cpus/microchip/atmega328p.repl"
+
+led: Miscellaneous.LED @ portb 5
+
+portb:
+    5 -> led@0

@@ -1,0 +1,2 @@
+// INA219 current sensor at 0x40, 0.1 Ohm shunt
+ina: Parts.INA219 @ twi 0x40

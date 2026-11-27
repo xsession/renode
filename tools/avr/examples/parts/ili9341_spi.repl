@@ -1,0 +1,7 @@
+// ILI9341 240x320 TFT on hardware SPI: CS D10 (PB2), D/C D9 (PB1)
+tft: Parts.MipiDisplay @ spi 10
+    width: 240
+    height: 320
+
+portb:
+    1 -> tft@0

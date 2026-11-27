@@ -1,0 +1,9 @@
+// HX711 load-cell amplifier: DOUT on D6 (PD6), PD_SCK on D7 (PD7); 100 g on the cell
+scale: Parts.HX711 @ portd 6
+    samplesPerSecond: 80
+
+portd:
+    7 -> scale@0
+
+scale:
+    Dout -> portd@6

@@ -1,0 +1,8 @@
+// Parallax PING))) (3-pin ultrasonic sensor, trigger and echo on one pin): SIG on D7 (PD7)
+sonar: Parts.HCSR04 @ portd 7
+
+portd:
+    7 -> sonar@0
+
+sonar:
+    Echo -> portd@7

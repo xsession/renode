@@ -1,11 +1,9 @@
-// Arduino Mega 2560 — ATmega2560, 16 MHz
-// 256 KB Flash, 8 KB SRAM, 4 KB EEPROM
-// On-board LED on PB7 (Arduino digital pin 13)
+// Arduino Mega 2560 (Rev3): ATmega2560 at 16 MHz (256 KB flash, 8 KB SRAM, 4 KB EEPROM), ATmega16U2
+// USB-serial bridge on USART0 (Serial); Serial1-3 on USART1-3. LED_BUILTIN (D13) on PB7.
 
 using "platforms/cpus/microchip/atmega2560.repl"
 
-// LED on PB7 (digital pin 13)
+led: Miscellaneous.LED @ portb 7
+
 portb:
     7 -> led@0
-
-led: Miscellaneous.LED @ portb 7

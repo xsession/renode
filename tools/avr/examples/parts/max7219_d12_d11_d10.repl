@@ -1,0 +1,7 @@
+// MAX7219 8x8 matrix module, bit-banged: DIN D12 (PB4), CLK D11 (PB3), CS D10 (PB2)
+matrix: Parts.MAX7219 @ portb 4
+
+portb:
+    4 -> matrix@0
+    3 -> matrix@1
+    2 -> matrix@2

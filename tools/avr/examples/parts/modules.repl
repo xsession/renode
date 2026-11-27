@@ -1,0 +1,34 @@
+// LDR module on A0, soil moisture on A1, MQ-2 on A2 (DO on D2), PIR on D3, push button on D4 (to GND)
+ldr: Parts.AnalogSensor @ sysbus
+    adc: adc
+    channel: 0
+    kind: "ldr"
+    value: 100
+
+soil: Parts.AnalogSensor @ sysbus
+    adc: adc
+    channel: 1
+    kind: "soil"
+    value: 0.5
+
+mq2: Parts.AnalogSensor @ sysbus
+    adc: adc
+    channel: 2
+    kind: "mq2"
+    value: 200
+    threshold: 1000
+
+pir: Parts.DigitalSensor @ sysbus
+    holdTime: 0.3
+
+button: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+mq2:
+    DigitalOut -> portd@2
+
+pir:
+    Output -> portd@3
+
+button:
+    Output -> portd@4

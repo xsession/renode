@@ -1,0 +1,4 @@
+// 20x4 LCD with a PCF8574 backpack at 0x27
+lcd: Parts.LCD_PCF8574 @ twi 0x27
+    columns: 20
+    rows: 4

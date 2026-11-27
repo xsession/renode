@@ -1,0 +1,7 @@
+// PCA9685 16-channel PWM board at 0x40 with an SG90 servo on channel 0
+pca: Parts.PCA9685 @ twi 0x40
+
+pcaservo: Parts.Servo @ sysbus
+
+pca:
+    0 -> pcaservo@0

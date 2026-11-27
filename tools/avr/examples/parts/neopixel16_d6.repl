@@ -1,0 +1,6 @@
+// 16-LED WS2812B ring, data in on D6 (PD6)
+neo: Parts.WS2812 @ portd 6
+    count: 16
+
+portd:
+    6 -> neo@0

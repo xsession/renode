@@ -1,0 +1,9 @@
+// DHT22 data on Nano Every D2 (PA0)
+dht: Parts.DHT @ porta 0
+    model: "DHT22"
+
+porta:
+    8 -> dht@0
+
+dht:
+    Data -> porta@0

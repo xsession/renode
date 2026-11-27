@@ -1,0 +1,2 @@
+// VL53L0X time-of-flight sensor at 0x29
+tof: Parts.VL53L0X @ twi 0x29

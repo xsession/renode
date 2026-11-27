@@ -1,0 +1,2 @@
+// BME280 breakout at 0x77 (Adafruit default)
+bme: Parts.BME280 @ twi 0x77

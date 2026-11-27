@@ -1,0 +1,192 @@
+// ATmega4809 (megaAVR 0-series): 48 KB flash, 6 KB SRAM, 256 B EEPROM, AVRxt core.
+// Bus: program memory at 0x000000; data-space address a at 0x800000 + a (flash also appears at data 0x4000-0xFFFF,
+// served by the CPU). GPIO input n of the CPU is interrupt vector n; the CPU keeps level-0 interrupts from nesting
+// (CPUINT.STATUS.LVL0EX) until RETI. Clock: 16 MHz (fuse OSCCFG = 16 MHz, as on the Arduino Nano Every and
+// Uno WiFi Rev2), PerformanceInMips 16.
+
+cpu: CPU.AVR @ sysbus
+    cpuType: "atmega4809"
+    PerformanceInMips: 16
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0xC000
+
+sram: Memory.MappedMemory @ sysbus 0x802800
+    size: 0x1800
+
+porta: AVR.AVRxt_Port @ sysbus <0x800400, +0x18>
+    IRQ -> cpu@6
+
+vporta: AVR.AVRxt_VirtualPort @ sysbus <0x800000, +0x4>
+    port: porta
+
+portb: AVR.AVRxt_Port @ sysbus <0x800420, +0x18>
+    IRQ -> cpu@34
+
+vportb: AVR.AVRxt_VirtualPort @ sysbus <0x800004, +0x4>
+    port: portb
+
+portc: AVR.AVRxt_Port @ sysbus <0x800440, +0x18>
+    IRQ -> cpu@24
+
+vportc: AVR.AVRxt_VirtualPort @ sysbus <0x800008, +0x4>
+    port: portc
+
+portd: AVR.AVRxt_Port @ sysbus <0x800460, +0x18>
+    IRQ -> cpu@20
+
+vportd: AVR.AVRxt_VirtualPort @ sysbus <0x80000C, +0x4>
+    port: portd
+
+porte: AVR.AVRxt_Port @ sysbus <0x800480, +0x18>
+    IRQ -> cpu@35
+
+vporte: AVR.AVRxt_VirtualPort @ sysbus <0x800010, +0x4>
+    port: porte
+
+portf: AVR.AVRxt_Port @ sysbus <0x8004A0, +0x18>
+    IRQ -> cpu@29
+
+vportf: AVR.AVRxt_VirtualPort @ sysbus <0x800014, +0x4>
+    port: portf
+
+gpr: AVR.AVRxt_SystemBlock @ sysbus <0x80001C, +0x4>
+    kind: "storage"
+    size: 0x4
+
+cpuregs: AVR.AVRxt_SystemBlock @ sysbus <0x800030, +0xD>
+    kind: "storage"
+    size: 0xD
+
+rstctrl: AVR.AVRxt_SystemBlock @ sysbus <0x800040, +0x10>
+    kind: "rstctrl"
+    size: 0x10
+
+slpctrl: AVR.AVRxt_SystemBlock @ sysbus <0x800050, +0x10>
+    kind: "storage"
+    size: 0x10
+
+clkctrl: AVR.AVRxt_SystemBlock @ sysbus <0x800060, +0x20>
+    kind: "clkctrl"
+    size: 0x20
+
+bod: AVR.AVRxt_SystemBlock @ sysbus <0x800080, +0x10>
+    kind: "storage"
+    size: 0x10
+
+vref: AVR.AVRxt_SystemBlock @ sysbus <0x8000A0, +0x10>
+    kind: "storage"
+    size: 0x10
+
+wdt: AVR.AVRxt_SystemBlock @ sysbus <0x800100, +0x10>
+    kind: "storage"
+    size: 0x10
+
+cpuint: AVR.AVRxt_SystemBlock @ sysbus <0x800110, +0x10>
+    kind: "cpuint"
+    size: 0x10
+    cpu: cpu
+
+crcscan: AVR.AVRxt_SystemBlock @ sysbus <0x800120, +0x10>
+    kind: "storage"
+    size: 0x10
+
+rtc: AVR.AVRxt_SystemBlock @ sysbus <0x800140, +0x20>
+    kind: "storage"
+    size: 0x20
+
+evsys: AVR.AVRxt_SystemBlock @ sysbus <0x800180, +0x40>
+    kind: "storage"
+    size: 0x40
+
+ccl: AVR.AVRxt_SystemBlock @ sysbus <0x8001C0, +0x40>
+    kind: "storage"
+    size: 0x40
+
+portmux: AVR.AVRxt_SystemBlock @ sysbus <0x8005E0, +0x10>
+    kind: "storage"
+    size: 0x10
+
+ac0: AVR.AVRxt_SystemBlock @ sysbus <0x800680, +0x10>
+    kind: "storage"
+    size: 0x10
+
+syscfg: AVR.AVRxt_SystemBlock @ sysbus <0x800F00, +0x10>
+    kind: "storage"
+    size: 0x10
+
+userrow: AVR.AVRxt_SystemBlock @ sysbus <0x801300, +0x40>
+    kind: "storage"
+    size: 0x40
+
+sigrow: AVR.AVRxt_SignatureRow @ sysbus <0x801100, +0x40>
+    deviceId: 0x1E9651
+
+fuse: AVR.AVRxt_SignatureRow @ sysbus <0x801280, +0x10>
+    deviceId: 0x000001
+
+nvmctrl: AVR.AVRxt_NVMCTRL @ sysbus <0x801000, +0x10>
+    eepromSize: 256
+    IRQ -> cpu@30
+
+eeprom: AVR.AVRxt_EepromWindow @ sysbus <0x801400, +0x100>
+    nvm: nvmctrl
+    size: 0x100
+
+adc0: AVR.AVRxt_ADC @ sysbus <0x800600, +0x18>
+    vref: vref
+    IRQ -> cpu@22
+
+tca0: AVR.AVRxt_TCA @ sysbus <0x800A00, +0x40>
+    outputs: "portb.0 portb.1 portb.2 portb.3 portb.4 portb.5"
+    0 -> cpu@7
+    1 -> cpu@8
+    2 -> cpu@9
+    3 -> cpu@10
+    4 -> cpu@11
+
+tcb0: AVR.AVRxt_TCB @ sysbus <0x800A80, +0x10>
+    tca: tca0
+    output: "porta.2"
+    IRQ -> cpu@12
+
+tcb1: AVR.AVRxt_TCB @ sysbus <0x800A90, +0x10>
+    tca: tca0
+    output: "porta.3"
+    IRQ -> cpu@13
+
+tcb2: AVR.AVRxt_TCB @ sysbus <0x800AA0, +0x10>
+    tca: tca0
+    output: "portc.0"
+    IRQ -> cpu@25
+
+tcb3: AVR.AVRxt_TCB @ sysbus <0x800AB0, +0x10>
+    tca: tca0
+    output: "portb.5"
+    IRQ -> cpu@36
+
+usart0: AVR.AVRxt_USART @ sysbus <0x800800, +0x10>
+    0 -> cpu@17
+    1 -> cpu@18
+    2 -> cpu@19
+
+usart1: AVR.AVRxt_USART @ sysbus <0x800820, +0x10>
+    0 -> cpu@26
+    1 -> cpu@27
+    2 -> cpu@28
+
+usart2: AVR.AVRxt_USART @ sysbus <0x800840, +0x10>
+    0 -> cpu@31
+    1 -> cpu@32
+    2 -> cpu@33
+
+usart3: AVR.AVRxt_USART @ sysbus <0x800860, +0x10>
+    0 -> cpu@37
+    1 -> cpu@38
+    2 -> cpu@39
+
+twi0: AVR.AVRxt_TWI @ sysbus <0x8008A0, +0x10>
+    IRQ -> cpu@15
+
+spi0: AVR.AVRxt_SPI @ sysbus <0x8008C0, +0x08>
+    IRQ -> cpu@16
