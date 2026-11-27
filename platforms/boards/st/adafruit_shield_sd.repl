@@ -1,0 +1,14 @@
+// Adafruit 1.8" TFT shield (#802) on an ST Nucleo board: the microSD slot on the Arduino SPI (SPI1: PA5/PA6/PA7),
+// card select on D4 = PB5. Load after the Nucleo board file. The ST7735 LCD (CS D10 = PB6, D/C D8 = PA9) and the
+// joystick (A3 = PB0) are added by the device models. Put a card in with
+//   sdcard: SD.SDCard @ spiMux 0
+//       imageFile: @card.img
+//       capacity: 0x2000000
+//       spiMode: true
+
+spiMux: SPI.SPIMultiplexer @ spi1
+    init:
+        SetActiveLow 0
+
+gpioPortB:
+    5 -> spiMux@0

@@ -1,0 +1,5 @@
+// LSI (37 kHz) on TIM21 TI1, as the L0 Cube examples measure it (HAL_TIMEx_RemapConfig(TIM21_TI1_LSI)).
+lsi: Miscellaneous.SignalGenerator
+    frequency: 37000
+    running: true
+    -> timer21@0

@@ -1,0 +1,214 @@
+# STM32CubeL0 V1.12 examples on the STM32L053 platform: run_examples.py examples_l053.txt
+# "board" lines: Cube board folder, Renode board, watched LEDs. Example lines: path | seconds | checks.
+# Every example also fails if Error_Handler/ErrorHandler/HardFault_Handler/assert_failed runs.
+
+board NUCLEO-L053R8 platforms/boards/st/nucleo_l053r8.repl PA5=led2@0
+
+# --- Applications
+# microSD on the Adafruit TFT shield (SPI1, CS PB5): a fresh FAT card; the example writes STM32.TXT and reads it back
+Applications/FatFs/FatFs_uSD_Standalone | 4 | platform:platforms/boards/st/adafruit_shield_sd.repl sdcard:spiMux hit:f_close>=2
+Applications/FatFs/FatFs_uSD_RTOS | 5 | platform:platforms/boards/st/adafruit_shield_sd.repl sdcard:spiMux hit:f_close>=2
+Applications/FreeRTOS/FreeRTOS_LowPower | 3 | edges:PA5>=8
+Applications/FreeRTOS/FreeRTOS_LowPower_LPTIM | 4 | edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_Mail | 3 | edges:PA5>=8
+# LED2 toggles only on an error; the low-priority thread resumes the others each cycle
+Applications/FreeRTOS/FreeRTOS_Mutexes | 3 | edges:PA5<=1 hit:osThreadResume>=4
+Applications/FreeRTOS/FreeRTOS_Queues | 4 | edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_Semaphore | 3 | edges:PA5>=10
+# the semaphore is given from the button's EXTI interrupt
+Applications/FreeRTOS/FreeRTOS_SemaphoreFromISR | 2 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_Signal | 3 | edges:PA5>=6
+Applications/FreeRTOS/FreeRTOS_SignalFromISR | 3 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.5:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_ThreadCreation | 3 | edges:PA5>=15
+Applications/FreeRTOS/FreeRTOS_Timers | 3 | edges:PA5>=10
+# USB device: no USB host is attached; the device stack initialises and connects (D+ pull-up)
+Applications/USB_Device/DFU_Standalone | 2 | hit:USBD_Start
+Applications/USB_Device/HID_Standalone | 2 | hit:USBD_Start
+# battery-charger detection runs first (no charger/host attached: the BCD callback reports the result)
+Applications/USB_Device/HID_Standalone_BCD | 2 | hit:USBD_Init
+Applications/USB_Device/HID_Standalone_LPM | 2 | hit:USBD_Start
+
+# --- Examples
+# ADC channel 0 (PA0) at 1.65 V of 3.3 V reads about 2048 (12 bits)
+Examples/ADC/ADC_DMA_Transfer | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:aResultDMA=1990..2100
+Examples/ADC/ADC_OverSampler | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 hit:HAL_ADC_Start
+Examples/ADC/ADC_RegularConversion_Interrupt | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:uwADCxConvertedValue=1990..2100
+Examples/ADC/ADC_RegularConversion_Polling | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:uwADCxConvertedValue=1990..2100
+# LED2 off: no ADC overrun; a button press fetches the conversion of channel 4 (PA4) at 3.0 V
+Examples/ADC/ADC_LowPower | 3 | cmd:sysbus.adc1_SetVoltage_3000000_4 at:1.0:sysbus.gpioPortC.userButton_Press at:1.2:sysbus.gpioPortC.userButton_Release level:PA5=0 var16:uhADCxConvertedValue=3650..3800 xfail:auto-wait_mode_reports_an_overrun
+# each button click converts one rank (DAC channel, VREFINT, temperature); LED2 on once the sequence completed
+Examples/ADC/ADC_Sequencer | 3 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease at:1.5:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_ADC_ConvCpltCallback>=1 level:PA5=1 xfail:discontinuous_sequence_with_DMA_does_not_complete
+# the AES examples are for the STM32L063 (the L053 has no AES)
+Examples/AES/AES_DMA | 1 | skip:AES_exists_only_on_STM32L06x
+Examples/AES/AES_Modes | 1 | skip:AES_exists_only_on_STM32L06x
+# input above VREFINT: over the window, LED2 toggles every 50 ms. HAL_COMP_Init(COMP2) clears the COMP1WM bit
+# that the COMP1 init set (as on the silicon), so COMP1 compares PA1: both pins are driven.
+Examples/COMP/COMP_AnalogWatchdog | 2 | cmd:sysbus.syscfg_SetPinVoltage_"PB4"_2.0 cmd:sysbus.syscfg_SetPinVoltage_"PA1"_2.0 edges:PA5>=20
+# COMP1 (PA1 against VREFINT) interrupt toggles LED2 at each crossing
+Examples/COMP/COMP_Interrupt | 2 | at:0.5:sysbus.syscfg_SetPinVoltage_"PA1"_2.0 at:1.0:sysbus.syscfg_SetPinVoltage_"PA1"_0.5 at:1.5:sysbus.syscfg_SetPinVoltage_"PA1"_2.0 hit:HAL_COMP_TriggerCallback>=2
+Examples/COMP/COMP_PulseWidthMeasurement | 2 | hit:HAL_COMP_Start
+Examples/COMP/COMP_PWMSignalControl | 2 | hit:HAL_COMP_Start
+Examples/Cortex/CORTEXM_ModePrivilege | 1 | hit:main
+Examples/Cortex/CORTEXM_MPU | 2 | edges:PA5>=3
+Examples/Cortex/CORTEXM_SysTick | 2 | edges:PA5>=10
+# LED2 on when the CRC of the 32-bit buffer matches the expected value
+Examples/CRC/CRC_Example | 1 | var:uwCRCValue=0x379E9F06 level:PA5=1
+# DHR8R1 = 0xFF: 3.29 V
+Examples/DAC/DAC_SimpleConversion | 1 | mon:sysbus.dac_OutputVoltage_0~3.28
+Examples/DAC/DAC_SignalsGeneration | 2 | at:0.3:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_DAC_Start_DMA
+# LED2 on in the DMA transfer-complete callback
+Examples/DMA/DMA_FLASHToRAM | 1 | level:PA5=1
+Examples/DMA/DMA_RAMToDAC | 2 | hit:HAL_DAC_Start_DMA
+Examples/FLASH/FLASH_EraseProgram | 1 | level:PA5=1
+# with FLASH_PAGE_PROGRAM: pages erased, programmed and verified (LED2 off = no error)
+Examples/FLASH/FLASH_WriteProtection | 2 | define:FLASH_PAGE_PROGRAM level:PA5=0 hit:HAL_FLASH_Program>=10
+Examples/GPIO/GPIO_EXTI | 2 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=2 hit:HAL_GPIO_EXTI_Callback==2
+Examples/GPIO/GPIO_IOToggle | 1 | edges:PA5>=4
+# toggles PA5 as fast as the core can: a short run
+Examples/GPIO/GPIO_IOToggle_MaxFrequency | 0.002 | edges:PA5>=100
+Examples/HAL/HAL_TimeBase_TIM | 3 | edges:PA5>=4
+# two-board examples over I2C/SPI need a second MCU on the same bus (Renode links machines through UARTs only)
+Examples/I2C/I2C_TwoBoards_AdvComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComPolling | 1 | skip:needs_a_second_board_on_I2C
+# IWDG: refreshed in time, no reset (a reset would turn LED2 on for 4 s)
+Examples/IWDG/IWDG_Reset | 4 | platform:tools/stm32cube/fixtures/lsi_tim21.repl edges:PA5>=4 var:uwLsiFreq=36000..38000
+Examples/IWDG/IWDG_WindowMode | 3 | platform:tools/stm32cube/fixtures/lsi_tim21.repl edges:PA5>=4
+# segment LCD of the STM32L152C-DISCO glass: "STM32L" scrolls
+Examples/LCD/LCD_SegmentsDrive | 3 | mon:lcd_Dump~# hit:HAL_LCD_UpdateDisplayRequest>=5
+Examples/LCD/LCD_Blink_Frequency | 2 | mon:lcd_Dump~# mon:lcd_Blinking~True
+# LPTIM counts external pulses on PB5 (IN1) and wakes the MCU at the autoreload match
+Examples/LPTIM/LPTIM_PulseCounter | 2 | hit:HAL_LPTIM_AutoReloadMatchCallback>=1
+Examples/LPTIM/LPTIM_PWMExternalClock | 1 | hit:HAL_LPTIM_PWM_Start
+Examples/LPTIM/LPTIM_PWM_LSE | 1 | hit:HAL_LPTIM_PWM_Start
+Examples/LPTIM/LPTIM_Timeout | 2 | hit:HAL_LPTIM_CompareMatchCallback
+Examples/PWR/PWR_LPRUN | 2 | level:PA5=0
+Examples/PWR/PWR_LPSLEEP | 2 | level:PA5=0
+Examples/PWR/PWR_PVD | 2 | hit:HAL_PWR_EnablePVD
+Examples/PWR/PWR_SLEEP | 2 | level:PA5=0
+Examples/PWR/PWR_STANDBY | 2 | level:PA5=0
+Examples/PWR/PWR_STANDBY_RTC | 2 | level:PA5=0
+Examples/PWR/PWR_STOP | 2 | level:PA5=0
+Examples/PWR/PWR_STOP_RTC | 2 | level:PA5=0
+# the button switches between MSI/HSI/PLL; LED2 toggles in every configuration
+Examples/RCC/RCC_ClockConfig | 3 | at:1.0:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=6
+# a button press generates 8 random numbers; LED2 on means an error
+Examples/RNG/RNG_MultiRNG | 2 | at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release hit:HAL_RNG_GetRandomNumber>=8 level:PA5=0
+# the alarm is 30 s after the time set
+Examples/RTC/RTC_Alarm | 32 | level:PA5=1 hit:HAL_RTC_AlarmAEventCallback
+Examples/RTC/RTC_LSI | 3 | hit:HAL_RTCEx_WakeUpTimerEventCallback>=2
+Examples/RTC/RTC_Tamper | 2 | hit:HAL_RTCEx_SetTamper_IT
+Examples/RTC/RTC_TimeStamp | 2 | hit:HAL_RTCEx_SetTimeStamp_IT
+Examples/SPI/SPI_FullDuplex_AdvCom | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComDMA | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComIT | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComPolling | 1 | skip:needs_a_second_board_on_SPI
+# TIM2 PWM / output compare on PA0, PA1, PB10, PB11
+Examples/TIM/TIM_PWMOutput | 0.01 | edges:PA0>=100 edges:PA1>=100 edges:PB10>=100 edges:PB11>=100
+Examples/TIM/TIM_OCToggle | 0.02 | edges:PA0>=5 edges:PA1>=5
+Examples/TIM/TIM_OCActive | 0.2 | edges:PA0>=1 edges:PA1>=1 edges:PB10>=1 edges:PB11>=1
+# four compare matches (counter at 2 kHz: 62.5 ms .. 500 ms) drive PC4/PC5/PA5/PB0 inactive
+Examples/TIM/TIM_OCInactive | 1.2 | hit:HAL_TIM_OC_DelayElapsedCallback>=4
+Examples/TIM/TIM_DMA | 0.01 | edges:PB10>=20
+Examples/TIM/TIM_DMABurst | 0.01 | edges:PA0>=20
+Examples/TIM/TIM_TimeBase | 3 | edges:PA5>=2 hit:HAL_TIM_PeriodElapsedCallback>=2
+Examples/TIM/TIM_ExtTriggerSynchro | 1 | hit:HAL_TIM_SlaveConfigSynchro
+Examples/TIM/TIM_InputCapture | 1 | hit:HAL_TIM_IC_Start_IT
+Examples/TIM/TIM_PWMInput | 1 | hit:HAL_TIM_IC_Start_IT
+Examples/TIM/TIM_OnePulse | 1 | hit:HAL_TIM_OnePulse_Start
+# two boards over USART1 (PA9/PA10): the transmitter waits for a button press, LED2 on when both buffers match
+Examples/UART/UART_TwoBoards_ComPolling | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/UART/UART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1 xfail:USART_TX_DMA_stops_after_the_first_byte
+# WWDG refreshed inside the window: LED2 keeps toggling, no reset
+Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2
+Examples/BSP | 2 | skip:needs_the_Adafruit_shield_ST7735_LCD_model
+Demonstrations | 2 | skip:needs_the_Adafruit_shield_ST7735_LCD_model
+
+board 32L0538DISCOVERY platforms/boards/st/stm32l0538_disco.repl PB4=led3@0 PA5=led4@0
+
+# --- Applications
+Applications/FreeRTOS/FreeRTOS_LowPower | 3 | edges:PB4>=8
+Applications/FreeRTOS/FreeRTOS_Mail | 3 | edges:PB4>=8 level:PA5=0
+Applications/FreeRTOS/FreeRTOS_Mutexes | 3 | edges:PB4>=2
+Applications/FreeRTOS/FreeRTOS_Queues | 4 | edges:PB4>=3 level:PA5=0
+Applications/FreeRTOS/FreeRTOS_Semaphore | 3 | edges:PB4>=10
+Applications/FreeRTOS/FreeRTOS_SemaphoreFromISR | 2 | at:0.5:sysbus.gpioPortA.userButton_PressAndRelease at:1.0:sysbus.gpioPortA.userButton_PressAndRelease edges:PB4>=3
+Applications/FreeRTOS/FreeRTOS_Signal | 3 | edges:PB4>=2 edges:PA5>=2
+Applications/FreeRTOS/FreeRTOS_SignalFromISR | 3 | at:0.5:sysbus.gpioPortA.userButton_PressAndRelease at:1.5:sysbus.gpioPortA.userButton_PressAndRelease edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_ThreadCreation | 3 | edges:PB4>=10 edges:PA5>=4
+Applications/FreeRTOS/FreeRTOS_Timers | 3 | edges:PB4>=6 edges:PA5>=6
+# linear touch slider (TSC G1.IO3, G3.IO2, G2.IO3) with the STM32 touch sensing library: LED4 lights while touched
+Applications/TouchSensing/TouchSensing_Linear | 3 | at:1.0:sysbus.tsc_Touch_1_3_true at:1.0:sysbus.tsc_Touch_3_2_true level:PA5=1
+Applications/USB_Device/DFU_Standalone | 2 | hit:USBD_Start
+# battery-charger detection runs first (no charger/host attached: the BCD callback reports the result)
+Applications/USB_Device/HID_Standalone_BCD | 2 | hit:USBD_Init
+Applications/USB_Device/HID_TSL_Standalone | 2 | hit:USBD_Start
+Applications/USB_Device/HID_TSL_Standalone_LPM | 2 | hit:USBD_Start
+
+# --- Examples
+Examples/ADC/ADC_DMA_Transfer | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:aResultDMA=1990..2100
+Examples/ADC/ADC_OverSampler | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 hit:HAL_ADC_Start
+Examples/ADC/ADC_RegularConversion_Interrupt | 2 | cmd:sysbus.adc1_SetVoltage_1650000_0 var:uwADCxConvertedValue=1990..2100
+Examples/ADC/ADC_LowPower | 3 | cmd:sysbus.adc1_SetVoltage_3000000_4 at:1.0:sysbus.gpioPortA.userButton_Press at:1.2:sysbus.gpioPortA.userButton_Release level:PB4=0 var16:uhADCxConvertedValue=3650..3800 xfail:auto-wait_mode_reports_an_overrun
+Examples/COMP/COMP_AnalogWatchdog | 2 | cmd:sysbus.syscfg_SetPinVoltage_"PB4"_2.0 cmd:sysbus.syscfg_SetPinVoltage_"PA1"_2.0 edges:PA5>=20
+Examples/COMP/COMP_PulseWidthMeasurement | 2 | hit:HAL_COMP_Start
+Examples/COMP/COMP_PWMSignalControl | 2 | hit:HAL_COMP_Start
+Examples/Cortex/CORTEXM_ModePrivilege | 1 | hit:main
+Examples/Cortex/CORTEXM_MPU | 2 | edges:PB4>=3 level:PA5=0
+Examples/Cortex/CORTEXM_SysTick | 2 | edges:PB4>=10
+Examples/CRC/CRC_Example | 1 | var:uwCRCValue=0x379E9F06 level:PB4=1
+# DHR8R1 = 0xFF: 3.29 V
+Examples/DAC/DAC_SimpleConversion | 1 | mon:sysbus.dac_OutputVoltage_0~3.28
+Examples/DAC/DAC_SignalsGeneration | 2 | at:0.3:sysbus.gpioPortA.userButton_PressAndRelease hit:HAL_DAC_Start_DMA
+Examples/DMA/DMA_FLASHToRAM | 1 | level:PB4=1
+Examples/DMA/DMA_RAMToDAC | 2 | hit:HAL_DAC_Start_DMA
+Examples/FLASH/FLASH_EraseProgram | 1 | level:PB4=1
+Examples/FLASH/FLASH_WriteProtection | 2 | define:FLASH_PAGE_PROGRAM hit:HAL_FLASH_Program>=10
+Examples/GPIO/GPIO_EXTI | 2 | at:0.5:sysbus.gpioPortA.userButton_PressAndRelease at:1.0:sysbus.gpioPortA.userButton_PressAndRelease hit:HAL_GPIO_EXTI_Callback==2 edges:PB4>=2
+Examples/GPIO/GPIO_IOToggle_MaxFrequency | 0.002 | edges:PB4>=100
+Examples/HAL/HAL_TimeBase | 3 | edges:PB4>=4
+Examples/I2C/I2C_TwoBoards_AdvComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/IWDG/IWDG_Reset | 4 | platform:tools/stm32cube/fixtures/lsi_tim21.repl edges:PA5>=4 var:uwLsiFreq=36000..38000
+Examples/IWDG/IWDG_WindowMode | 3 | platform:tools/stm32cube/fixtures/lsi_tim21.repl edges:PB4>=4 level:PA5=0
+Examples/LPTIM/LPTIM_PulseCounter | 2 | hit:HAL_LPTIM_AutoReloadMatchCallback>=1
+Examples/LPTIM/LPTIM_PWMExternalClock | 1 | hit:HAL_LPTIM_PWM_Start
+Examples/LPTIM/LPTIM_PWM_LSE | 1 | hit:HAL_LPTIM_PWM_Start
+Examples/LPTIM/LPTIM_Timeout | 2 | hit:HAL_LPTIM_CompareMatchCallback
+Examples/PWR/PWR_LPRUN | 2 | level:PB4=0
+Examples/PWR/PWR_LPSLEEP | 2 | level:PB4=0
+Examples/PWR/PWR_PVD | 2 | hit:HAL_PWR_EnablePVD
+Examples/PWR/PWR_SLEEP | 2 | level:PB4=0
+Examples/PWR/PWR_STANDBY | 2 | level:PB4=0
+Examples/PWR/PWR_STANDBY_RTC | 2 | level:PB4=0
+Examples/PWR/PWR_STOP | 2 | level:PB4=0
+Examples/PWR/PWR_STOP_RTC | 2 | level:PB4=0
+Examples/RNG/RNG_MultiRNG | 2 | at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release hit:HAL_RNG_GetRandomNumber>=8 level:PB4=0
+Examples/RTC/RTC_Alarm | 32 | level:PB4=1 hit:HAL_RTC_AlarmAEventCallback
+# the calendar starts at 02:00:00: TR reads 02:00:0x after the run
+Examples/RTC/RTC_Calendar | 3 | mon:sysbus.rtc_ReadDoubleWord_0x00~0x0002000
+Examples/RTC/RTC_LSI | 3 | hit:HAL_RTCEx_WakeUpTimerEventCallback>=2
+Examples/RTC/RTC_Tamper | 2 | hit:HAL_RTCEx_SetTamper_IT
+Examples/RTC/RTC_TimeStamp | 2 | hit:HAL_RTCEx_SetTimeStamp_IT
+Examples/SPI/SPI_FullDuplex_ComDMA | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComIT | 1 | skip:needs_a_second_board_on_SPI
+# TIM2 CH1-CH4 on PA0, PB3, PB10, PB11
+Examples/TIM/TIM_PWMOutput | 0.01 | edges:PA0>=100 edges:PB3>=100 edges:PB10>=100 edges:PB11>=100
+Examples/TIM/TIM_OCToggle | 0.02 | edges:PA0>=5
+Examples/TIM/TIM_OCActive | 0.2 | edges:PA0>=1
+Examples/TIM/TIM_DMA | 0.01 | hit:HAL_TIM_PWM_Start_DMA
+Examples/TIM/TIM_DMABurst | 0.01 | hit:HAL_TIM_DMABurst_WriteStart
+Examples/TIM/TIM_TimeBase | 3 | edges:PB4>=2 hit:HAL_TIM_PeriodElapsedCallback>=2
+Examples/TIM/TIM_InputCapture | 1 | hit:HAL_TIM_IC_Start_IT
+# two boards over LPUART1 / USART1
+Examples/UART/LPUART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:lpuart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1 xfail:LPUART1_link_does_not_start
+# board a sleeps in STOP mode and is woken by LPUART1 data from board b
+Examples/UART/LPUART_WakeUpFromStop | 6 | pair:-BOARD_IN_STOP_MODE link:lpuart1 hit:HAL_UARTEx_WakeupCallback>=1 xfail:LPUART1_wake-up_from_STOP_not_modelled
+Examples/UART/UART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1
+Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortA.userButton_Press at:0.4:sysbus.gpioPortA.userButton_Release level:PB4=1 b.level:PB4=1 xfail:USART_TX_DMA_stops_after_the_first_byte
+Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2
+Examples/BSP | 2 | skip:needs_the_GDE021A1_e-paper_model
+Demonstrations | 2 | skip:needs_the_GDE021A1_e-paper_model
