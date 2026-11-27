@@ -18,9 +18,9 @@ and `.../TIC2000/` (the C28 peripherals shared with the other C2000 platforms). 
 |---|---|
 | The M-Boot ROM at 0x0 (and 0x01000000) | `Concerto_MBootROM` writes a stub: vector table (SP 0x20004000), unlock MWRALLOW, CRESCNF = 0x30000 (releases the C28 and the analog subsystem), branch to the flash entry 0x00200030 |
 | The C-Boot ROM | `Concerto_IPC` (behavioural): once released, the C28 is held with CTOMIPCBOOTSTS = 2 (ready). MTOCIPCCOM = 0x13 with MTOCIPCBOOTMODE 1 (RAM, word 0x0) or 2 (flash, word 0x13FFF0) and MTOCIPCSET bits 0 and 31 start it and acknowledge the flags. Other commands are NAKed (not supported). |
-| C-Boot ROM analog functions | `Concerto_CBootROM`: C28 code at word 0x3F8100 and the OTP function pointers that TI's `F28M35x_GlobalPrototypes.h` calls: AnalogClockEnable/Disable, ReadAnalogClockStatus, InitAnalogSystemClock (returns 0xA005) and Device_Cal (returns at once; no ADC trims). Written when the platform is created; memory keeps them over `machine Reset`. |
+| C-Boot ROM analog functions | `Concerto_CBootROM`: C28 code at word 0x3F8100 and the OTP function pointers that TI's `F28M35x_GlobalPrototypes.h` calls: AnalogClockEnable/Disable, ReadAnalogClockStatus, InitAnalogSystemClock (returns 0xA005) and Device_Cal (returns at once; no ADC trims). Written when the platform is created; memory keeps them over `machine Reset`. The rest of the C28 TI OTP (words 0x240000–0x2403FF) reads erased (0xFFFF), as does the M3's (0x680000): the Flash API reads its settings block at byte offset 0x150 and accepts the erased values (state-machine frequency 0xFFF, and the Fletcher checksum of all-ones words matches). |
 
-Load an M3 ELF with `sysbus LoadELF @m3.elf false m3` followed by `m3 VectorTableOffset 0` (the boot runs through the ROM). Load a C28 program with `c28 LoadTIProgram @c28.out false` (the M3 starts it), or `ipc StartC28 <word>` to start it directly. `LoadTIProgram` reads TI COFF (cl2000 `.out`) as well as ELF: it loads the initialized sections at their word addresses and skips `NOLOAD`/`DSECT`/`COPY` sections.
+Load an M3 ELF with `sysbus LoadELF @m3.elf false m3` followed by `m3 VectorTableOffset 0` (the boot runs through the ROM). Load a C28 program with `c28 LoadTIProgram @c28.out false` (the M3 starts it), or `ipc StartC28 <word>` to start it directly. `LoadTIProgram` reads TI COFF (cl2000 `.out`) as well as ELF: it loads the initialized sections at their word load addresses (TI COFF `s_vaddr`; a section such as `.TI.ramfunc` that runs from RAM is loaded into flash and copied by the program) and skips `NOLOAD`/`DSECT`/`COPY` sections.
 
 On silicon the IQmath tables (`IQmathTables`, `IQmathTablesRam`/`IQNexpTable`, `IQNasinTable`) are in the C28 boot ROM. The examples builder links a separate image with them at their ROM addresses (`c28_rom_iqtables.out`); load it the same way when IQmath code reads them.
 
@@ -43,15 +43,19 @@ On silicon the IQmath tables (`IQmathTables`, `IQmathTablesRam`/`IQNexpTable`, `
 |---|---|---|---|
 | GPIO A–J | APB and AHB apertures | `Concerto_GPIO` | Masked DATA, DIR, edge/level interrupts, AFSEL, ODR, PUR, DEN, LOCK/CR commit, AMSEL, PCTL, APSEL, CSEL (core select). Alternate functions are stored; peripheral signals are not routed through the mux. |
 | UART0–4 | 0x4000C000 | `Concerto_UART` | 16-entry FIFOs and levels, baud rate from IBRD/FBRD (HSE), loopback, receive time-out, error flags, µDMA requests (DmaRx/DmaTx). Characters leave at once, except in loopback (LBE), where they come back one per frame time at the baud rate. LIN registers are stored. |
-| SSI0–3 | 0x40008000 | `Concerto_SSI` | Master exchange with an attached `ISPIPeripheral`, loopback, 4–16-bit frames, RX FIFO, µDMA. Slave mode (MS): TX FIFO sent as the master clocks. `ssiN WireSlave sysbus.ssiM` jumpers two SSIs (master N, slave M); such a master sends one frame per bit-rate frame time. The Fss line is not modelled. |
+| SSI0–3 | 0x40008000 | `Concerto_SSI` | Master exchange with an attached `ISPIPeripheral`, loopback, 4–16-bit frames, RX FIFO, µDMA. Slave mode (MS): TX FIFO sent as the master clocks. `ssiN WireSlave sysbus.ssiM` jumpers two SSIs (master N, slave M); such a master sends one frame per bit-rate frame time. `ssiN SetChipSelect pins <gpio>`: a software chip select (the SD card's PD3 = GPIO19): while it is high the device sees nothing and reads return all ones; a new selection starts a new transaction (`FinishTransmission`). The Fss line is not modelled. |
 | I2C0–1 | 0x40020000 | `Concerto_I2C` | Master to attached `II2CPeripheral` devices, slave registers, loopback master ↔ own slave. Clock stretching, arbitration and timing are not modelled. |
 | GPTM0–3 | 0x40030000 | `Concerto_GPTM` | 32-bit, 16-bit with prescaler, RTC; one-shot/periodic, count up/down, match interrupts, snapshot, PWM (outputs CcpA/CcpB), edge-count and edge-time capture (inputs 0/1), wait-on-trigger. Time-outs feed the µDMA. |
 | Watchdog 0/1 | 0x40000000 / 0x40001000 | `Concerto_WDT` | Interrupt on the first time-out, reset (MRESC) on the second with RESEN, lock key 0x1ACCE551 (WDTICR, the feed, stays writable while locked, as TI's watchdog example needs). WDT1 runs from OSCCLK. Both share IRQ 18. |
-| µDMA | 0x400FF000 | `Concerto_UDMA` | PL230 control table: basic, auto, ping-pong, memory and peripheral scatter-gather, arbitration size, CHMAP/CHALT channel mapping. Peripheral requests are inputs 4 × channel + mapping. Completion pulses the peripheral (or the software IRQ 46, 2 M3 cycles per item after a software request); errors go to IRQ 47. Data moves at once. End pointers naming the last byte (TI driverlib) are aligned to the item size. |
+| µDMA | 0x400FF000 | `Concerto_UDMA` | PL230 control table: basic, auto, ping-pong, memory and peripheral scatter-gather, arbitration size, CHMAP/CHALT channel mapping. Peripheral requests are inputs 4 × channel + mapping; a peripheral-requested channel moves items only while its request is high. Completion pulses the peripheral; a software request (SWREQ) completes on the peripheral of that channel when one is connected (SPRUH22 16.3.9: USB, Ethernet), else on the software IRQ 46, 2 M3 cycles per item later; errors go to IRQ 47. Data moves at once. End pointers naming the last byte (TI driverlib) are aligned to the item size. |
 | CAN0/1 | 0x40070000 / 0x40074000 | `Concerto_DCAN` | D_CAN with 32 message objects, IF1/IF2, acceptance masks, FIFO buffers, remote frames, loopback and silent test modes, INT0/INT1. Connect to a CAN hub. Bit timing and error counters are not modelled. |
 | Bit-band | 0x22000000 / 0x42000000 | `Concerto_BitBand` | Cortex-M3 bit-band aliases of the SRAM (0x20000000) and the peripherals (0x40000000), accessed as the M3 (driverlib's `HWREGBITW`). |
 | µCRC | 0x400FB600 | `Concerto_UCRC` | CRC8/16/16/32 over byte reads through the mirror windows (`Concerto_UCRCWindow` at 0x04000000 ROM, 0x04200000 flash, 0x04680000 OTP, 0x24000000 RAM). |
-| EPI, EMAC, USB, flash control, CSM | various | `Concerto_Registers` | Register storage only (no behaviour). Flash program/erase through the Flash API is not modelled. |
+| Flash controller | 0x400FA000 | `Concerto_FlashController` | The F021 flash module controller that TI's Flash API drives (register layout from the API's `Registers_Concerto_*.h`): FSM_WR_ENA lock, FSM_EXECUTE runs FSM_COMMAND at FADDR at once: program (ANDs the 16 bytes of FWPWRITE0–3 into the 16-byte line), erase sector (16 KB/64 KB sectors N..A), erase bank, clear status; FBSE sector enables (a disabled sector sets FMSTAT.CSTAT). FCFG_BANK reads one 144-bit bank. FBPRDY follows the bank and pump power settings (FBFALLBACK, FPAC1). ECC is not computed; timing not modelled. |
+| EPI0 | 0x400D0000 | `Concerto_EPI` | SDRAM, HB8, HB16 modes: ADDRMAP ERADR maps the external memory (`epiMemory`, 64 MB, not on the bus by itself) at 0x60000000 or 0x80000000; accesses go straight to it. STAT.INITSEQ lasts 100 µs after SDRAM mode is selected; WFIFOCNT reads 4. Peripheral/code windows, non-blocking reads and the general-purpose mode are not modelled. |
+| USB0 | 0x40050000 | `Concerto_USB` | MUSB-style full-speed controller. Device mode (GPCS DEVMOD, or OTG with a host attached): an `IUSBDevice` for a Renode USB host while SOFTCONN is set (SETUP/OUT packets in the FIFOs with RXRDY, IN packets on TXRDY; usblib's no-data class requests complete without DATAEND). Host/OTG mode: devices registered on `usb0` connect when DEVCTL.SESSION is set (CONN, ID detect, SOF every 1 ms); SETUP/IN/OUT on EP0 and endpoints 1–15 go to the device's pipes, status stages complete locally, Renode's end-of-transfer markers are skipped. µDMA channels 0–5 through DMASEL (requests, AUTOSET/AUTOCLEAR, DMA mode 1 without per-packet interrupts, done pulses on the USB interrupt). STALL, isochronous transfers, suspend/resume and the VBUS comparators are not modelled. |
+| Ethernet MAC + PHY | 0x40048000 | `Concerto_EMAC` | `IMACInterface` for a Renode switch. TX FIFO (length/first-bytes word, then the frame) sent by TR.NEWTX (padding with PADEN); RX FIFO of 2 KB (length, frame, FCS per frame), NP, address filter (IA0/IA1, broadcast, AMUL, PRMS); RXINT stays set while frames wait. MDIO to the internal PHY (link up, 100 Mbit/s full duplex). µDMA channel 6/7 done pulses the interrupt. IEEE 1588 timestamps and collisions are not modelled. |
+| CSM | 0x400FB400 | `Concerto_Registers` | Register storage only. |
 
 ## C28 peripherals
 
@@ -71,12 +75,24 @@ These reuse the C2000 models (see `tools/c2000/PERIPHERALS.md` for their behavio
 | eQEP1–3 | 0x5B00 + 0x40 n | `C2000_EQEP` |
 | ADC1/ADC2 | 0x7100 / 0x7180, results 0x0B00 / 0x0B40 (M3 0x50001600 / 0x50001680) | `C2000_ADC`, `C2000_ADCResults`. Set inputs with `adc1 SetVoltage <µV> <channel>`. ADCINT1–8 of both ADCs are ORed to PIE 1.1/1.2 and 10.1–10.8 and to M3 IRQ 72–79. |
 | COMP1–6 | 0x6400 + 0x20 n | `C2000_Comparator` (COMP1–3 on ADC1 A/B 2/4/6, COMP4–6 on ADC2) |
-| Flash control, CSM, device configuration | 0x4000, 0x0AE0, 0x0880 | `C2000_Registers` (storage) |
+| Flash control | 0x4000 | `Concerto_FlashController` (as the M3's, on `c28flash`; FADDR holds 2 × the word address) |
+| CSM, device configuration | 0x0AE0, 0x0880 | `C2000_Registers` (storage) |
+
+## Test devices
+
+Built for the controlSUITE examples, usable with any firmware (the examples runner adds them, see the README):
+
+| Device | Model | Use |
+|---|---|---|
+| USB host | `Concerto_USBTestHost` | `usbhost: Concerto.Concerto_USBTestHost @ sysbus`, `usbhost Attach sysbus.usb0`: enumerates a device-mode controller, logs its descriptors and IN data (lines, decoded boot-keyboard text), `Write "text"` to the bulk OUT endpoint, `MscReadSector lba` through the bulk-only transport. |
+| USB keyboard | `Concerto_USBBootKeyboard` | `usbkbd: Concerto.Concerto_USBBootKeyboard @ usb0 1`, `usb0.usbkbd TypeText "text"`: a boot keyboard with 8-byte packets (Renode's `USBKeyboard` splits its reports into 4-byte packets). Renode's `USBMouse` and `USBPendrive` work on `usb0` as they are. |
+| Network peer | `Concerto_NetTestPeer` | `netpeer: Concerto.Concerto_NetTestPeer @ sysbus` on the same switch as `emac0`: proxy ARP, DHCP server (offers 192.168.1.100), `Ping "ip"`, `HttpGet "ip" "/path"` (TCP client, logs the status line, title and short bodies). |
+| SD card | Renode `SD.SDCard` in SPI mode | on an SSI, with `ssiN SetChipSelect pins <gpio>`. |
 
 ## Not modelled
 
-- Flash program/erase (M3 and C28 Flash API).
-- EMAC, USB and EPI behaviour.
+- Flash timing, ECC and the OTP programming paths of the Flash API.
+- The Ethernet IEEE 1588 timestamp support, USB STALL/isochronous/suspend, EPI peripheral windows.
 - The real boot ROMs (boot mode pins, serial loaders) and CSM security.
 - ECC/parity errors.
 - The ACIB timing.

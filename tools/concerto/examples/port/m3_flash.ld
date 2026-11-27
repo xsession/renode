@@ -31,6 +31,8 @@ SECTIONS
     .vtable (NOLOAD) : ALIGN(1024) { *(.vtable) } > C0C1
     .data : ALIGN(4) { __data_start__ = .; *(.data*) . = ALIGN(4); __data_end__ = .; } > C2C3 AT > FLASH
     __data_load__ = LOADADDR(.data);
+    /* TI's crc_table() tables, filled in after linking (build_example.py) */
+    .TI.crctab : ALIGN(8) { KEEP(*(.TI.crctab)) } > FLASH
     .bss (NOLOAD) : ALIGN(4) { __bss_start__ = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end__ = .; } > C0C1
     .heap (NOLOAD) : ALIGN(8) { end = .; _end = .; . += 0x400; } > C2C3
     .stack (NOLOAD) : ALIGN(8) { . += 0x800; __STACK_END = .; } > C2C3

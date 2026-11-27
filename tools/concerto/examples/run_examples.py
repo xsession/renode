@@ -13,11 +13,22 @@ Spec lines (default examples.txt): "kind/example | seconds | checks" (# comments
   toggles:N>=K GPIO N changed at least K times (pins RecordPin)
   noestop      the C28 never executed ESTOP0 (the examples' error() trap)
   estop        the C28 reached ESTOP0 (examples that stop there when done)
+  estopin:F    the C28 reached ESTOP0, and only in function F (e.g. Example_Done, not Example_Error)
   uart:TEXT    UART0 transmitted TEXT ('_' stands for a space)
+  log:TEXT     the Renode log contains TEXT ('_' for spaces; e.g. the USB test host's messages)
+  m3loop:F:N   the M3 ends in the N-th tight loop (a while(1) of a nop and a branch back) of function F, e.g.
+               an example's "passed" loop; N = -1 is the last loop
 Run options in the checks column:
   at:T:CMD     monitor command at time T (s), '_' for spaces
   setup:CMD    monitor command before the run ('_' for spaces)
   define:N=V   extra C28 compiler define (built into its own directory)
+  uartin:T:TEXT  type TEXT into UART0 at time T (s), '_' for spaces, followed by a carriage return
+  usbhost      a Concerto_USBTestHost ("usbhost") with usb0 attached as its device
+  netpeer[:IP] a Concerto_NetTestPeer ("netpeer": DHCP server, ARP, Ping, HttpGet; address IP, default
+               192.168.1.1) on a switch with emac0
+  usbdevice:K  a USB device K plugged into usb0: keyboard (usb0.usbkbd, Concerto_USBBootKeyboard), mouse
+               (usb0.usbmouse, Renode's USBMouse) or pendrive (usb0.usbdisk, the SDCARD_FILES FAT16 image)
+  sdcard:SSI:G  an SD card (SPI mode, FAT16 image from fat_image.py with SDCARD_FILES) on SSI n, chip select GPIO G
 Builds go to $TMPDIR/concerto_examples. Runs from the Renode root. Exit status 1 on any failure."""
 import os
 import re
@@ -30,6 +41,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 import build_example  # noqa: E402
+import fat_image  # noqa: E402
+
+# the files on the sd_card example's card
+SDCARD_FILES = [("HELLO.TXT", "Hello from the emulated SD card.\r\n"),
+                ("DOCS/NOTES.TXT", "FAT16 image written by fat_image.py.\r\n")]
 
 PLATFORM = "platforms/cpus/ti/f28m35h52c1.repl"
 OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "concerto_examples")
@@ -56,6 +72,18 @@ def m3_symbols(elf):
     return syms
 
 
+def m3_loops(elf, func):
+    """Address ranges of the tight loops (a backward branch over at most 4 bytes) in an M3 function."""
+    nm = os.path.join(os.environ["GCC_ARM"], "bin", "arm-none-eabi-objdump")
+    text = subprocess.run([nm, "-d", "--disassemble=" + func, elf], capture_output=True, text=True).stdout
+    loops = []
+    for m in re.finditer(r"^\s*([0-9a-f]+):\s+[0-9a-f ]+\s+b(?:\.n|\.w)?\s+([0-9a-f]+)\b", text, re.M):
+        at, to = int(m.group(1), 16), int(m.group(2), 16)
+        if 0 <= at - to <= 4:
+            loops.append((to, at))
+    return loops
+
+
 def run(example, seconds, checks):
     defines = [c[7:] for c in checks if c.startswith("define:")]
     out = os.path.join(OUT, example.replace("/", "_") + "".join("_" + d.replace("=", "_") for d in defines))
@@ -75,12 +103,48 @@ def run(example, seconds, checks):
         elif c.startswith("at:"):
             _, t, cmd = c.split(":", 2)
             timed.append((float(t), cmd.replace("_", " ")))
+        elif c.startswith("uartin:"):
+            _, t, text = c.split(":", 2)
+            for ch in text.replace("_", " ") + "\r":
+                timed.append((float(t), "uart0 WriteChar 0x%02X" % ord(ch)))
+        elif c == "usbhost":
+            repl = os.path.join(tmp, "usbhost.repl")
+            open(repl, "w").write("usbhost: Concerto.Concerto_USBTestHost @ sysbus\n")
+            lines.append("machine LoadPlatformDescription @" + repl)
+            lines.append("usbhost Attach sysbus.usb0")
+        elif c == "netpeer" or c.startswith("netpeer:"):
+            repl = os.path.join(tmp, "netpeer.repl")
+            address = c.split(":", 1)[1] if ":" in c else None
+            open(repl, "w").write("netpeer: Concerto.Concerto_NetTestPeer @ sysbus\n" +
+                                  ('    address: "%s"\n' % address if address else ""))
+            lines += ['emulation CreateSwitch "switch"', "machine LoadPlatformDescription @" + repl,
+                      "connector Connect sysbus.emac0 switch", "connector Connect sysbus.netpeer switch"]
+        elif c.startswith("usbdevice:"):
+            kind = c.split(":")[1]
+            repl = os.path.join(tmp, "usbdevice.repl")
+            if kind == "pendrive":
+                image = os.path.join(tmp, "usbdisk.img")
+                fat_image.make(image, SDCARD_FILES)
+                text = 'usbdisk: USB.USBPendrive @ usb0 1\n    imageFile: "%s"\n' % image
+            else:
+                text = {"keyboard": "usbkbd: Concerto.Concerto_USBBootKeyboard @ usb0 1\n", "mouse": "usbmouse: USB.USBMouse @ usb0 1\n"}[kind]
+            open(repl, "w").write(text)
+            lines.append("machine LoadPlatformDescription @" + repl)
+        elif c.startswith("sdcard:"):
+            _, ssi, cs = c.split(":")
+            image = os.path.join(tmp, "sdcard.img")
+            size = fat_image.make(image, SDCARD_FILES)
+            repl = os.path.join(tmp, "sdcard.repl")
+            open(repl, "w").write('sdcard: SD.SDCard @ ssi%s 0\n    imageFile: "%s"\n    capacity: 0x%X\n    spiMode: true\n'
+                                  % (ssi, image, size))
+            lines.append("machine LoadPlatformDescription @" + repl)
+            lines.append("ssi%s SetChipSelect pins %s" % (ssi, cs))
         elif c.startswith("toggles:"):
             n = int(re.match(r"toggles:(\d+)", c).group(1))
             pins.append(n)
             lines.append("pins RecordPin %d" % n)
     t = 0.0
-    for at, cmd in sorted(timed):
+    for at, cmd in sorted(timed, key=lambda x: x[0]):     # stable: typed characters keep their order
         if at > t:
             lines.append('emulation RunFor "%.6f"' % (at - t))
             t = at
@@ -108,6 +172,9 @@ def run(example, seconds, checks):
         marks.append(c)
         lines.append('echo "@@%s"' % c)
         lines.append(cmd)
+    if any(c.startswith("m3loop:") for c in checks):
+        lines.append('echo "@@m3pc"')
+        lines.append("m3 PC")
     for n in pins:
         lines.append('echo "@@edges %d"' % n)
         lines.append("pins PinEdges %d" % n)
@@ -116,8 +183,9 @@ def run(example, seconds, checks):
     open(script, "w").write("\n".join(lines) + "\n")
     renode = os.environ["RENODE_BIN"]
     try:
+        # stdin closed: a script that stops on an error must not leave Renode waiting at its console
         r = subprocess.run([renode, "--disable-xwt", "--console", "-e", "include @" + script], capture_output=True,
-                           text=True, cwd=ROOT, timeout=900)
+                           text=True, cwd=ROOT, timeout=900, stdin=subprocess.DEVNULL)
         log = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr)
     except subprocess.TimeoutExpired:
         return False, "timeout"
@@ -126,6 +194,8 @@ def run(example, seconds, checks):
         shutil.rmtree(tmp, ignore_errors=True)
     if "There was an error" in log:
         return False, "monitor error: " + log[log.index("There was an error"):][:300]
+    if "No such command or device" in log:
+        return False, "monitor error: " + log[log.index("No such command or device"):][:120]
     if os.environ.get("CONCERTO_EX_LOG"):
         open(os.environ["CONCERTO_EX_LOG"], "w").write(log + "\n---- script\n" + "\n".join(lines))
     values, edges, current = {}, {}, None
@@ -162,6 +232,26 @@ def run(example, seconds, checks):
             failures.append("ESTOP0 reached: " + re.search(r"ESTOP0 at \S+", log).group(0))
         elif c == "estop" and "ESTOP0" not in log:
             failures.append("ESTOP0 not reached")
+        elif c.startswith("estopin:"):
+            func = c[8:]
+            at = [int(x, 16) for x in re.findall(r"ESTOP0 at (0x[0-9A-Fa-f]+)", log)]
+            start = c28.get(func)
+            after = min([a for a in c28.values() if start is not None and a > start] or [start or 0])
+            # the log names the word after ESTOP0
+            bad = [hex(a) for a in at if start is None or not start < a <= after]
+            if not at or bad:
+                failures.append("%s (ESTOP0 at %s)" % (c, ", ".join(hex(a) for a in at) or "none"))
+        elif c.startswith("m3loop:"):
+            func, _, n = c[7:].partition(":")
+            loops = m3_loops(files["m3"], func)
+            pc = values.get("m3pc")
+            k = int(n) - 1 if int(n) > 0 else int(n)
+            if not -len(loops) <= k < len(loops):
+                failures.append("%s (%s has %d loops)" % (c, func, len(loops)))
+            elif pc is None or not loops[k][0] <= pc <= loops[k][1]:
+                failures.append("%s (PC %s)" % (c, hex(pc) if pc is not None else "unknown"))
+        elif c.startswith("log:") and c[4:].replace("_", " ") not in log:
+            failures.append("log: no %r" % c[4:].replace("_", " "))
         elif c.startswith("uart:") and c[5:].replace("_", " ") not in text:
             failures.append("uart: wanted %r, got %r" % (c[5:].replace("_", " "), text[-200:]))
     return not failures, "; ".join(failures)

@@ -52,7 +52,7 @@ w("mtocmsg: Memory.MappedMemory @ %s    // MtoC MSG RAM (C28 reads)\n    size: 0
 w("c28m0m1: Memory.MappedMemory @ %s     // M0/M1 words 0x0-0x7FF\n    size: 0x1000" % c28(0x0))
 w("c28lram: Memory.MappedMemory @ %s     // L0-L3 words 0x8000-0xBFFF\n    size: 0x8000" % c28(0x8000))
 w("c28flash: Memory.MappedMemory @ %s    // words 0x100000-0x13FFFF (512 KB)\n    size: 0x80000\n    ResetByte: 0xFF" % c28(0x100000))
-w("c28otp: Memory.MappedMemory @ %s      // TI OTP words 0x240200\n    size: 0x400\n    ResetByte: 0xFF" % c28(0x240200))
+w("c28otp: Memory.MappedMemory @ %s      // TI OTP words 0x240000-0x2403FF (erased, plus the C-Boot ROM pointers)\n    size: 0x800\n    ResetByte: 0xFF" % c28(0x240000))
 w("c28bootrom: Memory.MappedMemory @ %s  // C-Boot ROM words 0x3F8000 (behavioural, see ipc)\n    size: 0x10000" % c28(0x3F8000))
 w("advisory: Memory.ArrayMemory @ %s  // word 0x4E58: InitSysCtrl writes 7 here (InitAnalogSystemClock advisory workaround); storage only\n    size: 0x4" % c28(0x4E58))
 w("cboot: Concerto.Concerto_CBootROM @ none\n    bootRom: c28bootrom\n    otp: c28otp")
@@ -203,19 +203,34 @@ for n in range(1, 4):
 w("\n".join(links))
 w()
 
-w("// ---- register storage (no behaviour): flash control, RAM configuration, CSM, EPI, EMAC, USB ----")
-for name, addr, size, rv in [("m3flashregs", 0x400FA000, 0x800, ""), ("m3csm", 0x400FB400, 0x200, ""),
-                             ("epi0", 0x400D0000, 0x1000, ""), ("emac0", 0x40048000, 0x1000, ""), ("usb0", 0x40050000, 0x1000, "")]:
+w("// ---- flash module controllers (Flash API program/erase on m3flash and c28flash) ----")
+w("m3flashregs: Concerto.Concerto_FlashController @ %s\n    cpu: m3\n    flashBase: 0x200000" % m3(0x400FA000))
+w("c28flashregs: Concerto.Concerto_FlashController @ %s     // words 0x4000-0x43FF\n    cpu: c28\n    flashBase: 0x200000" % c28(0x4000))
+w()
+w("// ---- EPI0 with its external memory (mapped at 0x60000000 or 0x80000000 by ADDRMAP) ----")
+w("epiMemory: Memory.MappedMemory @ none     // the external SDRAM/SRAM\n    size: 0x4000000")
+w("epi0: Concerto.Concerto_EPI @ %s\n    cpu: m3\n    memory: epiMemory" % m3(0x400D0000))
+w()
+w("// ---- register storage (no behaviour): RAM configuration, CSM ----")
+w("// ---- USB0 (device, host or OTG; devices register here, a test host takes usb0 as its device) ----")
+w("usb0: Concerto.Concerto_USB @ %s     // INT_USB0 = vector 60; uDMA channels 0-5\n    IRQ -> nvic@44\n%s" % (
+    m3(0x40050000), "\n".join("    %d -> udma@%d" % (c, 4 * c) for c in range(6))))
+w("udma:\n" + "\n".join("    %d -> usb0@%d" % (4 * c, c) for c in range(6)))
+w()
+w("// ---- Ethernet MAC + PHY (connect to a switch: emulation CreateSwitch \"s\"; connector Connect sysbus.emac0 s) ----")
+w("emac0: Concerto.Concerto_EMAC @ %s     // INT_ETH = vector 58\n    IRQ -> nvic@42" % m3(0x40048000))
+w("udma:\n    24 -> emac0@0\n    28 -> emac0@1      // uDMA channels 6/7 (ETH0RX/ETH0TX) done")
+w()
+for name, addr, size, rv in [("m3csm", 0x400FB400, 0x200, "")]:
     w("%s: Concerto.Concerto_Registers @ %s\n    size: 0x%X%s" % (name, m3(addr), size, "\n    resetValues: \"%s\"" % rv if rv else ""))
 w("ramcfg: Concerto.Concerto_RAMConfig @ %s      // RAM configuration (shared; RAMINIT -> INITDONE)" % m3(0x400FB200))
 w("ramcfgC28: Concerto.Concerto_C28Window @ %s\n    target: ramcfg\n    size: 0x200" % c28(0x4900))
-w("c28flashregs: TIC2000.C2000_Registers @ %s     // flash control + ECC log, words 0x4000-0x43FF\n    words: 0x400\n    protectedWrites: true" % c28(0x4000))
 w("c28csm: TIC2000.C2000_Registers @ %s           // CSM (unsecured)\n    words: 0x10" % c28(0x0AE0))
 w("c28devcfg: TIC2000.C2000_Registers @ %s        // DEVICECNF, PARTID, REVID, CCNF0-4\n    words: 0x12\n    resetValues: \"0=0000,2=00A3,3=0001,6=FFFF,8=3F07,A=1511,C=000F,E=0007\"\n    protectedWrites: true" % c28(0x0880))
 w("c28nmi: TIC2000.C2000_NMIWatchdog @ %s          // word 0x7060\n    System: c28sysctrl\n    NMI -> c28@16" % c28(0x7060))
 w()
 
-w("// ---- not modelled: EMAC, USB and EPI behaviour (storage only above), flash program/erase ----")
+
 
 path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "platforms", "cpus", "ti", "f28m35h52c1.repl")
 open(path, "w").write("\n".join(out) + "\n")
