@@ -1,0 +1,17 @@
+// nRF52840 SuperMini (Pro Micro / nice!nano footprint): nRF52840-QIAA, 32 MHz and 32.768 kHz crystals, USB-C,
+// LiPo charger, blue user LED on P0.15 (active high), P0.13 switches the external VCC rail (high = on).
+// Header pins (left/right, top to bottom, USB at the top):
+//   P0.06 P0.08 GND GND P0.17 P0.20 P0.22 P0.24 P1.00 P0.11 P1.04 P1.06
+//   B+ RAW GND RST VCC P0.31 P0.29 P0.02 P1.15 P1.13 P1.11 P0.10 P0.09
+// Through-holes at the bottom: P1.01 P1.02 P1.07; SWD pads: VDD, SWDIO, SWCLK, GND.
+// Factory firmware layout (Adafruit nRF52 UF2 bootloader): bootloader at 0xF4000, SoftDevice S140 at 0x1000,
+// application at 0x26000 (or 0x1000 without a SoftDevice). Load an application ELF directly for emulation.
+using "platforms/cpus/nordic/nrf52840.repl"
+
+led: Miscellaneous.LED @ gpio0 15
+
+ext_vcc: Miscellaneous.LED @ gpio0 13
+
+gpio0:
+    15 -> led@0
+    13 -> ext_vcc@0

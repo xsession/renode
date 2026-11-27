@@ -1,0 +1,29 @@
+# nrfx samples (modules/hal/nordic/nrfx/samples, nrfx 3.x) on the nRF52840 platform.
+# sample | seconds | checks and run options (see run_samples.py)
+# The nRF52840 DK jumpers the samples expect: LOOPBACK 1A-1B = P0.03-P0.31, 2A-2B = P0.04-P0.30, 3A-3B = P0.28-P0.29.
+nrfx_egu                                        | 1 | noassert count~EGU_handler_triggered>=3
+nrfx_rng                                        | 1 | noassert count~Generated_value>=5
+nrfx_temp/blocking                              | 1 | noassert count~Measured_temperature:_25.00>=5
+nrfx_temp/non_blocking                          | 1 | noassert count~Measured_temperature:_25.00>=5
+nrfx_timer/timer                                | 6 | noassert count~Timer_finished>=1   # COMPARE0_STOP: fires once
+nrfx_timer/counter                              | 6 | noassert log~Counter:_1_/_3
+nrfx_gppi/one_to_one                            | 4 | noassert edges:13>=3
+nrfx_gppi/fork                                  | 4 | noassert edges:13>=3 edges:14>=3
+nrfx_pwm/common_mode                            | 3 | noassert edges:13>=20
+nrfx_pwm/grouped_mode                           | 3 | noassert edges:13>=10 edges:15>=10
+nrfx_saadc/simple_blocking                      | 4 | noassert repl:gpio0:_31_->_saadc@1 repl:gpio0:_30_->_saadc@2 repl:gpio0:_29_->_saadc@4 log~Sampled_value_==_255
+nrfx_saadc/simple_non_blocking                  | 4 | noassert repl:gpio0:_31_->_saadc@1 repl:gpio0:_30_->_saadc@2 repl:gpio0:_29_->_saadc@4 log~value_==_255
+nrfx_saadc/advanced_blocking                    | 4 | noassert repl:gpio0:_31_->_saadc@1 repl:gpio0:_30_->_saadc@2 repl:gpio0:_29_->_saadc@4 log~value_==
+nrfx_saadc/advanced_non_blocking_internal_timer | 4 | noassert repl:gpio0:_31_->_saadc@1 repl:gpio0:_30_->_saadc@2 repl:gpio0:_29_->_saadc@4 log~value
+nrfx_saadc/maximum_performance                  | 4 | noassert repl:gpio0:_31_->_saadc@1 repl:gpio0:_30_->_saadc@2 repl:gpio0:_29_->_saadc@4 log~value
+nrfx_spim/blocking                              | 1 | noassert cmd:twi1_Loopback_true log~Message_received:_Nordic
+nrfx_spim/non_blocking                          | 1 | noassert cmd:twi1_Loopback_true log~Message_received:_Nordic
+nrfx_spim_spis/non_blocking                     | 1 | noassert cmd:twi1_LinkTarget_spi2 log~Nordic
+nrfx_spim_spis/advanced_non_blocking            | 2 | noassert cmd:twi1_LinkTarget_spi2 log~Nordic
+nrfx_twim_twis/tx_rx_blocking                   | 1 | noassert cmd:twi0_LinkTarget_twi1 log~Content_of_master_RX_buffer:_Nordic_Semiconductor
+nrfx_twim_twis/tx_rx_non_blocking               | 1 | noassert cmd:twi0_LinkTarget_twi1 log~Nordic_Semiconductor
+nrfx_twim_twis/txrx                             | 1 | noassert cmd:twi0_LinkTarget_twi1 log~DRONE_REGISTERS
+nrfx_twim_twis/txtx                             | 1 | noassert cmd:twi0_LinkTarget_twi1 log~TXTX_transfers_finished
+# known failure: the driver gets RX_BUF_REQUEST (RXSTARTED interrupt) before TX done with Renode's UARTE model
+nrfx_uarte/tx_rx_non_blocking                   | 1 | noassert cmd:uart1_EnableLoopback log~Content_of_RX_buffer:_Nordic_Semiconductor
+nrfx_uarte/rx_double_buffered                   | 1 | noassert cmd:uart1_EnableLoopback log~Nordic

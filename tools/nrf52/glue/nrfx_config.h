@@ -1,0 +1,75 @@
+/* nrfx configuration for bare-metal sample runs: every driver and instance is compiled in (each sample's
+ * prj.conf only enables what it uses; unused drivers cost nothing at run time). */
+#ifndef NRFX_CONFIG_H__
+#define NRFX_CONFIG_H__
+
+/* the samples use the 3.2 API (GPIOTE instances) */
+#define NRFX_CONFIG_API_VER_MAJOR 3
+#define NRFX_CONFIG_API_VER_MINOR 2
+#define NRFX_CONFIG_API_VER_MICRO 0
+
+#define NRFX_CLOCK_ENABLED 1
+#define NRFX_POWER_ENABLED 1
+#define NRFX_COMP_ENABLED 1
+#define NRFX_LPCOMP_ENABLED 1
+#define NRFX_EGU_ENABLED 1
+#define NRFX_EGU0_ENABLED 1
+#define NRFX_EGU1_ENABLED 1
+#define NRFX_EGU2_ENABLED 1
+#define NRFX_EGU3_ENABLED 1
+#define NRFX_EGU4_ENABLED 1
+#define NRFX_EGU5_ENABLED 1
+#define NRFX_GPIOTE_ENABLED 1
+#define NRFX_GPIOTE0_ENABLED 1
+#define NRFX_NVMC_ENABLED 1
+#define NRFX_PDM_ENABLED 1
+#define NRFX_PPI_ENABLED 1
+#define NRFX_PWM_ENABLED 1
+#define NRFX_PWM0_ENABLED 1
+#define NRFX_PWM1_ENABLED 1
+#define NRFX_PWM2_ENABLED 1
+#define NRFX_PWM3_ENABLED 1
+#define NRFX_QDEC_ENABLED 1
+#define NRFX_QDEC0_ENABLED 1
+#define NRFX_RNG_ENABLED 1
+#define NRFX_RTC_ENABLED 1
+#define NRFX_RTC0_ENABLED 1
+#define NRFX_RTC1_ENABLED 1
+#define NRFX_RTC2_ENABLED 1
+#define NRFX_SAADC_ENABLED 1
+#define NRFX_SPIM_ENABLED 1
+#define NRFX_SPIM0_ENABLED 1
+#define NRFX_SPIM1_ENABLED 1
+#define NRFX_SPIM2_ENABLED 1
+#define NRFX_SPIM3_ENABLED 1
+#define NRFX_SPIS_ENABLED 1
+#define NRFX_SPIS0_ENABLED 1
+#define NRFX_SPIS1_ENABLED 1
+#define NRFX_SPIS2_ENABLED 1
+#define NRFX_TEMP_ENABLED 1
+#define NRFX_TIMER_ENABLED 1
+#define NRFX_TIMER0_ENABLED 1
+#define NRFX_TIMER1_ENABLED 1
+#define NRFX_TIMER2_ENABLED 1
+#define NRFX_TIMER3_ENABLED 1
+#define NRFX_TIMER4_ENABLED 1
+#define NRFX_TWIM_ENABLED 1
+#define NRFX_TWIM0_ENABLED 1
+#define NRFX_TWIM1_ENABLED 1
+#define NRFX_TWIS_ENABLED 1
+#define NRFX_TWIS0_ENABLED 1
+#define NRFX_TWIS1_ENABLED 1
+#define NRFX_UARTE_ENABLED 1
+#define NRFX_UARTE0_ENABLED 1
+#define NRFX_UARTE1_ENABLED 1
+#define NRFX_WDT_ENABLED 1
+#define NRFX_WDT0_ENABLED 1
+#define NRFX_QSPI_ENABLED 1
+#define NRFX_I2S_ENABLED 1
+#define NRFX_I2S0_ENABLED 1
+#define NRFX_USBD_ENABLED 1
+
+#include <nrfx_config_common.h>
+#include <nrfx_config_nrf52840.h>
+
+#endif
