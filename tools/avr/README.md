@@ -1,6 +1,6 @@
-# Arduino AVR boards in Renode
+# Arduino boards in Renode
 
-This fork runs unmodified Arduino sketches for the 8-bit AVR boards, together with models of the
+This fork runs unmodified Arduino sketches for the 8-bit AVR boards, the Arduino Due and the Uno R4, together with models of the
 sensors, actuators and displays most often wired to them.
 
 | Board | MCU | Platform | Serial |
@@ -12,6 +12,20 @@ sensors, actuators and displays most often wired to them.
 | SparkFun Pro Micro | ATmega32U4 | `sparkfun_pro_micro.repl` | USB CDC |
 | Arduino Nano Every | ATmega4809 | `arduino_nano_every.repl` | USART3 (Serial1: USART1) |
 | Arduino Uno WiFi Rev2 | ATmega4809 | `arduino_uno_wifi_rev2.repl` | USART3 (Wi-Fi module not modelled) |
+| Arduino Due | SAM3X8E | `arduino_due.repl` | UART (programming port); Serial1-3: USART0/1/3 |
+| Arduino Uno R4 WiFi | RA4M1 | `arduino_uno_r4_wifi.repl` | SCI9 (to the ESP32-S3 bridge); Serial1: SCI2 |
+| Arduino Uno R4 Minima | RA4M1 | `arduino_uno_r4_minima.repl` | USB CDC (not modelled); Serial1: SCI2 |
+
+ARM boards run with Renode's Cortex-M models. `PerformanceInMips` is set so the Arduino cores' calibrated
+delay loops come out exact: 56 MIPS for the 84 MHz SAM3X, 24 for the 48 MHz RA4M1.
+
+Not modelled yet:
+- **Due:** the PWM controller and TC waveform outputs (`analogWrite` on PWM pins), native USB (`SerialUSB`) and the DAC.
+- **Uno R4:** USBFS (Serial on the Minima), the DAC and the R4 WiFi's LED matrix and ESP32-S3.
+
+The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
+status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`). Pull-ups were added to `SAM4S_PIO` (PUER/PUDR/PUSR) and to
+`RenesasRA_GPIO` (PFS.PCR).
 
 ## CPU
 

@@ -1,0 +1,2 @@
+// BME280 at 0x77 on the Uno R4's Wire bus (IIC1, A4/A5)
+bme: Parts.BME280 @ iic1 0x77

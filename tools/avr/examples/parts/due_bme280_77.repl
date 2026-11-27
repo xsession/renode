@@ -1,0 +1,2 @@
+// BME280 at 0x77 on the Due's Wire bus (TWI1, pins 20/21)
+bme: Parts.BME280 @ twi1 0x77

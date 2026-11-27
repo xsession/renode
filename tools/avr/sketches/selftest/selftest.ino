@@ -1,7 +1,10 @@
 // AVR platform self-test: Serial, millis/micros/delay, digital I/O, PWM, ADC, EEPROM, interrupts.
 // Prints one line per check and "SELFTEST DONE".
 // Copyright (c) 2026 embeddyn contributors. MIT License.
+#if __has_include(<EEPROM.h>)
 #include <EEPROM.h>
+#define HAVE_EEPROM 1
+#endif
 
 volatile unsigned int int0Count = 0;
 void onInt0() { int0Count++; }
@@ -35,8 +38,10 @@ void setup() {
 #endif
   Serial.print(F("A0=")); Serial.println(analogRead(A0));
   Serial.print(F("A1=")); Serial.println(analogRead(A1));
+#ifdef HAVE_EEPROM
   EEPROM.write(10, 0x5A);
   Serial.print(F("eeprom10=")); Serial.println(EEPROM.read(10), HEX);
+#endif
   pinMode(2, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(2), onInt0, FALLING);
   Serial.println(F("waiting for INT0"));

@@ -1,0 +1,10 @@
+// Arduino Due: SAM3X8E at 84 MHz (12 MHz crystal). Serial is the UART on the programming port (ATmega16U2
+// bridge, D0/D1 = PA8/PA9); Serial1-3 are USART0, USART1 and USART3. LED_BUILTIN (D13) on PB27, the TX/RX LEDs
+// (L, active low) on PA21/PC30.
+
+using "platforms/cpus/microchip/sam3x8e.repl"
+
+led: Miscellaneous.LED @ pioB 27
+
+pioB:
+    27 -> led@0

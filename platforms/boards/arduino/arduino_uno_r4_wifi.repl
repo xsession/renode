@@ -1,0 +1,20 @@
+// Arduino Uno R4 WiFi: Renesas RA4M1 (R7FA4M1AB, Cortex-M4F at 48 MHz). Serial goes to the ESP32-S3 USB bridge
+// over SCI9 (P109/P110), Serial1 is SCI2 on D0/D1. LED_BUILTIN (D13) on P102. The 12x8 LED matrix, the ESP32-S3
+// (Wi-Fi/BLE) and the Qwiic connector are not modelled. Analog inputs A0-A5 are AN009, AN000, AN001, AN002,
+// AN021, AN022 of the 14-bit ADC (AVCC0 = 5 V).
+
+using "platforms/cpus/renesas/renesas-r7fa4m1a.repl"
+
+// Renode counts one cycle per instruction; the FSP delay loop (R_BSP_SoftwareDelay) takes 4 cycles per two
+// instructions, so 24 MIPS makes delays (delayMicroseconds, bit-banged protocols) exact at 48 MHz
+cpu:
+    PerformanceInMips: 24
+
+adc14: Analog.RenesasRA_ADC14 @ sysbus 0x4005C000
+    reference: 5.0
+    ScanEnd -> icu@0x29
+
+led: Miscellaneous.LED @ port1 2
+
+port1:
+    2 -> led@0

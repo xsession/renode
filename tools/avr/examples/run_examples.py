@@ -66,7 +66,22 @@ BOARDS = {
                   core="megaavr", uarts=["usart3", "usart1"], adc="adc0"),
     "unowifi2": dict(fqbn="arduino:megaavr:uno2018", repl="platforms/boards/arduino/arduino_uno_wifi_rev2.repl", variant="uno2018",
                      core="megaavr", uarts=["usart3", "usart1"], adc="adc0"),
+    # ARM: loaded as ELF; SAM PIO ports (pioA..) take pin inputs as GPIO numbers and record their output pins
+    "due": dict(fqbn="arduino:sam:arduino_due_x_dbg", repl="platforms/boards/arduino/arduino_due.repl", variant="arduino_due_x",
+                core="sam", family="sam", uarts=["uart", "usart0", "usart1", "usart3"], adc="adc"),
+    # Renesas RA4M1: GPIO ports port0..port9; Serial is SCI9 (R4 WiFi, to the ESP32-S3 bridge), Serial1 SCI2
+    "r4wifi": dict(fqbn="arduino:renesas_uno:unor4wifi", repl="platforms/boards/arduino/arduino_uno_r4_wifi.repl", variant="UNOWIFIR4",
+                   core="renesas_uno", family="ra", uarts=["sci9", "sci2"], adc="adc14"),
+    "r4minima": dict(fqbn="arduino:renesas_uno:minima", repl="platforms/boards/arduino/arduino_uno_r4_minima.repl", variant="MINIMA",
+                     core="renesas_uno", family="ra", uarts=["sci2"], adc="adc14"),
 }
+
+# RA4M1 GPIO pins per port (the platform's numberOfConnections)
+RA_PORT_PINS = [15, 16, 11, 8, 16, 6, 7, 1, 2, 2]
+
+# RA4M1 analog channel of each port pin (ANxxx)
+RA_ANALOG = {(0, 0): 0, (0, 1): 1, (0, 2): 2, (0, 3): 3, (0, 4): 4, (0, 10): 5, (0, 11): 6, (0, 12): 7, (0, 13): 8,
+             (0, 14): 9, (0, 15): 10, (5, 0): 16, (5, 1): 17, (5, 2): 18, (1, 3): 19, (1, 2): 20, (1, 1): 21, (1, 0): 22}
 
 
 def core_dir(core="avr"):
@@ -74,8 +89,29 @@ def core_dir(core="avr"):
     return dirs[-1]
 
 
+def sam_pins(variant):
+    """Due-style g_APinDescription: Arduino pin -> (port letter, bit, ADC channel or None)."""
+    text = open(os.path.join(core_dir("sam"), "variants", variant, "variant.cpp")).read()
+    body = text[text.index("g_APinDescription[]"):]
+    out = []
+    for m in re.finditer(r"\{\s*PIO([A-F])\s*,\s*PIO_P([A-F])(\d+)[^,]*,\s*\w+\s*,[^,]*,[^,]*,[^,]*,\s*(\w+)\s*,\s*(\w+)", body):
+        adc = re.match(r"ADC(\d+)$", m.group(5))
+        out.append((m.group(1).lower(), int(m.group(3)), int(adc.group(1)) if adc else None))
+    return out
+
+
+def ra_pins(variant):
+    """Renesas variant.cpp g_pin_cfg: Arduino pin -> (port number, pin)."""
+    text = open(os.path.join(core_dir("renesas_uno"), "variants", variant, "variant.cpp")).read()
+    return [(int(m.group(1)), int(m.group(2))) for m in re.finditer(r"\{\s*BSP_IO_PORT_(\d+)_PIN_(\d+)\s*,", text)]
+
+
 def pin_map(variant, core="avr"):
-    """Arduino pin -> (port letter, bit) from the core's pins_arduino.h."""
+    """Arduino pin -> (port letter, bit) from the core's pins_arduino.h (or variant.cpp on SAM and Renesas)."""
+    if core == "renesas_uno":
+        return {i: (str(p), b) for i, (p, b) in enumerate(ra_pins(variant)) if p < len(RA_PORT_PINS) and b < RA_PORT_PINS[p]}
+    if core == "sam":
+        return {i: (p, b) for i, (p, b, _) in enumerate(sam_pins(variant))}
     path = os.path.join(core_dir(core), "variants", variant, "pins_arduino.h")
     text = open(path).read()
     inc = re.search(r'#include\s+"([^"]*pins_arduino\.h)"', text)
@@ -110,6 +146,12 @@ def pin_map(variant, core="avr"):
 def adc_channel(board, analog_pin):
     """ADC channel of analog pin An (megaAVR boards map A0.. to AIN channels)."""
     b = BOARDS[board]
+    if b.get("core") == "renesas_uno":
+        p, pin = ra_pins(b["variant"])[14 + analog_pin]
+        return RA_ANALOG[(p, pin)]
+    if b.get("core") == "sam":
+        pins = sam_pins(b["variant"])
+        return [c for (_, _, c) in pins[54:] if c is not None][analog_pin]
     if b.get("core", "avr") != "megaavr":
         return analog_pin
     text = open(os.path.join(core_dir("megaavr"), "variants", b["variant"], "pins_arduino.h")).read()
@@ -143,14 +185,15 @@ def sketch_path(spec):
 def build(board, spec):
     src = sketch_path(spec)
     out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
-    hexes = [h for h in glob.glob(os.path.join(out, "*.hex")) if "with_bootloader" not in h]
+    pattern = "*.elf" if BOARDS[board].get("family") in ("sam", "ra") else "*.hex"
+    hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     newest = max(os.path.getmtime(f) for f in glob.glob(os.path.join(src, "*")) if os.path.isfile(f))
     if hexes and not os.environ.get("AVR_REBUILD") and os.path.getmtime(hexes[0]) > newest:
         return hexes[0], None
     os.makedirs(out, exist_ok=True)
     r = subprocess.run(["arduino-cli", "compile", "--fqbn", BOARDS[board]["fqbn"], "--output-dir", out, src],
                        capture_output=True, text=True)
-    hexes = [h for h in glob.glob(os.path.join(out, "*.hex")) if "with_bootloader" not in h]
+    hexes = [h for h in glob.glob(os.path.join(out, pattern)) if "with_bootloader" not in h]
     if r.returncode != 0 or not hexes:
         return None, (r.stdout + r.stderr)[-1500:]
     return hexes[0], None
@@ -182,10 +225,13 @@ def run(board, spec, seconds, items, pins):
             continue    # several Arduino pin numbers for one port pin (32U4 analog aliases): record the first
         seen.add((p, bit))
         byport.setdefault(p, []).append((bit, d))
+    family = b.get("family", "avr")
+    sam = family in ("sam", "ra")
     for p, lst in sorted(byport.items()):
-        repl.append("port%s:" % p)
+        repl.append(("pio%s:" % p.upper()) if family == "sam" else ("port%s:" % p))
         for bit, d in sorted(lst):
-            repl.append("    %d -> pins@%d" % (8 + bit, d))   # the bus view: follows outputs, high when released
+            # AVR ports: the bus view (follows outputs, high when released); SAM PIO: the output level
+            repl.append("    %d -> pins@%d" % (bit if sam else 8 + bit, d))
     for x in items:
         if x.startswith("parts:"):
             repl.append(open(os.path.join(HERE, "parts", x[6:] + ".repl")).read())
@@ -197,7 +243,7 @@ def run(board, spec, seconds, items, pins):
     lines = ['mach create "%s"' % board,
              "machine LoadPlatformDescription @%s" % b["repl"],
              "machine LoadPlatformDescription @%s" % extra,
-             "sysbus LoadHEX @%s" % hexfile]
+             ("sysbus LoadELF @%s" if hexfile.endswith(".elf") else "sysbus LoadHEX @%s") % hexfile]
     for u, f in zip(b["uarts"], uart_files):
         lines.append("%s CreateFileBackend @%s true" % (u, f))
     if "usbhost" in items:
@@ -208,7 +254,12 @@ def run(board, spec, seconds, items, pins):
     for x in items:
         if x.startswith("adc:"):
             ch, v = x[4:].split("=")
-            lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
+            if b.get("family") == "sam":
+                lines.append("%s SetVoltage %d %d" % (b.get("adc", "adc"), int(float(v) * 1e6), adc_channel(board, int(ch))))
+            elif b.get("family") == "ra":
+                lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
+            else:
+                lines.append("%s SetVoltage %d %s" % (b.get("adc", "adc"), adc_channel(board, int(ch)), v))
         elif x.startswith("setup:"):
             lines.append(unescape(x[6:]))
         elif x.startswith("at:"):
@@ -228,7 +279,11 @@ def run(board, spec, seconds, items, pins):
             _, t, assign = x.split(":", 2)
             d, level = assign.split("=")
             p, bit = pins[int(d)]
-            cmd = "port%s ReleaseInput %d" % (p, bit) if level == "z" else "port%s SetInput %d %s" % (p, bit, "true" if level == "1" else "false")
+            if b.get("family") in ("sam", "ra"):
+                port = ("pio%s" % p.upper()) if b.get("family") == "sam" else ("port%s" % p)
+                cmd = "%s OnGPIO %d %s" % (port, bit, "false" if level in ("0", "z") else "true")
+            else:
+                cmd = "port%s ReleaseInput %d" % (p, bit) if level == "z" else "port%s SetInput %d %s" % (p, bit, "true" if level == "1" else "false")
             timed.append((float(t), [cmd]))
     timed.sort(key=lambda e: e[0])
     now = 0.0

@@ -1,1 +1,22 @@
+// Arduino Uno R4 Minima: Renesas RA4M1 at 48 MHz. Serial is USB CDC on the RA4M1's USBFS, which is not modelled
+// (its registers are storage; use Serial1, SCI2 on D0/D1). LED_BUILTIN (D13) on P111. Analog inputs as on the Uno R4 WiFi (14-bit ADC, 5 V).
+
 using "platforms/cpus/renesas/renesas-r7fa4m1a.repl"
+
+// Renode counts one cycle per instruction; the FSP delay loop (R_BSP_SoftwareDelay) takes 4 cycles per two
+// instructions, so 24 MIPS makes delays (delayMicroseconds, bit-banged protocols) exact at 48 MHz
+cpu:
+    PerformanceInMips: 24
+
+adc14: Analog.RenesasRA_ADC14 @ sysbus 0x4005C000
+    reference: 5.0
+    ScanEnd -> icu@0x29
+
+// USBFS: register storage so that the TinyUSB start-up (clock enable, attach) runs; no USB device is presented
+usbfs: Miscellaneous.RegisterStorage @ sysbus 0x40090000
+    size: 0x400
+
+led: Miscellaneous.LED @ port1 11
+
+port1:
+    11 -> led@0
