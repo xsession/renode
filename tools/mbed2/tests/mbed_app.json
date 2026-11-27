@@ -1,0 +1,11 @@
+{
+    "requires": ["bare-metal"],
+    "target_overrides": {
+        "*": {
+            "target.boot-stack-size": "0x300",
+            "platform.stdio-minimal-console-only": true,
+            "platform.stdio-baud-rate": 115200,
+            "platform.minimal-printf-enable-floating-point": false
+        }
+    }
+}

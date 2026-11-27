@@ -1,0 +1,9 @@
+// a Micron MT25Q serial flash on SPI0 with its chip select on PTA5 (test fixture for spi_flash.cpp)
+spiFlash: SPI.Micron_MT25Q @ spi0
+    underlyingMemory: spiFlashMemory
+
+spiFlashMemory: Memory.MappedMemory
+    size: 0x01000000
+
+porta:
+    5 -> spi0@0

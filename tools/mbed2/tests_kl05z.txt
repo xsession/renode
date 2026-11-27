@@ -1,0 +1,17 @@
+# Mbed OS 5.15 (bare metal) test programs on the FRDM-KL05Z: they exercise the vendor KL05Z HAL
+# (targets/TARGET_Freescale/TARGET_KLXX) and check themselves; see run_mbed_tests.py for the format.
+target KL05Z
+board platforms/boards/nxp/frdm_kl05z.repl
+uart sysbus.uart0
+
+blinky    | 1   | uart~toggle_5_at_600_ms edges:portb.ledRed>=6
+ticker    | 1.5 | pass:ticker pass:timeout pass:wait_us
+serial    | 1   | at:0.3:sysbus.uart0_WriteLine_"hello" pass:serial
+i2c_accel | 1   | cmd:sysbus.i2c0.accelerometer_AccelerationX_0.5 cmd:sysbus.i2c0.accelerometer_AccelerationY_-0.25 pass:whoami pass:accel pass:nack
+analog    | 1   | cmd:sysbus.adc0_SetChannelVoltage_11_1.65 pass:analogin pass:analogout
+pwm       | 1   | pass:pwm led:portb.ledGreen=false led:portb.ledBlue=true
+rtc       | 3   | pass:rtc pass:alarm
+interrupt | 2   | at:0.3:sysbus.porta_OnGPIO_11_true at:0.4:sysbus.porta_OnGPIO_11_false at:0.5:sysbus.porta_OnGPIO_11_true pass:interrupt
+spi_flash | 1   | repl:fixtures/spi_flash_kl05z.repl pass:spi
+sleep     | 1   | pass:sleep pass:deepsleep
+serial_irq | 1  | at:0.3:sysbus.uart0_WriteChar_0x61 at:0.31:sysbus.uart0_WriteChar_0x62 at:0.32:sysbus.uart0_WriteChar_0x63 pass:serial_irq

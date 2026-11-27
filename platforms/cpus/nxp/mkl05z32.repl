@@ -1,0 +1,120 @@
+// NXP Kinetis KL05Z32 (MKL05Z32VFM4, KL05 RM KL05P48M48SF1RM): Cortex-M0+ 48 MHz, 32 KB flash, 4 KB SRAM,
+// MCG (FLL, no PLL), UART0, SPI0, I2C0, TPM0 (6 ch) / TPM1 (2 ch), PIT, LPTMR, RTC, 12-bit ADC0, 12-bit DAC0,
+// PORTA/PORTB with GPIO and the single-cycle FGPIO alias. Clock tree: KinetisL_MCG -> KinetisL_SIM (core clock to
+// SysTick, bus clock to the PIT, SOPT2 to the TPMs and UART0). Used by the FRDM-KL05Z.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 20971520
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x8000
+
+// SRAM_L (1 KB) and SRAM_U (3 KB) form one 4 KB block around 0x20000000
+sram: Memory.MappedMemory @ sysbus 0x1FFFFC00
+    size: 0x1000
+
+mcg: Miscellaneous.KinetisL_MCG @ sysbus 0x40064000
+    externalReferenceFrequency: 32768
+
+sim: Miscellaneous.KinetisL_SIM @ sysbus 0x40047000
+    mcg: mcg
+    systick: nvic
+
+smc: Miscellaneous.KinetisL_SMC @ sysbus 0x4007E000
+
+pmc: Miscellaneous.KinetisL_PMC @ sysbus 0x4007D000
+
+rcm: Miscellaneous.KinetisL_RCM @ sysbus 0x4007F000
+
+porta: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x40049000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF000; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF000; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@30
+
+portb: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004A000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF040; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF040; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@31
+
+uart0: UART.KinetisL_UART0 @ sysbus 0x4006A000
+    sim: sim
+    IRQ -> nvic@12
+
+spi0: SPI.KinetisL_SPI @ sysbus 0x40076000
+    IRQ -> nvic@10
+
+i2c0: I2C.KinetisL_I2C @ sysbus 0x40066000
+    IRQ -> nvic@8
+
+tpm0: Timers.KinetisL_TPM @ sysbus 0x40038000
+    sim: sim
+    numberOfChannels: 6
+    IRQ -> nvic@17
+    // channel outputs reach the pins through the ports' alternate-function inputs (32 + pin, MUX 2)
+    0 -> portb@43
+    1 -> portb@42
+    2 -> portb@41 | portb@39
+    3 -> portb@40 | portb@38
+    4 -> porta@38
+    5 -> porta@37
+
+tpm1: Timers.KinetisL_TPM @ sysbus 0x40039000
+    sim: sim
+    numberOfChannels: 2
+    IRQ -> nvic@18
+    0 -> porta@32 | porta@44
+    1 -> portb@37 | portb@45
+
+pit: Timers.KinetisL_PIT @ sysbus 0x40037000
+    sim: sim
+    IRQ -> nvic@22
+
+lptmr0: Timers.KinetisL_LPTMR @ sysbus 0x40040000
+    mcg: mcg
+    sim: sim
+    IRQ -> nvic@28
+
+rtc: Timers.KinetisL_RTC @ sysbus 0x4003D000
+    IRQ -> nvic@20
+    SecondsIRQ -> nvic@21
+
+dac0: Analog.KinetisL_DAC @ sysbus 0x4003F000
+    referenceVoltage: 3.3
+    IRQ -> nvic@25
+
+adc0: Analog.KinetisL_ADC @ sysbus 0x4003B000
+    referenceVoltage: 3.3
+    dac: dac0
+    IRQ -> nvic@15
+
+// OSC0 (CR), LLWU and MCM keep what is written
+osc0: Memory.MappedMemory @ sysbus 0x40065000
+    size: 0x1000
+
+llwu: Memory.MappedMemory @ sysbus 0x4007C000
+    size: 0x1000
+
+mcm: Memory.MappedMemory @ sysbus 0xF0003000
+    size: 0x1000
+
+sysbus:
+    init:
+        // FTFA: no command in progress (FSTAT.CCIF = 1), flash unsecured (FSEC = 0xFE)
+        Tag <0x40020000, 0x40020000> "FTFA_FSTAT" 0x80
+        Tag <0x40020002, 0x40020002> "FTFA_FSEC" 0xFE
+        Tag <0x40020001, 0x40020001> "FTFA_FCNFG" 0x00
+        Tag <0x40021000, 0x40021FFF> "DMAMUX0"
+        Tag <0x40008100, 0x4000813F> "DMA"
+        Tag <0x40045000, 0x40045FFF> "TSI0"
+        Tag <0x40073000, 0x40073FFF> "CMP0"
+        Tag <0xF0000000, 0xF0001FFF> "MTB"
