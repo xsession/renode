@@ -27,7 +27,14 @@ Setup:
   cmd:CMD               a monitor command before the start (_ is a space)
   at:T:CMD              a monitor command at T seconds
   repl:FILE             an extra platform description (relative to this script)
+  end:CMD               a monitor command after the run (its answer can be checked with log~)
+  board:FILE            this line's board instead of the spec's (relative to the Renode tree)
+  port:PATH             the port this line's pin checks watch, instead of the spec's
+  elf:NAME              build example NAME too and load it as well (e.g. a boot loader under an application)
+  peer:NAME@FILE        a second machine "peer" (board FILE) running example NAME, its can0 and this machine's
+                        can0 on one CAN hub
   skip:REASON           not run
+In commands _ is a space and ${NAME} the environment variable NAME.
 """
 import concurrent.futures
 import os
@@ -85,12 +92,29 @@ def run(config, name, seconds, checks):
     if not elf:
         return False, "build failed: " + error
     work = tempfile.mkdtemp(prefix="mcux", dir=os.environ.get("TMPDIR"))
-    board = config["board"] if os.path.isabs(config["board"]) else os.path.join(ROOT, config["board"])
+    board_file = next((c[6:] for c in checks if c.startswith("board:")), config["board"])
+    board = board_file if os.path.isabs(board_file) else os.path.join(ROOT, board_file)
+    extra_elfs = []
+    for c in checks:
+        if c.startswith("elf:"):
+            extra, error = build(config, c[4:], [])
+            if not extra:
+                return False, "build of %s failed: %s" % (c[4:], error)
+            extra_elfs.append(extra)
     uart_log = os.path.join(work, "uart.log")
     leds = sorted({re.split(r"[=>]", c.split(":", 1)[1])[0] for c in checks if c.startswith(("led:", "edges:"))})
     pins = sorted({int(re.split(r"[=>]", c.split(":", 1)[1])[0]) for c in checks if c.startswith(("duty:", "pinedges:"))})
-    port = config.get("port", "sysbus.gpio")
-    lines = ['mach create "dut"', "machine LoadPlatformDescription @" + board]
+    port = next((c[5:] for c in checks if c.startswith("port:")), config.get("port", "sysbus.gpio"))
+    lines = []
+    peers = [c[5:] for c in checks if c.startswith("peer:")]
+    for peer in peers:
+        peer_name, peer_board = peer.split("@", 1)
+        peer_elf, error = build(config, peer_name, [])
+        if not peer_elf:
+            return False, "build of %s failed: %s" % (peer_name, error)
+        lines += ['mach create "peer"', "machine LoadPlatformDescription @" + os.path.join(ROOT, peer_board),
+                  "sysbus LoadELF @" + peer_elf, 'macro reset', '"""', "    sysbus LoadELF @" + peer_elf, '"""']
+    lines += ['mach create "dut"', "machine LoadPlatformDescription @" + board]
     for c in checks:
         if c.startswith("repl:"):
             lines.append("machine LoadPlatformDescription @" + os.path.join(HERE, c[5:]))
@@ -100,10 +124,15 @@ def run(config, name, seconds, checks):
         open(recorder, "w").write("pins: Miscellaneous.PinRecorder @ %s 0\n\n%s:\n" % (port.replace("sysbus.", ""), port.replace("sysbus.", ""))
                                   + "".join("    %d -> pins@%d\n" % (p, p) for p in pins))
         lines.append("machine LoadPlatformDescription @" + recorder)
-    lines += ["sysbus LoadELF @" + elf, 'macro reset', '"""', "    sysbus LoadELF @" + elf, '"""',
+    # extras last: a boot loader at address 0 provides the vector table Renode starts from
+    loads = ["sysbus LoadELF @" + e for e in [elf] + extra_elfs]
+    if peers:
+        lines += ['emulation CreateCANHub "canhub"', 'connector Connect sysbus.can0 canhub', 'mach set "peer"',
+                  'connector Connect sysbus.can0 canhub', 'mach set "dut"']
+    lines += loads + ['macro reset', '"""'] + ["    " + load for load in loads] + ['"""',
               "%s CreateFileBackend @%s true" % (config["uart"], uart_log)]
     lines += ["logLevel -1 sysbus.%s" % led for led in leds]
-    lines += [c[4:].replace("_", " ") for c in checks if c.startswith("cmd:")]
+    lines += [monitor_command(c[4:]) for c in checks if c.startswith("cmd:")]
     t = 0.0
     for c in sorted((c for c in checks if c.startswith("at:")), key=lambda c: float(c.split(":")[1])):
         _, when, cmd = c.split(":", 2)
@@ -111,8 +140,9 @@ def run(config, name, seconds, checks):
         if when > t:
             lines.append('emulation RunFor "%g"' % (when - t))
             t = when
-        lines.append(cmd.replace("_", " "))
+        lines.append(monitor_command(cmd))
     lines.append('emulation RunFor "%g"' % (seconds - t))
+    lines += [monitor_command(c[4:]) for c in checks if c.startswith("end:")]
     lines += ["sysbus.%s State" % led for led in leds]
     queries = [(c.split(":")[0], int(re.split(r"[=>]", c.split(":", 1)[1])[0])) for c in checks if c.startswith(("duty:", "pinedges:"))]
     lines += ["%s.pins %s %d" % (port, "Duty" if kind == "duty" else "Edges", pin) for kind, pin in queries]
@@ -151,7 +181,10 @@ def run(config, name, seconds, checks):
         elif c.startswith("nouart~") and c[7:].replace("_", " ") in console:
             fails.append("console has '%s'" % c[7:].replace("_", " "))
         elif c.startswith("uart~"):
-            text, _, times = c[5:].partition("*")
+            # TEXT*N: at least N times (only a number after the last * counts)
+            text, _, times = c[5:].rpartition("*")
+            if not times.isdigit() or not text:
+                text, times = c[5:], ""
             text = text.replace("_", " ")
             if console.count(text) < (int(times) if times else 1):
                 fails.append("console has '%s' %d times" % (text, console.count(text)))
@@ -195,6 +228,11 @@ def run(config, name, seconds, checks):
     if fails:
         return False, "; ".join(fails) + "  [" + summary + "]  (" + work + ")"
     return True, summary
+
+
+def monitor_command(text):
+    """A monitor command from a spec item: _ is a space, ${NAME} an environment variable."""
+    return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), ""), text.replace("_", " "))
 
 
 def parse_var(check):

@@ -1,0 +1,50 @@
+// The LM3S2965 wired for StellarisWare's examples/peripherals (written for parts with a pin multiplexer):
+// an SPI loopback device on SSI0, PA5 (SoftSSI TX) wired to PA4 (RX), an AT24C08-style EEPROM (four 256-byte
+// blocks at 0x54-0x57) on a bit-banged I2C bus on PB2 (SCL) / PB3 (SDA), PWM0 / PWM1 on PD0 / PD1, Timer1 B's
+// CCP output on PE4.
+using "platforms/cpus/ti/lm3s2965.repl"
+
+spiLoopback: Mocks.SPILoopbackDevice @ ssi0
+
+gpioPortA:
+    5 -> gpioPortA@4
+
+eepromBus: Parts.BitBangI2CBus @ gpioPortB
+
+eeprom0: Memory.GenericI2cEeprom @ eepromBus 0x54
+    size: 256
+    addressBitSize: 8
+    pageSize: 16
+    currentAddressRead: true
+
+eeprom1: Memory.GenericI2cEeprom @ eepromBus 0x55
+    size: 256
+    addressBitSize: 8
+    pageSize: 16
+    currentAddressRead: true
+
+eeprom2: Memory.GenericI2cEeprom @ eepromBus 0x56
+    size: 256
+    addressBitSize: 8
+    pageSize: 16
+    currentAddressRead: true
+
+eeprom3: Memory.GenericI2cEeprom @ eepromBus 0x57
+    size: 256
+    addressBitSize: 8
+    pageSize: 16
+    currentAddressRead: true
+
+gpioPortB:
+    2 -> eepromBus@0
+    3 -> eepromBus@1
+
+eepromBus:
+    0 -> gpioPortB@3
+
+pwm:
+    0 -> gpioPortD@8
+    1 -> gpioPortD@9
+
+timer1:
+    1 -> gpioPortE@12

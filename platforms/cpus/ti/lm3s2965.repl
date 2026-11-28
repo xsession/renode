@@ -1,0 +1,171 @@
+// TI Stellaris LM3S2965 (Fury class): Cortex-M3 up to 50 MHz, 256 KB flash, 64 KB SRAM. GPIO A-H, two SSIs, three
+// UARTs (PrimeCell PL011), two I2Cs, PWM (three generators, six outputs), two QEIs, four timers, a 10-bit ADC (four
+// inputs), three analog comparators, two CAN controllers, hibernation module, watchdog. Models: Peripherals/Stellaris.
+// Interrupt numbers as in StellarisWare hw_ints.h (vector - 16).
+//
+// Peripheral outputs reach pins through the GPIO ports: input 8 + pin of a port is the peripheral output for that
+// pin, taken while GPIOAFSEL selects it.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m3"
+    nvic: nvic
+    // the vector table is at 0 out of reset (a boot loader linked to run from SRAM must not move Renode's guess)
+    InitVectorTableOffset: 0
+    // 12 MHz internal oscillator at reset; SYSCTL follows the system clock
+    PerformanceInMips: 12
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 12000000
+    IRQ -> cpu@0
+
+// the core can execute and read the flash but not store to it (Stellaris_Flash); the flash controller programs it
+flash: Memory.Stellaris_Flash @ sysbus 0x00000000
+    size: 0x40000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x10000
+
+bitbandSram: Miscellaneous.BitBanding @ sysbus <0x22000000, +0x2000000>
+    peripheralBase: 0x20000000
+
+bitbandPeripherals: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
+    peripheralBase: 0x40000000
+
+sysctl: Miscellaneous.Stellaris_SYSCTL @ sysbus 0x400FE000
+    nvic: nvic
+    cpu: cpu
+    partNumber: 0x55
+    IRQ -> nvic@28
+
+flashController: Miscellaneous.Stellaris_FlashController @ sysbus 0x400FD000
+    flash: flash
+    IRQ -> nvic@29
+
+hibernate: Miscellaneous.Stellaris_Hibernate @ sysbus 0x400FC000
+    cpu: cpu
+    IRQ -> nvic@43
+
+watchdog: Timers.Stellaris_Watchdog @ sysbus 0x40000000
+    sysctl: sysctl
+    IRQ -> nvic@18
+
+gpioPortA: GPIOPort.Stellaris_GPIO @ sysbus 0x40004000
+    IRQ -> nvic@0
+
+gpioPortB: GPIOPort.Stellaris_GPIO @ sysbus 0x40005000
+    // PB7 is NMI: commit protected
+    committedPins: 0x80
+    IRQ -> nvic@1
+
+gpioPortC: GPIOPort.Stellaris_GPIO @ sysbus 0x40006000
+    // PC0-PC3 are the JTAG pins: commit protected, alternate function at reset
+    committedPins: 0x0F
+    IRQ -> nvic@2
+
+gpioPortD: GPIOPort.Stellaris_GPIO @ sysbus 0x40007000
+    IRQ -> nvic@3
+
+gpioPortE: GPIOPort.Stellaris_GPIO @ sysbus 0x40024000
+    IRQ -> nvic@4
+
+gpioPortF: GPIOPort.Stellaris_GPIO @ sysbus 0x40025000
+    IRQ -> nvic@30
+
+gpioPortG: GPIOPort.Stellaris_GPIO @ sysbus 0x40026000
+    IRQ -> nvic@31
+
+gpioPortH: GPIOPort.Stellaris_GPIO @ sysbus 0x40027000
+    IRQ -> nvic@32
+
+ssi0: SPI.Stellaris_SSI @ sysbus 0x40008000
+    IRQ -> nvic@7
+
+ssi1: SPI.Stellaris_SSI @ sysbus 0x40009000
+    IRQ -> nvic@34
+
+uart0: UART.PL011 @ sysbus 0x4000C000
+    fifoSize: 16
+    frequency: 50000000
+    IRQ -> nvic@5
+
+uart1: UART.PL011 @ sysbus 0x4000D000
+    fifoSize: 16
+    frequency: 50000000
+    IRQ -> nvic@6
+
+uart2: UART.PL011 @ sysbus 0x4000E000
+    fifoSize: 16
+    frequency: 50000000
+    IRQ -> nvic@33
+
+i2c0: I2C.Stellaris_I2C @ sysbus 0x40020000
+    IRQ -> nvic@8
+
+i2c1: I2C.Stellaris_I2C @ sysbus 0x40021000
+    IRQ -> nvic@37
+
+// PWM0-5 on PG2, PG3, PB0, PB1, PE0, PE1 (function: GPIO input 8 + pin)
+pwm: Timers.Stellaris_PWM @ sysbus 0x40028000
+    sysctl: sysctl
+    generators: 3
+    IRQFault -> nvic@9
+    IRQ0 -> nvic@10
+    IRQ1 -> nvic@11
+    IRQ2 -> nvic@12
+    0 -> gpioPortG@10
+    1 -> gpioPortG@11
+    2 -> gpioPortB@8
+    3 -> gpioPortB@9
+    4 -> gpioPortE@8
+    5 -> gpioPortE@9
+
+qei0: Miscellaneous.Stellaris_QEI @ sysbus 0x4002C000
+    sysctl: sysctl
+    IRQ -> nvic@13
+
+qei1: Miscellaneous.Stellaris_QEI @ sysbus 0x4002D000
+    sysctl: sysctl
+    IRQ -> nvic@38
+
+timer0: Timers.Stellaris_GPTM @ sysbus 0x40030000
+    sysctl: sysctl
+    IRQA -> nvic@19
+    IRQB -> nvic@20
+
+timer1: Timers.Stellaris_GPTM @ sysbus 0x40031000
+    sysctl: sysctl
+    IRQA -> nvic@21
+    IRQB -> nvic@22
+
+timer2: Timers.Stellaris_GPTM @ sysbus 0x40032000
+    sysctl: sysctl
+    IRQA -> nvic@23
+    IRQB -> nvic@24
+
+timer3: Timers.Stellaris_GPTM @ sysbus 0x40033000
+    sysctl: sysctl
+    IRQA -> nvic@35
+    IRQB -> nvic@36
+
+adc: Miscellaneous.Stellaris_ADC @ sysbus 0x40038000
+    channels: 4
+    IRQ0 -> nvic@14
+    IRQ1 -> nvic@15
+    IRQ2 -> nvic@16
+    IRQ3 -> nvic@17
+
+comparators: Miscellaneous.Stellaris_Comparator @ sysbus 0x4003C000
+    comparators: 3
+    IRQ0 -> nvic@25
+    IRQ1 -> nvic@26
+    IRQ2 -> nvic@27
+
+// the CAN controllers run from a fixed 8 MHz clock on this class of device
+can0: CAN.Stellaris_CAN @ sysbus 0x40040000
+    clock: 8000000
+    IRQ -> nvic@39
+
+can1: CAN.Stellaris_CAN @ sysbus 0x40041000
+    clock: 8000000
+    IRQ -> nvic@40

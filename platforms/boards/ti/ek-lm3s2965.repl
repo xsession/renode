@@ -1,0 +1,18 @@
+// TI EK-LM3S2965 evaluation kit, main board: LM3S2965 at 50 MHz from an 8 MHz crystal, the RIT P14201 128x96 OLED
+// (SSD1329) on SSI0 with D/C on PC7, the status LED on PG2, the select button on PG4 (active low), the virtual
+// COM port on UART0. The CAN device board (LM3S2110) is a machine of its own: ek-lm3s2965-can-device.repl.
+using "platforms/cpus/ti/lm3s2965.repl"
+
+oled: Parts.SSD1329 @ ssi0
+
+gpioPortC:
+    7 -> oled@0
+
+led: Miscellaneous.LED @ gpioPortG 2
+
+gpioPortG:
+    2 -> led@0
+
+select: Miscellaneous.Button @ gpioPortG 4
+    invert: true
+    -> gpioPortG@4

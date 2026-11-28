@@ -20,7 +20,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PLATFORM = os.environ.get("NRF52840_REPL", os.path.join(HERE, "..", "..", "platforms", "nordic", "nrf52840.repl"))
+PLATFORM = os.environ.get("NRF52840_REPL", os.path.join(HERE, "..", "..", "platforms", "cpus", "nordic", "nrf52840.repl"))
 OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "nrf52_samples")
 RENODE = os.environ.get("RENODE", "")
 
@@ -76,7 +76,9 @@ def run(sample, seconds, options):
     open(resc, "w").write("\n".join(lines) + "\n")
     env = dict(os.environ)
     try:
-        r = subprocess.run(["dotnet", os.path.join(RENODE, "Renode.dll"), "--disable-gui", "--plain", resc],
+        r = subprocess.run(["dotnet", os.path.join(RENODE, "Renode.dll"), "--disable-gui", "--console", "-e",
+                            "include @" + resc], stdin=subprocess.DEVNULL,
+                           # (--console opens no monitor socket: --plain listens on 1234, which another Renode may hold)
                            capture_output=True, text=True, timeout=float(seconds) * 30 + 120,
                            cwd=os.path.dirname(RENODE.rstrip("/")) or None, env=env)
         output = r.stdout + r.stderr

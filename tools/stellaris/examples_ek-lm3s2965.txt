@@ -1,0 +1,72 @@
+# StellarisWare EK-LM3S2965 examples on Renode; see run_stellaris_examples.py. The OLED text is read back from the
+# panel with the RIT128x96x4 driver's own font (oled LoadFont).
+boards ek-lm3s2965
+board platforms/boards/ti/ek-lm3s2965.repl
+uart sysbus.uart0
+port sysbus.gpioPortG
+
+hello | 1 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c end:sysbus.ssi0.oled_Text_0_24_20 log~Hello_World!
+blinky | 2 | edges:gpioPortG.led>=4
+# a variable set to 0xdecafbad one bit a second through the bit-band alias of SRAM
+bitband | 35 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c var:g_ulValue=0xdecafbad end:sysbus.ssi0.oled_Text_24_8_14 log~Bit_banding...
+# the select button (PG4) switches PB7 / PC0-3 from JTAG to GPIO
+gpio_jtag | 1.5 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c at:0.8:sysbus.gpioPortG.select_Press at:0.9:sysbus.gpioPortG.select_Release end:sysbus.ssi0.oled_Text_48_32_4 log~GPIO
+graphics | 2 | query:sysbus.ssi0.oled_LitPixels>=1000
+# NVIC preemption and tail-chaining with equal, decreasing and increasing priorities (each test waits 2 s in each
+# of three handlers and in main)
+interrupts | 28 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c end:sysbus.ssi0.oled_Text_18_40_16 log~Success.
+# MPU regions: writes to flash and reads / writes of protected SRAM fault; the handler counts and recovers
+mpu_fault | 2 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c end:sysbus.ssi0.oled_Text_36_56_8 log~Success!
+# PWM0 / PWM1 at 440 Hz on PG2 / PG3: 25 % and 75 %
+pwmgen | 1 | at:0.5:sysbus.gpioPortG.pins_Clear cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c duty:2=0.24..0.26 duty:3=0.74..0.76 pinedges:2>=200 end:sysbus.ssi0.oled_Text_18_24_14 log~Generating_PWM
+# timer 0 interrupts once a second, timer 1 twice: each toggles its flag on the panel
+timers | 3.25 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c end:sysbus.ssi0.oled_Text_24_32_12 log~T1:_1__T2:_0
+uart_echo | 1.5 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c at:1.0:sysbus.uart0_WriteLine_"echo_me" uart~Enter_text: uart~echo_me end:sysbus.ssi0.oled_Text_36_0_9 log~UART_Echo
+# fed once a second (LED0 toggles each time); nothing resets
+watchdog | 3.5 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c edges:gpioPortG.led>=3 nouart~__never__ end:sysbus.ssi0.oled_Text_12_24_16 log~Watchdog_example
+# boot loader on UART0 (boot_serial at 0) starting the demos at 0x1000; demo one hands control back to it
+boot_demo1 | 1 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c elf:boot_serial end:sysbus.ssi0.oled_Text_4_20_20 log~Boot_Loader_Demo_One
+boot_demo2 | 1 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c elf:boot_serial query:sysbus.ssi0.oled_LitPixels>=500
+# CAN: the main board's FIFO example against the device board's echo, on one CAN hub
+can_fifo | 2 | cmd:sysbus.ssi0.oled_LoadFont_@${STELLARISWARE}/boards/ek-lm3s2965/drivers/rit128x96x4.c peer:can_device_fifo@platforms/boards/ti/ek-lm3s2965-can-device.repl end:sysbus.ssi0.oled_Text_14_34_7 log~Running
+# device board alone: the up / down buttons switch its LED
+can_device_led | 1 | board:platforms/boards/ti/ek-lm3s2965-can-device.repl at:0.3:sysbus.gpioPortF.up_Press at:0.4:sysbus.gpioPortF.up_Release led:gpioPortF.led=true
+# the quickstart game with the device board on CAN
+qs_ek-lm3s2965 | 3 | peer:can_device_qs@platforms/boards/ti/ek-lm3s2965-can-device.repl query:sysbus.ssi0.oled_LitPixels>=300
+
+# --- StellarisWare examples/peripherals, built for the LM3S2965 (tools/stellaris/startup_lm3s.c) on a board wired
+# for them (tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl) ---
+# ADC: AIN0 1.5 V of 3.0 V; AIN0 - AIN1 = 2.0 V - 1.0 V (differential: mid-scale + difference); die at 30 C
+peripherals/adc/single_ended | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl cmd:sysbus.adc_SetInputVoltage_0_1.5 uart~AIN0_=__51
+peripherals/adc/differential | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl cmd:sysbus.adc_SetInputVoltage_0_2.0 cmd:sysbus.adc_SetInputVoltage_1_1.0 uart~AIN0_-_AIN1_=__68
+peripherals/adc/temperature_sensor | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl cmd:sysbus.adc_Temperature_30 uart~Temperature_=__30*C
+# CAN: each receiver against its sender on a second machine (same board)
+peripherals/can/simple_rx | 3 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl peer:peripherals/can/simple_tx@tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~Msg_ID=
+peripherals/can/multi_rx | 3 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl peer:peripherals/can/multi_tx@tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~Msg_Obj=1_ID=0x01001 uart~Msg_Obj=2_ID=0x02001 uart~Msg_Obj=3_ID=0x03001
+# I2C0 master and slave in loopback mode; software I2C to the EEPROM on PB2 / PB3
+peripherals/i2c/master_slave_loopback | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~Received:_'I' uart~Received:_'2' uart~Received:_'C'
+peripherals/i2c/slave_receive_int | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~Slave_Interrupt_Received! uart~Received:_'I'
+# SoftI2C on PB2 / PB3 (open drain) to an AT24C08A at 0x54-0x57 (four 256-byte blocks, 16-byte pages)
+peripherals/i2c/soft_i2c_atmel | 2 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~Read_:_00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f uart~Done.
+# PWM0 on PD0: 25 % and its dead-band pair; output inversion (PWM INVERT); duty stepped by the reload interrupt
+peripherals/pwm/dead_band | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl port:sysbus.gpioPortD at:0.5:sysbus.gpioPortD.pins_Clear duty:0=0.2..0.25 duty:1=0.7..0.75 pinedges:0>=20
+# the output is inverted from about 3.3 s to 6.7 s (SysCtlDelay of 5/3 s worth of loops at 16 MHz)
+peripherals/pwm/invert | 6 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl port:sysbus.gpioPortD at:4:sysbus.gpioPortD.pins_Clear duty:0=0.74..0.76 uart~Inverted
+peripherals/pwm/reload_interrupt | 2 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl port:sysbus.gpioPortD pinedges:0>=100
+# SSI0 through an SPI loopback device; TI frame format; SoftSSI on GPIO with TX wired to RX
+peripherals/ssi/spi_master | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~'s'_'p'_'i'*2
+peripherals/ssi/ti_master | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~'t'_'i'_'!'*2
+peripherals/ssi/soft_spi_master | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~'s'_'p'_'i'*2
+# system clock 20 MHz from the PLL (400 MHz / 2 / 10)
+peripherals/sysctl/system_clock_pll | 0.5 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl query:sysbus.sysctl_SystemClock=20000000
+# systick/interrupt and timer/oneshot_16bit: the handlers' flags are not volatile, so at -Os main never sees them
+# change (the same on the chip); the checks read the variables instead of waiting for main's message
+peripherals/systick/interrupt | 4.5 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl var:g_ulCounter>=4
+# 16-bit timers: one shot and periodic (1 ms); Timer1 B PWM on PE4: (50000 - 16666) / 50000
+peripherals/timer/oneshot_16bit | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl var:g_ulIntFlag=1 query:sysbus_ReadDoubleWord_0x4003000C=0
+peripherals/timer/periodic_16bit | 2 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl uart~Number_of_interrupts_=_1000
+peripherals/timer/pwm | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl port:sysbus.gpioPortE at:0.3:sysbus.gpioPortE.pins_Clear duty:4=0.66..0.67 pinedges:4>=10
+peripherals/uart/uart_polled | 1 | board:tools/stellaris/fixtures/lm3s2965-peripheral-examples.repl at:0.5:sysbus.uart0_WriteLine_"hello" uart~hello uart~@
+# the ROM examples call the on-chip driverlib ROM, which the LM3S2965 does not have; EPI (sdram) neither
+peripherals/rom/rom_direct | 1 | skip:no_ROM_driverlib_on_the_LM3S2965
+peripherals/rom/rom_mapped | 1 | skip:no_ROM_driverlib_on_the_LM3S2965

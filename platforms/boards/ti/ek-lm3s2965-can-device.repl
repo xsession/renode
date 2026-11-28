@@ -1,0 +1,27 @@
+// The CAN device board of the TI EK-LM3S2965: an LM3S2110 (the LM3S2965's peripherals less the second CAN, the
+// second UART and the hibernation module are not used here) with its LED on PF2 and the up / down buttons on PF0 /
+// PF1 (active low). Connect its can0 to the main board's can0 through a CAN hub.
+using "platforms/cpus/ti/lm3s2965.repl"
+
+flash:
+    size: 0x10000
+
+sram:
+    size: 0x4000
+
+sysctl:
+    partNumber: 0x51
+    dc0: 0x003F001F
+
+led: Miscellaneous.LED @ gpioPortF 2
+
+gpioPortF:
+    2 -> led@0
+
+up: Miscellaneous.Button @ gpioPortF 0
+    invert: true
+    -> gpioPortF@0
+
+down: Miscellaneous.Button @ gpioPortF 1
+    invert: true
+    -> gpioPortF@1
