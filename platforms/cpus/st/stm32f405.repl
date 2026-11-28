@@ -1,0 +1,58 @@
+// STM32F405xG: Cortex-M4F 168 MHz, 1 MB flash, 128 KB SRAM (SRAM1 112 KB + SRAM2 16 KB) + 64 KB CCM data RAM,
+// USB OTG FS (device), DMA requests routed by CHSEL (RM0090 tables 42/43).
+// Reference: RM0090, DS8626.
+using "./stm32f4.repl"
+
+cpu:
+    cpuType: "cortex-m4f"
+
+nvic:
+    systickFrequency: 168000000
+
+flash:
+    size: 0x100000
+
+sram:
+    size: 0x20000
+
+// SysTick and the timer clocks follow the RCC (SYSCLK from HSI/HSE/PLL, HPRE, PPRE1/PPRE2; timers run at twice
+// PCLKx when its prescaler is not 1); HSE is 8 MHz unless the board sets hseFrequency
+rcc:
+    systick: nvic
+    apb1Timers: [timer2, timer3, timer4, timer5, timer6, timer7, timer12, timer13, timer14]
+    apb2Timers: [timer1, timer8, timer9, timer10, timer11]
+
+ccm: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x10000
+
+// USB OTG FS (Synopsys DesignWare core), device mode; attach a host with
+// `usbHost: USB.Concerto_USBTestHost @ sysbus` and `usbHost Attach sysbus.usbOtgFs`, or USB/IP.
+usbOtgFs: USB.DesignWare_USB_OTG @ sysbus 0x50000000
+    IRQ -> nvic@67
+
+// Peripheral DMA requests reach the stream whose CHSEL selects them
+dmaRouter: STM32.STM32F4_DMARequestRouter
+    dma1: dma1
+    dma2: dma2
+
+// The F4 SPI has a single data register (no FIFO): one received byte is kept and an overrun loses the new one,
+// so the HAL's OVR clear (read DR, read SR) empties it after transmit-only transfers.
+spi1:
+    bufferCapacity: 1
+    DMAReceive -> dmaRouter@0
+
+spi2:
+    bufferCapacity: 1
+    DMAReceive -> dmaRouter@2
+
+spi3:
+    bufferCapacity: 1
+    DMAReceive -> dmaRouter@4
+
+sysbus:
+    init:
+        // no SVD download (the base platform fetches one from the network)
+        Tag <0x40021000, 0x40021003> "GPIOE_MODER" 0xFFFFFFFF
+        Tag <0x40021004, 0x40021007> "GPIOE_OTYPER" 0x00000008
+        Tag <0x1FFF7A10, 0x1FFF7A1B> "UID" 0x12345678
+        Tag <0x1FFF7A22, 0x1FFF7A23> "FLASH_SIZE" 0x0400
