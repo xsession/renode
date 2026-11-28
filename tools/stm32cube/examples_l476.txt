@@ -158,13 +158,13 @@ Examples_LL/SWPMI/SWPMI_Loopback_MultiSWBuffer | 2 | cmd:cpu_PerformanceInMips_1
 Examples_LL/SWPMI/SWPMI_Loopback_MultiSWBuffer_Init | 2 | cmd:cpu_PerformanceInMips_10 xfail:SWPMI_is_not_modelled at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On
 Examples_LL/SWPMI/SWPMI_Loopback_NoSWBuffer | 2 | cmd:cpu_PerformanceInMips_10 xfail:SWPMI_is_not_modelled at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On
 Examples_LL/TIM/TIM_BreakAndDeadtime | 0.05 | cmd:cpu_PerformanceInMips_10 edges:PA8>=100 edges:PA9>=100 edges:PA10>=100
-Examples_LL/TIM/TIM_DMA | 2 | cmd:cpu_PerformanceInMips_10 hit:TransferComplete_Callback !hit:TransferError_Callback
+Examples_LL/TIM/TIM_DMA | 0.5 | cmd:cpu_PerformanceInMips_10 hit:TransferComplete_Callback !hit:TransferError_Callback
 Examples_LL/TIM/TIM_InputCapture | 1 | skip:needs_a_jumper_from_TIM2_CH1_to_TIM1_CH1
 Examples_LL/TIM/TIM_OnePulse | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release hit:main
 Examples_LL/TIM/TIM_OutputCompare | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2
 Examples_LL/TIM/TIM_PWMOutput | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=20
 Examples_LL/TIM/TIM_PWMOutput_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=20
-Examples_LL/TIM/TIM_TimeBase | 2 | cmd:cpu_PerformanceInMips_10 xfail:the_TIM1_update_interrupt_on_the_shared_TIM1_UP_TIM16_vector_stalls_the_core_at_exception_entry_(not_yet_diagnosed) at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2
+Examples_LL/TIM/TIM_TimeBase | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2
 Examples_LL/USART/USART_Communication_Rx_IT | 2 | cmd:cpu_PerformanceInMips_10 at:0.3:sysbus.usart2_WriteChar_0x53 level:PA5=1
 Examples_LL/USART/USART_Communication_Rx_IT_Continuous | 2 | cmd:cpu_PerformanceInMips_10 at:0.2:sysbus.gpioPortC.userButton_PressAndRelease at:0.3:sysbus.usart2_WriteLine_"ABCDEFGHIJK" at:0.8:sysbus.usart2_WriteLine_"MNOPQRSTUVW" uart:usart2~ABCDEFGHIJK uart:usart2~MNOPQRSTUVW
 Examples_LL/USART/USART_Communication_Rx_IT_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.3:sysbus.usart2_WriteChar_0x53 level:PA5=1
@@ -189,6 +189,6 @@ Examples_MIX/PWR/PWR_STANDBY_RTC | 2 | edges:PA5>=14
 Examples_MIX/PWR/PWR_STOP1 | 2 | edges:PA5>=14
 Examples_MIX/SPI/SPI_FullDuplex_ComPolling | 1 | skip:needs_a_second_board_on_SPI
 Examples_MIX/SPI/SPI_HalfDuplex_ComPollingIT | 1 | skip:needs_a_second_board_on_SPI
-Examples_MIX/TIM/TIM_6Steps | 1 | xfail:the_TIM1_update_interrupt_on_the_shared_TIM1_UP_TIM16_vector_stalls_the_core_at_exception_entry_(not_yet_diagnosed) edges:PA8>=2 edges:PA9>=2 edges:PA10>=2
+Examples_MIX/TIM/TIM_6Steps | 0.2 | hit:TimerCommutationEvent_Callback>=20 edges:PA8>=2 edges:PA9>=2 edges:PA10>=2 edges:PA7>=2 edges:PB0>=2 edges:PB1>=2
 Examples_MIX/UART/UART_HyperTerminal_IT | 2 | edges:PA5>=6
 Examples_MIX/UART/UART_HyperTerminal_TxPolling_RxIT | 1 | uart:usart2~Enter_characters_using_keyboard
