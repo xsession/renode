@@ -1,0 +1,7 @@
+// Arduino GIGA Display Shield (ASX00039): ST7701 480x800 panel on the DSI connector, fed by the LTDC, and the GT911
+// touch controller on I2C4 (Wire1) at 0x5D with INT on PI1.
+display: Video.ST7701 @ dsi0
+    video: ltdc
+
+touch: Parts.GT911 @ i2c4 0x5D
+    -> gpioPortI@1

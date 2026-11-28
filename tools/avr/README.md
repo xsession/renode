@@ -58,6 +58,12 @@ SDIO, backplane and firmware download, SDPCM/CDC/BDC ioctls, escan and join even
 `EmulatedInternet` (DHCP, ARP, DNS, TCP/HTTP), so mbed's own LwIP runs DHCP, DNS and TCP. The Wi-Fi firmware partition
 comes from Arduino's WiFiFirmwareUpdater run once in the emulator (the runner's `wififw` item). The camera connector is
 `STM32H7_DCMI` (snapshot/continuous capture through DMA) with an `OV767x` sensor on I2C4.
+The Display Shield (`parts:giga_display`) is an `ST7701` panel on the DSI host (`STM32H7_DSIHost`: DCS and generic
+packets from the HAL, regulator/PLL/FIFO status) shown through the LTDC from the SDRAM frame buffers that DMA2D fills
+(Arduino_H7_Video with ArduinoGraphics, and Arduino_GigaDisplay_GFX); `Pixel`, `LitPixels` and `Frames` read what the
+panel shows. The `GT911` touch controller on I2C4 takes `Touch`, `TouchPoints` ("x,y;x,y") and `Release` and pulses
+INT (PI1) for Arduino_GigaDisplayTouch's interrupt mode. The LTDC model now leaves a disabled layer out of the blend
+(a disabled RGB565 layer used to cover the other one with black).
 
 BLE security: the emulated central pairs with the sketch (`CentralPair`: LE Secure Connections, Just Works, with the
 controller's P-256 / DHKey / LE Encrypt / LTK handling, `BleCrypto` f4/f5/f6/g2), then encrypts the link: an LTK request
@@ -70,7 +76,8 @@ GATT state; `Connections` lists them), e.g. the sketch as a central to two perip
 one whose receive window has closed.
 
 Not modelled yet:
-- **GIGA R1:** the Display Shield (DSI host, ST7701 panel, GT911 touch); its library needs ArduinoGraphics.
+- **GIGA R1:** LVGL and emWin on the Display Shield are untested (their libraries are not installed); the DSI
+  host has no adapted command mode or video-mode timing (the LTDC repaints on its own).
 - **UNO Q:** the Linux (QRB2210) side itself; the router answers the Monitor and Bridge RPCs from the monitor.
 - **BLE:** legacy (non-Secure-Connections) pairing and passkey entry. The Nano 33 BLE as a central to two
   peripherals: Cordio's prebuilt scheduler stops loading operations once it initiates the second link (the first link's
@@ -164,7 +171,7 @@ input, and time their signals in exact virtual time. Ready-made wiring snippets 
 |---|---|
 | Sensors | DHT11/DHT22, DS18B20 (1-Wire with ROM search), HC-SR04 / PING))), BME280/BMP280 (real trimming and compensation), MPU-6050, LSM6DSOX/LSM6DS3/LSM6DSL, BH1750, INA219, SHT31, QMC5883L, HMC5883L, VL53L0X, MAX30102, HX711, MFRC522 with a MIFARE Classic card, IR receiver (NEC), KY-040 encoder, analog modules (potentiometer, joystick, LDR, soil, MQ-2, sound, LM35, TMP36), digital modules (PIR, button, tilt, obstacle) |
 | Actuators | servo, relay/MOSFET, buzzer (note log), WS2812 strip, 28BYJ-48 + ULN2003, STEP/DIR driver (A4988, DRV8825, TMC2208), H-bridge with DC motor (L298N, L293D, TB6612FNG), PCA9685, DFPlayer Mini, 74HC595 |
-| Displays | HD44780 (parallel and PCF8574 backpack), SSD1306, ILI9341/ST7735/ST7789 (MIPI DCS), TM1637, MAX7219 |
+| Displays | HD44780 (parallel and PCF8574 backpack), SSD1306, ILI9341/ST7735/ST7789 (MIPI DCS), TM1637, MAX7219, ST7701 (MIPI DSI) with GT911 touch |
 | Helpers | `PinUART` (a UART on GPIO lines, e.g. for SoftwareSerial devices), `PartTime`, `PinWaveform` |
 
 ## Running sketches

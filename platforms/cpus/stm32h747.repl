@@ -3,5 +3,5 @@ using "platforms/cpus/stm32h7.repl"
 nvic:
     systickFrequency: 400_000_000
 
-dsi0: Memory.MappedMemory @ sysbus 0x50000000
-    size: 0x1000
+// DSI host: commands go to a panel registered on it (e.g. `display: Video.ST7701 @ dsi0`), pixels come from the LTDC
+dsi0: Video.STM32H7_DSIHost @ sysbus 0x50000000

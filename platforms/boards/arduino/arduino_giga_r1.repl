@@ -2,7 +2,8 @@
 // bootloader: start it with `cpu InitVectorTableOffset 0x08040000`. Serial is USB CDC on the OTG FS port; Serial1 is
 // USART1 on D1/D0 (PA9/PB7). The RGB LED (LEDR PI12, LEDG PJ13 = LED_BUILTIN, LEDB PE3) is active low. Modelled below:
 // the QSPI flash, the Murata 1DX (Bluetooth HCI on UART7, Wi-Fi on SDMMC1) and the camera connector (DCMI + OV767x).
-// The display connector (DSI) is not modelled.
+// The display connector (DSI host dsi0, LTDC, DMA2D, SDRAM at 0x60000000) is in the CPU repl; the GIGA Display Shield
+// (ST7701 panel and GT911 touch) is in tools/avr/examples/parts/giga_display.repl.
 
 using "platforms/cpus/stm32h747.repl"
 
