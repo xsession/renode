@@ -1,8 +1,8 @@
 // Arduino GIGA R1 WiFi: STM32H747XI, the Arduino mbed core running on the Cortex-M7. The sketch is linked after the
-// bootloader: start it with `cpu InitVectorTableOffset 0x08040000`. Serial is USB CDC on the OTG FS port (not
-// modelled yet); Serial1 is USART1 on D1/D0 (PA9/PB7). The RGB LED (LEDR PI12, LEDG PJ13 = LED_BUILTIN, LEDB PE3) is
-// active low. The Murata 1DX Wi-Fi/BLE module, the QSPI flash, the SDRAM contents and the camera/display
-// connectors are not modelled.
+// bootloader: start it with `cpu InitVectorTableOffset 0x08040000`. Serial is USB CDC on the OTG FS port; Serial1 is
+// USART1 on D1/D0 (PA9/PB7). The RGB LED (LEDR PI12, LEDG PJ13 = LED_BUILTIN, LEDB PE3) is active low. Modelled below:
+// the QSPI flash, the Murata 1DX (Bluetooth HCI on UART7, Wi-Fi on SDMMC1) and the camera connector (DCMI + OV767x).
+// The display connector (DSI) is not modelled.
 
 using "platforms/cpus/stm32h747.repl"
 
@@ -28,3 +28,37 @@ gpioPortJ:
 gpioPortE:
     3 -> led_blue@0
 
+// 16 MiB QSPI NOR flash (MX25L12833F) on QUADSPI: mbed's QSPIFBlockDevice (SFDP), the partitions WiFiFirmwareUpdater
+// and the KVStore use; contents persist across resets (`qspiflash SaveImage`, `LoadImage`)
+qspiflash_mem: Memory.MappedMemory
+    size: 0x1000000
+
+qspiflash: SPI.Macronix_MX25L @ qspi
+    underlyingMemory: qspiflash_mem
+
+// Murata 1DX (CYW4343W) Bluetooth: HCI over UART7 (TX PF7, RX PA8, RTS PF8, CTS PF9; REG_ON PA10) to the emulated
+// controller (ArduinoBLE through mbed's Cypress HCI driver; the patch download and vendor commands complete)
+ble: Parts.BleController @ sysbus
+
+bt_uart: Parts.BleUartTransport @ sysbus
+    uart: uart7
+    hci: ble
+
+// Murata 1DX Wi-Fi (CYW4343W) on SDMMC1 (CMD PD2, CLK PC12, D0-D3 PC8-PC11; WL_REG_ON PB10, WL_HOST_WAKE PI8): the
+// SDIO host model replaces the SD-card one; the chip answers mbed's WHD driver with an emulated access point and network
+sdmmc: @ none
+
+sdmmc1: SD.STM32H7_SDMMC @ sysbus 0x52007000
+    IRQ -> nvic@49
+
+wlan: Parts.Cyw4343w @ sdmmc1
+    HostWake -> gpioPortI@8
+
+// camera connector: DCMI (DMA2 stream 3 through DMAMUX request 75) and an OV7670/OV7675 on I2C4 (PH12/PB6) at 0x21;
+// frames are `dcmi` test patterns or `dcmi LoadImage` raw files
+dcmi: Video.STM32H7_DCMI @ sysbus 0x48020000
+    dmaPeripheral: dmamux1
+    dmaChannel: 75
+    -> nvic@78
+
+camera: Parts.OV767x @ i2c4 0x21

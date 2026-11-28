@@ -19,7 +19,7 @@ sensors, actuators and displays most often wired to them.
 | Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5; LSM6DS3 IMU, ATECC608A; NINA-W102 Wi-Fi (WiFiNINA, emulated network) |
 | Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC and ATECC508A on Wire; NINA-W102 Wi-Fi |
 | Arduino Nano RP2040 Connect | RP2040 | `arduino_nano_rp2040_connect.repl` (load the RP2040 boot ROM first) | USB CDC; Serial1: UART0; LSM6DSOX IMU, ATECC608A; NINA-W102 Wi-Fi |
-| Arduino GIGA R1 WiFi | STM32H747 (M7) | `arduino_giga_r1.repl` (load the `.hex`; `cpu InitVectorTableOffset 0x08040000`) | USB CDC; Serial1: USART1 |
+| Arduino GIGA R1 WiFi | STM32H747 (M7) | `arduino_giga_r1.repl` (load the `.hex`; `cpu InitVectorTableOffset 0x08040000`) | USB CDC; Serial1: USART1; QSPI flash, Wi-Fi/BLE (Murata 1DX), camera (DCMI) |
 | Arduino UNO Q | STM32U585 | `arduino_uno_q.repl` (core loader ELF + sketch `.bin-zsk.bin` at 0x08100000; drive PG13 high) | Monitor and Bridge through the emulated MPU router (`router`); Serial1: USART1; LED matrix |
 | Arduino Nano 33 BLE | nRF52840 | `arduino_nano_33_ble.repl` (sketch at 0x10000: `cpu InitVectorTableOffset 0x10000`) | USB CDC (with VBUS: `clock VbusPresent true`); Serial1: UARTE0 |
 | Arduino Nano 33 BLE Sense (rev1, rev2) | nRF52840 | `arduino_nano_33_ble_sense.repl`, `arduino_nano_33_ble_sense_rev2.repl` | as the Nano 33 BLE, plus the sensors on Wire1 (LSM9DS1 or BMI270/BMM150, HTS221 or HS3001, LPS22HB, APDS-9960) |
@@ -51,10 +51,30 @@ radio-packet level: advertising and scan responses, CONNECT_IND, link-layer ackn
 L2CAP/ATT (`AirLog` shows the packets). PDM microphones: the nRF52840 PDM and the RP2040 Connect's PIO-read
 `PdmMicrophone` hear a tone (`ToneFrequency`, `ToneAmplitude`) unless the PDM is given an input file.
 
+The GIGA R1 adds its QSPI flash (`Macronix_MX25L` on the QUADSPI, SFDP for mbed's QSPIFBlockDevice; `qspiflash
+SaveImage`/`LoadImage`), the Murata 1DX: Bluetooth through `BleUartTransport` (HCI over UART7 to `BleController`, mbed's
+Cypress driver and its patch download) and Wi-Fi through `Cyw4343w` on an SDIO host (`STM32H7_SDMMC`): the WHD driver's
+SDIO, backplane and firmware download, SDPCM/CDC/BDC ioctls, escan and join events, and Ethernet frames to
+`EmulatedInternet` (DHCP, ARP, DNS, TCP/HTTP), so mbed's own LwIP runs DHCP, DNS and TCP. The Wi-Fi firmware partition
+comes from Arduino's WiFiFirmwareUpdater run once in the emulator (the runner's `wififw` item). The camera connector is
+`STM32H7_DCMI` (snapshot/continuous capture through DMA) with an `OV767x` sensor on I2C4.
+
+BLE security: the emulated central pairs with the sketch (`CentralPair`: LE Secure Connections, Just Works, with the
+controller's P-256 / DHKey / LE Encrypt / LTK handling, `BleCrypto` f4/f5/f6/g2), then encrypts the link: an LTK request
+to the host on the HCI boards, LL_ENC_REQ and AES-CCM on air on the Nano 33 BLE (Cordio and the nRF CCM). On the
+UNO R4 WiFi every LE Encrypt is an AT round trip (about 40 ms), so ArduinoBLE is still in g2 when an immediate DHKey
+check arrives, handles it re-entrantly (main stack: 1 KiB) and computes Eb from a corrupted nonce;
+`DhKeyCheckDelayMicroseconds` (400000 in its spec) makes the central wait, as a slower phone would. Several connections run at once (each with its own handle and
+GATT state; `Connections` lists them), e.g. the sketch as a central to two peripherals (`ble_multi`).
+`BleRadioPeer` hands packets in on a clock-driven timer, so a reply lands T_IFS after the sketch's packet, and drops
+one whose receive window has closed.
+
 Not modelled yet:
-- **GIGA R1:** the Wi-Fi/BLE module, QSPI flash, display and camera connectors.
+- **GIGA R1:** the Display Shield (DSI host, ST7701 panel, GT911 touch); its library needs ArduinoGraphics.
 - **UNO Q:** the Linux (QRB2210) side itself; the router answers the Monitor and Bridge RPCs from the monitor.
-- **BLE:** security (pairing, encryption) and more than one connection at a time.
+- **BLE:** legacy (non-Secure-Connections) pairing and passkey entry. The Nano 33 BLE as a central to two
+  peripherals: Cordio's prebuilt scheduler stops loading operations once it initiates the second link (the first link's
+  connection events end too), so `ble_multi` runs on the HCI boards only.
 
 The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
 status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`) and the USBFS device controller (`RenesasRA_USBFS`, the

@@ -25,6 +25,7 @@ Options:
   adc:CH=V        analog input CH (A0 = 0) at V volts
   at:T:CMD        monitor command at time T s ('_' for spaces)
   setup:CMD       monitor command before the run
+  wififw          (GIGA R1) load the QSPI flash with the Wi-Fi firmware partition (made once by WiFiFirmwareUpdater)
   define:NAME=VAL build the sketch with -DNAME=VAL
   uartin:T:TEXT   type TEXT (and a newline) into Serial at time T; uartraw:T:TEXT without the newline
   dutyfrom:T      measure duty cycles (and edges) only from time T
@@ -270,14 +271,17 @@ def port_name(family, p):
             "stm32": "gpioPort%s" % p}.get(family, "port%s" % p)
 
 
-def sketch_path(spec):
+def sketch_path(spec, core=None):
     kind, _, name = spec.partition(":")
     if kind == "ex":
         return os.path.join(EXAMPLES, name)
     if kind == "lib":
         lib, _, ex = name.partition("/")
-        for base in (os.path.join(ARDUINO, "user", "libraries"), os.path.join(core_dir(), "libraries"),
-                     os.path.join(core_dir("megaavr"), "libraries")):
+        bases = [os.path.join(ARDUINO, "user", "libraries"), os.path.join(core_dir(), "libraries"),
+                 os.path.join(core_dir("megaavr"), "libraries")]
+        if core and core not in ("avr", "megaavr"):
+            bases.append(os.path.join(core_dir(core), "libraries"))     # the board core's own libraries
+        for base in bases:
             for d in glob.glob(os.path.join(base, "*")):
                 if os.path.basename(d).replace(" ", "_").lower() == lib.replace(" ", "_").lower():
                     p = os.path.join(d, "examples", ex)
@@ -290,7 +294,7 @@ def sketch_path(spec):
 
 
 def build(board, spec, defines=()):
-    src = sketch_path(spec)
+    src = sketch_path(spec, BOARDS[board].get("core", "avr"))
     out = os.path.join(TMP, board, spec.replace(":", "_").replace("/", "_"))
     # a build with other defines goes to its own folder
     if defines:
@@ -320,6 +324,31 @@ def build(board, spec, defines=()):
 
 def unescape(s):
     return s.replace("_", " ")
+
+
+def wifi_firmware_image(board):
+    """GIGA R1: a QSPI flash image holding the Wi-Fi firmware partition, made once by running Arduino's own
+    WiFiFirmwareUpdater in the emulator (as on a new board) and saving the flash."""
+    image = os.path.join(TMP, board, "qspiwififirmware.bin")
+    if os.path.exists(image):
+        return image, None
+    hexfile, err = build(board, "lib:STM32H747_System/WiFiFirmwareUpdater")
+    if not hexfile:
+        return None, err
+    work = os.path.join(TMP, board, "run")
+    os.makedirs(work, exist_ok=True)
+    extra = os.path.join(work, "wififw.repl")
+    open(extra, "w").write("usbhost: Concerto.Concerto_USBTestHost @ sysbus\n")
+    b = BOARDS[board]
+    lines = ['mach create "%s"' % board, "machine LoadPlatformDescription @%s" % b["repl"],
+             "machine LoadPlatformDescription @%s" % extra, "sysbus LoadHEX @%s" % hexfile] + b.get("init", []) + \
+            ["usbhost Attach sysbus.%s" % b.get("usbdev", "usb"), 'emulation RunFor "15.0"',
+             "sysbus.qspi.qspiflash SaveImage @%s" % image, "quit"]
+    script = os.path.join(work, "wififw.resc")
+    open(script, "w").write("\n".join(lines) + "\n")
+    subprocess.run([os.environ["RENODE_BIN"], "--disable-xwt", "--console", "-e", "include @" + script],
+                   capture_output=True, text=True, cwd=ROOT, timeout=900, stdin=subprocess.DEVNULL)
+    return (image, None) if os.path.exists(image) else (None, "WiFiFirmwareUpdater did not produce a flash image")
 
 
 def run(board, spec, seconds, items, pins):
@@ -369,6 +398,11 @@ def run(board, spec, seconds, items, pins):
     else:
         lines.append(("sysbus LoadELF @%s" if hexfile.endswith(".elf") else "sysbus LoadHEX @%s") % hexfile)
     lines += b.get("init", [])
+    if "wififw" in items:
+        image, err = wifi_firmware_image(board)
+        if not image:
+            return ["wifi firmware image: " + (err or "")]
+        lines.append("sysbus.qspi.qspiflash LoadImage @%s" % image)
     for u, f in zip(b["uarts"], uart_files):
         lines.append("%s CreateFileBackend @%s true" % (u, f))
     if "usbhost" in items:
