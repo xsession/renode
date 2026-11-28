@@ -1,6 +1,7 @@
 // Arduino Uno WiFi Rev2: ATmega4809 at 16 MHz. Serial is USART3 (PB4/PB5) through the SAMD11 USB bridge,
-// Serial1 USART1 on D0/D1. LED_BUILTIN (pin 25) on PD6. The u-blox NINA-W102 Wi-Fi module and the LSM6DS3 IMU
-// on SPI are not modelled.
+// Serial1 USART1 on D0/D1. LED_BUILTIN (pin 25) on PD6. The u-blox NINA-W102 is modelled as WiFiNINA sees it on SPI
+// (SS PF2, ACK PF3, inverted RESETN PA7, GPIO0 PA6) with an emulated network (`wifi` properties) and BLE through `ble`;
+// the LSM6DS3 IMU is on SPI with its chip select on PB3.
 
 using "platforms/cpus/microchip/atmega4809.repl"
 
@@ -12,3 +13,24 @@ portd:
 // BOOTEND = 2: sketches start at 0x200, behind the 512-byte bootloader section
 cpu:
     ApplicationStart: 0x200
+
+// u-blox NINA-W102 with nina-fw on SPI (WiFiNINA); spi0 slave address 8 * port + pin of its chip select (PF2)
+wifi: Parts.NinaW102 @ spi0 42
+    csPort: portf
+    csPin: 2
+    ackPort: portf
+    ackPin: 3
+    resetPort: porta
+    resetPin: 7
+    resetInverted: true
+    irqPort: porta
+    irqPin: 6
+    hci: ble
+
+// LSM6DS3 IMU on SPI, chip select PB3 (Arduino_LSM6DS3)
+imu: Parts.LSM6DS @ spi0 11
+    model: "LSM6DS3"
+
+// Bluetooth LE controller behind the module (ArduinoBLE): emulated peers to scan and connect to, an emulated central
+// that connects to the sketch (`ble CentralConnect`, `CentralRead`, `CentralWrite`, `CentralSubscribe`)
+ble: Parts.BleController @ sysbus

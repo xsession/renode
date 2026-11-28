@@ -12,9 +12,9 @@ sensors, actuators and displays most often wired to them.
 | Arduino Leonardo, Micro | ATmega32U4 | `arduino_leonardo.repl`, `arduino_micro.repl` | USB CDC (Serial1: USART1) |
 | SparkFun Pro Micro | ATmega32U4 | `sparkfun_pro_micro.repl` | USB CDC |
 | Arduino Nano Every | ATmega4809 | `arduino_nano_every.repl` | USART3 (Serial1: USART1) |
-| Arduino Uno WiFi Rev2 | ATmega4809 | `arduino_uno_wifi_rev2.repl` | USART3 (Wi-Fi module not modelled) |
+| Arduino Uno WiFi Rev2 | ATmega4809 | `arduino_uno_wifi_rev2.repl` | USART3; NINA-W102 Wi-Fi/BLE and LSM6DS3 on SPI |
 | Arduino Due | SAM3X8E | `arduino_due.repl` | UART (programming port); Serial1-3: USART0/1/3 |
-| Arduino Uno R4 WiFi | RA4M1 | `arduino_uno_r4_wifi.repl` | SCI9 (to the ESP32-S3 bridge); Serial1: SCI2 |
+| Arduino Uno R4 WiFi | RA4M1 | `arduino_uno_r4_wifi.repl` | SCI9 (to the ESP32-S3 bridge); Serial1: SCI2; ESP32-S3 Wi-Fi/BLE (AT modem on SCI1) |
 | Arduino Uno R4 Minima | RA4M1 | `arduino_uno_r4_minima.repl` | USB CDC; Serial1: SCI2 |
 | Arduino Nano 33 IoT | ATSAMD21G18A | `arduino_nano_33_iot.repl` | USB CDC; Serial1: SERCOM5; LSM6DS3 IMU, ATECC608A; NINA-W102 Wi-Fi (WiFiNINA, emulated network) |
 | Arduino MKR WiFi 1010 | ATSAMD21G18A | `arduino_mkr_wifi_1010.repl` | USB CDC; Serial1: SERCOM5; BQ24195 PMIC and ATECC508A on Wire; NINA-W102 Wi-Fi |
@@ -39,14 +39,22 @@ own libraries (Arduino_LSM9DS1, Arduino_HTS221, Arduino_LPS22HB, Arduino_APDS996
 Arduino_HS300x on rev2): `HTS221`, `BMI270` (Bosch configuration upload, ranges) and `BMM150` (trims chosen so the
 Bosch compensation returns the set field in µT) follow their properties.
 
+Wireless modules and Bluetooth: the Uno WiFi Rev2's NINA-W102 sits on the ATmega4809 SPI (with the LSM6DS3, which
+`LSM6DS` now also serves over SPI). The Uno R4 WiFi's ESP32-S3 is `EspAtModem`, the AT command set of Arduino's
+bridge firmware on SCI1 that WiFiS3 uses, with the same emulated network. ArduinoBLE works on all of them through
+`BleController`, an HCI controller behind the module (NINA: HCI over SPI; ESP32-S3: HCI over AT): it captures what the
+sketch advertises (`AdvertisedName`, `AdvertisedServices`), reports the peripherals in `Peers` when the sketch scans,
+serves `PeerGatt` when the sketch connects to one, and plays a central that connects to the sketch (`CentralConnect`,
+`CentralRead`, `CentralWrite`, `CentralSubscribe`; results in `LastRead`, `Notifications`). On the Nano 33 BLE,
+ArduinoBLE runs its own link layer (Cordio) on the nRF52840 RADIO, so `BleRadioPeer` offers the same devices at
+radio-packet level: advertising and scan responses, CONNECT_IND, link-layer acknowledgements and control PDUs,
+L2CAP/ATT (`AirLog` shows the packets). PDM microphones: the nRF52840 PDM and the RP2040 Connect's PIO-read
+`PdmMicrophone` hear a tone (`ToneFrequency`, `ToneAmplitude`) unless the PDM is given an input file.
+
 Not modelled yet:
-- **Uno R4 WiFi:** the ESP32-S3 (WiFiS3 AT modem on SCI9).
-- **Uno WiFi Rev2:** the NINA-W102 (on SPI there too; not wired yet).
-- **NINA-W102 boards:** BLE (HCI over UART, ArduinoBLE).
-- **Nano RP2040 Connect, Nano 33 BLE Sense:** the PDM microphone.
 - **GIGA R1:** the Wi-Fi/BLE module, QSPI flash, display and camera connectors.
 - **UNO Q:** the Linux (QRB2210) side itself; the router answers the Monitor and Bridge RPCs from the monitor.
-- **Nano 33 BLE:** the radio (BLE).
+- **BLE:** security (pairing, encryption) and more than one connection at a time.
 
 The SAM3X support adds a PMC model (`SAM3X_PMC`) and a register-storage block (`RegisterStorage`, with fixed
 status bits). The R4 support adds the RA 14-bit ADC (`RenesasRA_ADC14`) and the USBFS device controller (`RenesasRA_USBFS`, the

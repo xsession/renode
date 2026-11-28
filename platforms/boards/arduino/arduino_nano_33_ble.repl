@@ -22,3 +22,8 @@ lsm9ds1_mag: Sensors.LSM9DS1_Magnetic @ twi0 0x1e
 led_red: Miscellaneous.LED @ gpio0 24
 led_green: Miscellaneous.LED @ gpio0 16
 led_blue: Miscellaneous.LED @ gpio0 6
+
+// the BLE devices around the board, at radio packet level for ArduinoBLE's own link layer (Cordio): emulated peers to
+// scan and connect to, an emulated central that connects to the sketch (`ble CentralConnect`, `CentralRead`, ...)
+ble: Parts.BleRadioPeer @ sysbus
+    radio: radio

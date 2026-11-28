@@ -2,7 +2,7 @@
 // SERCOM5 on D13/D14 (PB23/PB22), Wire SERCOM2 on D11/D12 (PA08/PA09) with the BQ24195L charger at 0x6B, SPI
 // SERCOM1. LED_BUILTIN (D6) on PA20. The ATECC508A is on Wire. The NINA-W102 is modelled as WiFiNINA sees it on SERCOM4
 // SPI (SS PA14, ACK PA28, inverted RESETN PB08, GPIO0 PA27) with an emulated network (`wifi` properties; its RGB LED on NINA pins
-// 25-27 reads back with `wifi PinValue`); its BLE (HCI over UART) is not modelled.
+// 25-27 reads back with `wifi PinValue`); BLE goes to `ble`.
 
 using "platforms/cpus/microchip/atsamd21g18a.repl"
 
@@ -37,3 +37,8 @@ wifi: Parts.NinaW102 @ sercom4
     resetInverted: true
     irqPort: gpio_a
     irqPin: 27
+    hci: ble
+
+// Bluetooth LE controller behind the module (ArduinoBLE): emulated peers to scan and connect to, an emulated central
+// that connects to the sketch (`ble CentralConnect`, `CentralRead`, `CentralWrite`, `CentralSubscribe`)
+ble: Parts.BleController @ sysbus

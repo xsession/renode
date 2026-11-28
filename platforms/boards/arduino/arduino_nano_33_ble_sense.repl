@@ -1,6 +1,6 @@
 // Arduino Nano 33 BLE Sense (rev1): the Nano 33 BLE (LSM9DS1 IMU) plus the HTS221 humidity/temperature, LPS22HB
 // pressure and APDS-9960 gesture/colour sensors on the internal I2C bus (Wire1; mbed gives it TWI0 when it is the
-// first I2C in use). The MP34DT05 microphone is the nRF52840 PDM.
+// first I2C in use). The MP34DT05 microphone is the nRF52840 PDM (a tone: `pdm ToneFrequency`, `pdm ToneAmplitude`).
 using "platforms/boards/arduino/arduino_nano_33_ble.repl"
 
 hts221: Parts.HTS221 @ twi0 0x5F

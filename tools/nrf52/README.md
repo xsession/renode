@@ -19,7 +19,10 @@ Support files for the nRF52840 platform (`platforms/cpus/nordic/nrf52840.repl`) 
 | TEMP | `Nordic.NRF52840_TEMP` | `Temperature` property, 36 µs conversion |
 | QSPI + XIP flash | `Nordic.NRF52840_QSPI` | external NOR flash mapped at 0x12000000 (8 MB), read/write/erase with timing, custom instructions (RDSR, WREN, RDID ...) |
 | CCM / AAR | `Nordic.NRF52840_CCM_AAR` | Bluetooth LE AES-CCM encrypt/decrypt with MIC check, resolvable private address resolution |
-| RADIO, UARTE0/1, GPIO, GPIOTE, RTC0-2, WDT, RNG, ECB, EGU0-5, PPI, I2S, PDM, USBD | Renode's models | unchanged |
+| RADIO | Renode's `NRF52840_Radio` | STATE reads RX/TX while a packet is received/sent (link layers check it after READY), MAXLEN limits received packets only, `RxStarted` event and `AccessAddress` for packet-level peers (`Parts.BleRadioPeer`) |
+| PPI | Renode's `NRF52840_PPI` | a task triggered from emulation runs at the event's instant (a PAYLOAD capture is in TIMER0 before the interrupt handler reads it) |
+| PDM | Renode's `NRF52840_PDM` | without an input file a channel hears a tone (`ToneFrequency`, `ToneAmplitude`) |
+| UARTE0/1, GPIO, GPIOTE, RTC0-2, WDT, RNG, ECB, EGU0-5, I2S, USBD | Renode's models | unchanged |
 | NFCT, MWU, FPU, CRYPTOCELL | tags | registers read 0 |
 
 Test fixtures (for the nrfx samples, also usable in scripts): `Miscellaneous.PinRecorder` (edges and level of

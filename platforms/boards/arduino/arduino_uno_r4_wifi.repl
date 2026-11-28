@@ -1,7 +1,8 @@
 // Arduino Uno R4 WiFi: Renesas RA4M1 (R7FA4M1AB, Cortex-M4F at 48 MHz). Serial goes to the ESP32-S3 USB bridge
-// over SCI9 (P109/P110), Serial1 is SCI2 on D0/D1. LED_BUILTIN (D13) on P102. The 12x8 LED matrix, the ESP32-S3
-// (Wi-Fi/BLE) and the Qwiic connector are not modelled. Analog inputs A0-A5 are AN009, AN000, AN001, AN002,
-// AN021, AN022 of the 14-bit ADC (AVCC0 = 5 V).
+// over SCI9 (P109/P110), Serial1 is SCI2 on D0/D1. LED_BUILTIN (D13) on P102. The 12x8 LED matrix is `matrix`; the
+// ESP32-S3 is modelled as WiFiS3 and ArduinoBLE see it, an AT modem on SCI1 (Serial2) with an emulated network
+// (`wifi`) and HCI for BLE (`ble`). The Qwiic connector is not modelled. Analog inputs A0-A5 are AN009, AN000, AN001,
+// AN002, AN021, AN022 of the 14-bit ADC (AVCC0 = 5 V).
 
 using "platforms/cpus/renesas/renesas-r7fa4m1a.repl"
 
@@ -28,3 +29,12 @@ matrix: Parts.CharlieplexMatrix @ sysbus
     leds: "7,3;3,7;7,4;4,7;3,4;4,3;7,8;8,7;3,8;8,3;4,8;8,4;7,0;0,7;3,0;0,3;4,0;0,4;8,0;0,8;7,6;6,7;3,6;6,3;4,6;6,4;8,6;6,8;0,6;6,0;7,5;5,7;3,5;5,3;4,5;5,4;8,5;5,8;0,5;5,0;6,5;5,6;7,1;1,7;3,1;1,3;4,1;1,4;8,1;1,8;0,1;1,0;6,1;1,6;5,1;1,5;7,2;2,7;3,2;2,3;4,2;2,4;8,2;2,8;0,2;2,0;6,2;2,6;5,2;2,5;1,2;2,1;7,10;10,7;3,10;10,3;4,10;10,4;8,10;10,8;0,10;10,0;6,10;10,6;5,10;10,5;1,10;10,1;2,10;10,2;7,9;9,7;3,9;9,3;4,9;9,4"
     port0: port0
     port1: port2
+
+// ESP32-S3 with Arduino's bridge firmware: AT commands on SCI1 (P501/P502, Serial2) for WiFiS3 (and HCI for ArduinoBLE)
+wifi: Parts.EspAtModem @ sysbus
+    uart: sci1
+    hci: ble
+
+// Bluetooth LE controller behind the module (ArduinoBLE): emulated peers to scan and connect to, an emulated central
+// that connects to the sketch (`ble CentralConnect`, `CentralRead`, `CentralWrite`, `CentralSubscribe`)
+ble: Parts.BleController @ sysbus

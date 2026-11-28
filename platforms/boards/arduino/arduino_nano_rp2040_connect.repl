@@ -2,7 +2,8 @@
 // Serial is USB CDC; Serial1 is UART0 on GPIO0/1 (D1/D0); Wire is I2C0 on GPIO12/13 (A4/A5) with the LSM6DSOX IMU.
 // Load the RP2040 boot ROM before the sketch (see tools/rp2040/README.md). The ATECC608A is on Wire. The u-blox
 // NINA-W102 is modelled as WiFiNINA sees it on SPI1 (SS GPIO9, ACK GPIO10, RESETN GPIO3, GPIO0 GPIO2) with an emulated network
-// (`wifi` properties); its BLE and the PDM microphone are not modelled.
+// (`wifi` properties); the MP34DT06 PDM microphone on GPIO22 (DATA, read by the PDM
+// library's PIO program) plays a tone (`mic ToneFrequency`, `mic ToneAmplitude`); BLE goes to `ble`.
 
 using "platforms/cpus/raspberrypi/rp2040.repl"
 
@@ -34,3 +35,13 @@ wifi: Parts.NinaW102 @ spi1
     resetPin: 3
     irqPort: io_bank0
     irqPin: 2
+    hci: ble
+
+// MP34DT06 PDM microphone: DATA on GPIO22 (CLK on GPIO23 from the PIO)
+mic: Parts.PdmMicrophone @ sysbus
+    gpio: io_bank0
+    dataPin: 22
+
+// Bluetooth LE controller behind the module (ArduinoBLE): emulated peers to scan and connect to, an emulated central
+// that connects to the sketch (`ble CentralConnect`, `CentralRead`, `CentralWrite`, `CentralSubscribe`)
+ble: Parts.BleController @ sysbus
