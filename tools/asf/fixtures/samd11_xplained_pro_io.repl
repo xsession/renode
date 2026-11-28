@@ -1,0 +1,10 @@
+// The SAMD11 Xplained Pro's LED0 (PA16, active low) and SW0 (PA14, active low) on the SAMD10 platform, for the
+// SAMD11 Xplained Pro examples built for the SAMD10.
+proLed0: Miscellaneous.LED @ port 16
+
+proSw0: Miscellaneous.Button @ port 14
+    invert: true
+    -> port@14
+
+port:
+    16 -> proLed0@0

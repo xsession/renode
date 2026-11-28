@@ -18,6 +18,11 @@ Checks, all must hold:
   edges:PATH>=N         the LED changed state at least N times
   pinedges:PIN>=N       pin PIN of the port (spec: "port sysbus.gpio") changed at least N times
   duty:PIN=LO..HI       the fraction of time pin PIN was high since its first edge
+  var:SYM[+OFF][/SIZE]OP VALUE
+                        a global of the program at the end (from the ELF symbols; SIZE 1, 2 or 4 bytes,
+                        default 4): OP is =, !=, >= or <=; =LO..HI is a range. e.g. var:transfer_is_done/1=1
+  query:PATH OP VALUE   a number a monitor command prints at the end (_ is a space), e.g.
+                        query:sysbus.sercom0.oled_LitPixels>=4000
 Setup:
   cmd:CMD               a monitor command before the start (_ is a space)
   at:T:CMD              a monitor command at T seconds
@@ -56,7 +61,7 @@ def parse(spec):
     return config, tests
 
 
-def build(config, name):
+def build(config, name, checks=None):
     out = os.path.join(OUT, config["sdk-board"], name.replace("/", "_"))
     extra = []
     if name.startswith("tests/"):
@@ -76,7 +81,7 @@ def run(config, name, seconds, checks):
     skip = [c for c in checks if c.startswith("skip:")]
     if skip:
         return None, skip[0][5:].replace("_", " ")
-    elf, error = build(config, name)
+    elf, error = build(config, name, checks)
     if not elf:
         return False, "build failed: " + error
     work = tempfile.mkdtemp(prefix="mcux", dir=os.environ.get("TMPDIR"))
@@ -111,6 +116,18 @@ def run(config, name, seconds, checks):
     lines += ["sysbus.%s State" % led for led in leds]
     queries = [(c.split(":")[0], int(re.split(r"[=>]", c.split(":", 1)[1])[0])) for c in checks if c.startswith(("duty:", "pinedges:"))]
     lines += ["%s.pins %s %d" % (port, "Duty" if kind == "duty" else "Edges", pin) for kind, pin in queries]
+    variables = [c for c in checks if c.startswith(("var:", "query:"))]
+    if variables:
+        symbols = elf_symbols(elf)
+        for c in variables:
+            if c.startswith("query:"):
+                lines.append(parse_var(c)[0].replace("_", " "))
+                continue
+            name, offset, size, _, _ = parse_var(c)
+            if name not in symbols:
+                return False, "no symbol %s" % name
+            command = {1: "ReadByte", 2: "ReadWord", 4: "ReadDoubleWord"}[size]
+            lines.append("sysbus %s 0x%X" % (command, symbols[name] + offset))
     lines.append("quit")
     resc = os.path.join(work, "run.resc")
     open(resc, "w").write("\n".join(lines) + "\n")
@@ -140,7 +157,8 @@ def run(config, name, seconds, checks):
                 fails.append("console has '%s' %d times" % (text, console.count(text)))
         elif c.startswith(("duty:", "pinedges:")):
             # the recorder queries run last: their answers are the last numeric lines, in order
-            numbers = re.findall(r"^(0x[0-9A-Fa-f]+|-?[0-9]+(?:[.,][0-9]+)?(?:E-?[0-9]+)?)\s*$", out, re.M)[-len(queries):] if queries else []
+            numbers = re.findall(r"^(0x[0-9A-Fa-f]+|-?[0-9]+(?:[.,][0-9]+)?(?:E-?[0-9]+)?)\s*$", out, re.M)
+            numbers = numbers[-(len(queries) + len(variables)):][:len(queries)] if queries else []
             index = queries.index((c.split(":")[0], int(re.split(r"[=>]", c.split(":", 1)[1])[0])))
             got = None
             if len(numbers) == len(queries):
@@ -153,6 +171,14 @@ def run(config, name, seconds, checks):
             else:
                 if got is None or got < int(c.split(">=")[1]):
                     fails.append("pin %s edges %s" % (c[9:].split(">")[0], got))
+        elif c.startswith(("var:", "query:")):
+            # the variable reads run last
+            numbers = re.findall(r"^(0x[0-9A-Fa-f]+|-?[0-9]+)\s*$", out, re.M)[-len(variables):]
+            name, offset, size, op, want = parse_var(c)
+            got = int(numbers[variables.index(c)], 0) if len(numbers) == len(variables) else None
+            if got is None or not compare(got, op, want):
+                fails.append("%s is %s" % (c[4:].split("=")[0].split("<")[0].split(">")[0].split("!")[0],
+                                           "?" if got is None else hex(got)))
         elif c.startswith("led:"):
             led, want = c[4:].split("=")
             # the State queries run before the recorder ones: their answers are the last True/False lines
@@ -169,6 +195,37 @@ def run(config, name, seconds, checks):
     if fails:
         return False, "; ".join(fails) + "  [" + summary + "]  (" + work + ")"
     return True, summary
+
+
+def parse_var(check):
+    """var:SYM[+OFF][/SIZE]OP VALUE -> (symbol, offset, size, op, value or (lo, hi))."""
+    if check.startswith("query:"):
+        m = re.match(r"query:(.+?)(=|!=|>=|<=)([^=<>!]+)$", check)
+        value = m.group(3)
+        want = tuple(int(x, 0) for x in value.split("..")) if ".." in value else int(value, 0)
+        return m.group(1), 0, 4, m.group(2), want
+    m = re.match(r"var:([A-Za-z_][A-Za-z0-9_.]*)(?:\+(\w+))?(?:/([124]))?(=|!=|>=|<=)(.+)$", check)
+    if not m:
+        raise ValueError("bad check " + check)
+    value = m.group(5)
+    want = tuple(int(x, 0) for x in value.split("..")) if ".." in value else int(value, 0)
+    return m.group(1), int(m.group(2) or "0", 0), int(m.group(3) or "4"), m.group(4), want
+
+
+def compare(got, op, want):
+    if isinstance(want, tuple):
+        return want[0] <= got <= want[1]
+    return {"=": got == want, "!=": got != want, ">=": got >= want, "<=": got <= want}[op]
+
+
+def elf_symbols(elf):
+    nm = os.path.join(GCC, "bin", "arm-none-eabi-nm")
+    symbols = {}
+    for line in subprocess.run([nm, elf], capture_output=True, text=True).stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 3:
+            symbols[parts[2]] = int(parts[0], 16)
+    return symbols
 
 
 def main():

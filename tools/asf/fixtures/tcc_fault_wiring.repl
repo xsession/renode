@@ -1,0 +1,3 @@
+// tcc_features_example, TCC_MODE_FAULT: the test pin PA07 is wired to the fault input PA02 (EXTINT2)
+port:
+    7 -> port@2

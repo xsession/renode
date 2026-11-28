@@ -1,0 +1,3 @@
+// stands in for the second board of the I2C master quick starts (CONF_I2C_MASTER_MODULE SERCOM2, slave 0x12):
+// it keeps what is written and plays it back on reads
+i2cSlave: Mocks.I2CBufferDevice @ sercom2 0x12

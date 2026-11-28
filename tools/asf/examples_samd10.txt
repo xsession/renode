@@ -1,0 +1,121 @@
+# ASF3 examples on the SAMD10 Xplained Mini (ATSAMD10D14AM) in Renode; see run_asf_examples.py.
+# The SAMD11 Xplained Pro examples are built for the SAMD10 (same peripherals, no USB); their board header
+# puts LED0 on PA16 and SW0 on PA14 (fixtures/samd11_xplained_pro_io.repl).
+part samd10d14am
+board platforms/boards/microchip/samd10_xplained_mini.repl
+uart sysbus.sercom2
+port sysbus.port
+
+# blinks LED0 (3 x 1 s, 20 x 100 ms), then LED0 follows SW0 through the EIC; TC1 overflows print every 800th
+sam0/applications/getting-started/samd10d14a_samd10_xplained_mini | 9 | at:6:sysbus.port.sw0_Press at:7:sysbus.port.sw0_Release uart~--_Getting_Started_Example_-- uart~The_output_is_triggered_by_TC_counter edges:port.led0>=25 led:port.led0=false
+# SysTick at 1 Hz toggles LED0
+sam0/applications/led_toggle/samd10_xplained_mini | 5 | edges:port.led0>=4
+sam0/drivers/sercom/usart/quick_start/samd11_xplained_pro | 1 | at:0.3:sysbus.sercom2_WriteChar_0x41 uart~A
+
+# --- SAMD11 Xplained Pro examples, built for the SAMD10 (LED0 PA16 active low, SW0 PA14) ---
+# display and sensor components on EXT1
+common2/components/display/ssd1306/example/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/ssd1306_ext1.repl query:sysbus.sercom0.oled_LitPixels=4096
+common2/services/gfx_mono/example_sysfont/samd11_xplained_pro | 3 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/ssd1306_ext1.repl query:sysbus.sercom0.oled_LitPixels>=200
+sam0/components/sensor/at30tse75x/quick_start/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/at30tse75x_ext1.repl var:temp_res+4=0x40390000..0x40392000
+# delay service: 5 x 1 s toggles of LED0
+common2/services/delay/example/samd11_xplained_pro | 3 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=3
+# applications
+# the shipped variant (ADC_NO_DMAC_MEM_MEM_USART) enables RESRDY before adc_enable(), which clears every ADC
+# interrupt enable: it never gets a sample, on the chip as here
+sam0/applications/dmac_cpu_usage_demo/samd11_xplained_pro | 3 | skip:adc_enable()_clears_the_interrupt_the_demo_enabled_before
+sam0/applications/i2c_slave_bootloader/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus.port.proSw0_Press at:0.3:sysbus.sercom1_MasterWrite_0x15_"00_00_00_40" at:0.5:sysbus.sercom1_MasterWrite_0x15_"00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13_14_15_16_17_18_19_1a_1b_1c_1d_1e_1f_20_21_22_23_24_25_26_27_28_29_2a_2b_2c_2d_2e_2f_30_31_32_33_34_35_36_37_38_39_3a_3b_3c_3d_3e_3f" at:0.8:sysbus.sercom1_MasterRead_0x15_1 query:sysbus_ReadDoubleWord_0x2000=0x03020100 query:sysbus_ReadDoubleWord_0x203C=0x3F3E3D3C log~External_master_read
+sam0/applications/led_toggle/samd11_xplained_pro | 4 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=3
+sam0/applications/sercom_usart_spi_i2c_slave_demo/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.sercom0_MasterTransfer_"53_50_49_2d_44_41_54_41_2d_30_31_32_33_34_35_36_37_38_39_21" at:1.0:sysbus.sercom1_MasterWrite_0x12_"49_32_43_2d_44_41_54_41_2d_30_31_32_33_34_35_36_37_38_39_21" uart~SPI-DATA-0123456789! uart~I2C-DATA-0123456789!
+sam0/applications/sleepwalking_adc/samd11_xplained_pro | 3 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus.port_SetPinVoltage_6_0.9 at:1.5:sysbus.port_SetPinVoltage_6_0.1 var:low_voltage/1=1 edges:port.proLed0>=2
+# TCC_MODE_CIRCULAR_BUFFER: WO0 on PA04, period 0x100, CC0 swapping 0x80 / 0xC0 with its buffer (62.5 % mean)
+sam0/applications/tcc_features_example/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl pinedges:4>=100 duty:4=0.6..0.65
+# AC: AIN0 (PA04) against VDD x 32/64; LED0 shows 'negative above positive'
+sam0/drivers/ac/quick_start/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl at:1:sysbus.port_SetPinVoltage_4_3.0 edges:port.proLed0>=1 led:port.proLed0=false
+sam0/drivers/ac/quick_start_callback/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus.port_SetPinVoltage_4_3.0 var:callback_status/1=1
+# ADC: AIN0 (PA02) 0.5 V against INT1V, 12 bit; AIN6 (PA14) 1.0 V with DIV2 against VDD/2 (128 samples);
+# free-running AIN4 (PA06) to the DAC by DMA (10 bit both)
+sam0/drivers/adc/quick_start/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus.port_SetPinVoltage_2_0.5 query:sysbus_ReadWord_0x4200201A=2044..2052
+sam0/drivers/adc/quick_start_callback/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus.port_SetPinVoltage_14_1.0 var:adc_read_done/1=1 var:adc_result_buffer+254/2=1236..1246
+sam0/drivers/adc/quick_start_dma/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus.port_SetPinVoltage_6_1.0 query:sysbus_ReadWord_0x42002808=306..314
+sam0/drivers/bod/quick_start/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadDoubleWord_0x40000834>=2
+sam0/drivers/dac/quick_start/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadByte_0x42002800=2 query:sysbus_ReadWord_0x42002808<=0x3FE
+sam0/drivers/dac/quick_start_callback/samd11_xplained_pro | 3 | repl:fixtures/samd11_xplained_pro_io.repl var:transfer_is_done/1=1
+sam0/drivers/dma/quick_start/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl var:transfer_is_done/1=1 var:destination_memory+9/1=9
+sam0/drivers/events/quick_start/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadDoubleWord_0x42000418>=0x100
+sam0/drivers/events/quick_start_interrupt_hook/samd11_xplained_pro | 4 | repl:fixtures/samd11_xplained_pro_io.repl var:event_count>=6 edges:port.proLed0>=6
+# NVM: the quick start writes row 100, which a 16 KB part does not have (the driver refuses); PARAM checked
+sam0/drivers/nvm/quick_start_basic/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadDoubleWord_0x41004008=0x30100
+sam0/drivers/pac/quick_start/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.port.proSw0_Press edges:port.proLed0>=1
+sam0/drivers/port/quick_start/samd11_xplained_pro | 1.5 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.port.proSw0_Press at:1.0:sysbus.port.proSw0_Release edges:port.proLed0>=2
+# RTC (1.024 kHz from OSCULP32K / 32): calendar alarm 5 s after 2012-12-31 23:59:59, then every 5 s; count mode
+sam0/drivers/rtc/quick_start_calendar/samd11_xplained_pro | 6.5 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=1
+sam0/drivers/rtc/quick_start_calendar_callback/samd11_xplained_pro | 11 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=2
+sam0/drivers/rtc/quick_start_count/samd11_xplained_pro | 5 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=2
+sam0/drivers/rtc/quick_start_count_callback/samd11_xplained_pro | 5 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=2
+# I2C master (SERCOM2) against a buffer device at 0x12 (the callback example writes the reversed buffer, then
+# reads it back); I2C slave (SERCOM2, 0x12) with a scripted master
+sam0/drivers/sercom/i2c/quick_start_master/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/i2c_buffer_sercom2.repl var:read_buffer+9/1=9
+sam0/drivers/sercom/i2c/quick_start_master_callback/samd11_xplained_pro | 1.5 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/i2c_buffer_sercom2.repl at:0.5:sysbus.port.proSw0_Press at:0.6:sysbus.port.proSw0_Release var:rd_buffer/1=7 var:rd_buffer+7/1=0
+sam0/drivers/sercom/i2c/quick_start_master_dma/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/i2c_buffer_sercom2.repl var:transfer_is_done/1=1
+sam0/drivers/sercom/i2c/quick_start_slave/samd11_xplained_pro | 1.5 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.sercom2_MasterWrite_0x12_"90_91_92_93_94_95_96_97_98_99" at:1.0:sysbus.sercom2_MasterRead_0x12_10 var:read_buffer+9/1=0x99 log~External_master_read:_00_01_02_03_04_05_06_07_08_09
+sam0/drivers/sercom/i2c/quick_start_slave_callback/samd11_xplained_pro | 1.5 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.sercom2_MasterWrite_0x12_"90_91_92_93_94_95_96_97_98_99" at:1.0:sysbus.sercom2_MasterRead_0x12_10 var:read_buffer+9/1=0x99 log~External_master_read:_00_01_02_03_04_05_06_07_08_09
+sam0/drivers/sercom/i2c/quick_start_slave_dma/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.sercom2_MasterWrite_0x12_"90_91_92_93_94_95_96_97_98_99" var:read_buffer+9/1=0x99
+# SPI master (EXT1, SERCOM0) into a loopback device; SPI slave with a scripted master
+sam0/drivers/sercom/spi/quick_start_master/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/spi_loopback_sercom0.repl at:0.5:sysbus.port.proSw0_Press led:port.proLed0=false
+sam0/drivers/sercom/spi/quick_start_master_callback/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/spi_loopback_sercom0.repl at:0.5:sysbus.port.proSw0_Press var:rd_buffer+19/1=0x13
+sam0/drivers/sercom/spi/quick_start_slave/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.sercom0_MasterTransfer_"00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13" var:buffer_rx+19/1=0x13 edges:port.proLed0>=1
+sam0/drivers/sercom/spi/quick_start_slave_callback/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl at:0.5:sysbus.sercom0_MasterTransfer_"00_01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10_11_12_13" var:buffer_rx+19/1=0x13 edges:port.proLed0>=1
+sam0/drivers/sercom/spi_master_vec/quick_start_basic/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl repl:fixtures/spi_loopback_sercom0.repl var:rx_buffer_1/1=1 var:rx_buffer_2/1=4 var:rx_buffer_2+1/1=5
+# USART on the EDBG port (SERCOM2): echo, callbacks (5 characters), DMA (8 characters)
+sam0/drivers/sercom/usart/quick_start/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl at:0.3:sysbus.sercom2_WriteChar_0x41 uart~Hello_World! uart~A
+sam0/drivers/sercom/usart/quick_start_callback/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl at:0.3:sysbus.sercom2_WriteLine_"abcd" uart~abcd edges:port.proLed0>=1
+sam0/drivers/sercom/usart/quick_start_dma/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl at:0.3:sysbus.sercom2_WriteLine_"1234567" uart~1234567
+# clocks (the GCLK quick start runs without system_init: OSC8M is still 1 MHz, / 128), interrupts, pin multiplexer
+sam0/drivers/system/clock/quick_start_clock/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadDoubleWord_0x4000080C>=0x10
+sam0/drivers/system/clock/quick_start_gclk/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus.gclk_ChannelFrequency_18=7812
+sam0/drivers/system/interrupt/quick_start/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadDoubleWord_0xE000E100=0x8
+sam0/drivers/system/pinmux/quick_start/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl query:sysbus_ReadByte_0x4100444A=0x6
+# TC1: 25 % PWM on PA16 (WO0); duty stepping; DMA by MC0 triggers; 8-bit timer toggling LED0
+sam0/drivers/tc/quick_start/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl pinedges:16>=10 duty:16=0.23..0.27
+sam0/drivers/tc/quick_start_callback/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl pinedges:16>=10
+sam0/drivers/tc/quick_start_dma/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl var:transfer_is_done/1=1
+sam0/drivers/tc/quick_start_timer/samd11_xplained_pro | 4 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=3
+sam0/drivers/tcc/quick_start_timer/samd11_xplained_pro | 5 | repl:fixtures/samd11_xplained_pro_io.repl edges:port.proLed0>=5
+# WDT: 2048 cycles without a clear reset the chip (LED0 off after the WDT reset); early warning
+sam0/drivers/wdt/quick_start/samd11_xplained_pro | 5 | repl:fixtures/samd11_xplained_pro_io.repl log~Time-out:_reset led:port.proLed0=true
+sam0/drivers/wdt/quick_start_callback/samd11_xplained_pro | 6 | repl:fixtures/samd11_xplained_pro_io.repl log~Time-out:_reset edges:port.proLed0>=2
+# EEPROM emulator: the user row's EEPROM fuse set to 1 KB first; a blank EEPROM reads 0xFF, so LED0 = !0xFF = low
+sam0/services/eeprom/emulator/main_array/quick_start/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl cmd:sysbus_WriteDoubleWord_0x804000_0xD8E0C7C7 led:port.proLed0=false
+
+# --- tcc_features_example variants (conf_example.h selects one TCC_MODE_*) ---
+# one-shot: WO6 (PA16, inverted) low for one cycle of 31250 x 256 clocks after SW0
+sam0/applications/tcc_features_example/samd11_xplained_pro | 3 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_ONESHOT at:0.3:sysbus.port.proSw0_Press at:0.4:sysbus.port.proSw0_Release pinedges:16>=2
+# pattern generator: PATTB steps WO0-3 (PA04-PA07) through a stepper pattern at every MC0
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_PATTERN_GENERATION pinedges:4>=10 pinedges:5>=10 pinedges:6>=10 pinedges:7>=10
+# output matrix and dead time (period 0x100, CC 0x7F): WO0 and WO1 (inverted) about 50 %; pair 2: WO2 low side
+# (0x100 - 0x7F - DTLS 0x40) / 0x100, WO6 high side (0x7F - DTHS 0x10) / 0x100
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.2 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_OTMX_DTI duty:4=0.48..0.52 duty:5=0.48..0.52 duty:6=0.24..0.26 duty:16=0.42..0.43
+# swap: pair 0 (period 0x3FF, CC0 0x80) with dead times DTLS 0x20, DTHS 0x60: WO0 low side (0x400 - 0xA0) / 0x400,
+# WO4 (PA22) high side (0x80 - 0x60) / 0x400; SW0 swaps them
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.2 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_SWAP duty:4=0.82..0.85 duty:22=0.028..0.034
+sam0/applications/tcc_features_example/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_SWAP at:0.02:sysbus.port.proSw0_Press at:0.04:sysbus.port.proSw0_Release duty:4=0.03..0.08 duty:22=0.78..0.85
+# RAMP2: CC0 (70 %) drives WO0 in cycle A, CC1 (30 %) WO1 in cycle B; RAMP2A: CC0 for WO0 in A and WO1 in B
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_RAMP2 duty:4=0.34..0.36 duty:5=0.14..0.16
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.5 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_RAMP2A duty:4=0.34..0.36 duty:5=0.34..0.36
+# dual slope, CC0 = PER / 2
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.2 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_DUAL_SLOPE pinedges:4>=100 duty:4=0.49..0.51
+# dithering (DITH5): PER 0x3FF = 31 + 31/32 clocks, so the PWM runs about 32 x faster than without (edges counted;
+# at a 4 us period the emulated edge latency, about 1.5 us, makes a duty measurement meaningless)
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.01 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_DITHERING pinedges:4>=3000
+# recoverable fault A (SW halt) from PA02 (wired to the test pin PA07) through EIC and EVSYS: SW0 drives PA07 low
+sam0/applications/tcc_features_example/samd11_xplained_pro | 2 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_FAULT repl:fixtures/tcc_fault_wiring.repl at:0.3:sysbus.port.proSw0_Press at:0.4:sysbus.port.proSw0_Release log~Recoverable_fault_A_active log~Recoverable_fault_A_released pinedges:4>=100
+# pulse width and period capture (EV1 PWP) of a signal on PA07 (EXTINT7): 10 ms high every 40 ms, counted at 48 MHz
+sam0/applications/tcc_features_example/samd11_xplained_pro | 0.6 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_CAPTURE at:0.30:sysbus.port_OnGPIO_7_true at:0.31:sysbus.port_OnGPIO_7_false at:0.34:sysbus.port_OnGPIO_7_true at:0.35:sysbus.port_OnGPIO_7_false at:0.38:sysbus.port_OnGPIO_7_true at:0.39:sysbus.port_OnGPIO_7_false at:0.42:sysbus.port_OnGPIO_7_true at:0.43:sysbus.port_OnGPIO_7_false uart~period= var:period=1900000..1925000 var:pulse_width=475000..482000
+# counter: LED0 toggles on OVF and MC0-3 (5 per 2000 x 1024 clocks)
+sam0/applications/tcc_features_example/samd11_xplained_pro | 1 | repl:fixtures/samd11_xplained_pro_io.repl define:sam0/applications/tcc_features_example/samd11_xplained_pro/conf_example.h:TCC_MODE_CIRCULAR_BUFFER:TCC_MODE_COUNTER edges:port.proLed0>=10
+
+# --- our test programs (tools/asf/tests) ---
+# DMAC CRC: CRC-32 / CRC-16 CCITT of "123456789" by I/O, CRC-32 of a DMA channel's beats
+tests/samd10_dma_crc | 0.5 | var:crc32_io=0xCBF43926 var:crc16_io=0x29B1 var:crc32_dma=0xCBF43926 var:copied=1
+# PTC: Y line 2 untouched, touched (4 samples of 300 / 500 counts), window comparator above the midpoint
+tests/samd10_ptc | 1 | at:0.2:sysbus.ptc_Touch_2 var:measured=3 var:untouched=1200 var:touched=2000 var:wco=1

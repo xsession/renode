@@ -1,0 +1,12 @@
+// Microchip SAMD10 Xplained Mini (ATSAMD10D14AM): LED0 on PA09 (active high), SW0 on PA25 (active low, pull-up
+// in the firmware), the mEDBG virtual COM port on SERCOM2 (PA10 TX, PA11 RX), no crystals.
+using "platforms/cpus/microchip/atsamd10d14am.repl"
+
+led0: Miscellaneous.LED @ port 9
+
+sw0: Miscellaneous.Button @ port 25
+    invert: true
+    -> port@25
+
+port:
+    9 -> led0@0

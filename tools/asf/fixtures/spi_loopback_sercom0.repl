@@ -1,0 +1,2 @@
+// stands in for the SPI slave board of the SPI master quick starts (EXT1 SPI = SERCOM0): it answers each byte with itself
+spiSlave: Mocks.SPILoopbackDevice @ sercom0 0

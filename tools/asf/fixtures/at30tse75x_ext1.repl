@@ -1,0 +1,2 @@
+// the AT30TSE75x temperature sensor (LM75 compatible) on EXT1 I2C (SERCOM1), address 0x4F, at 25 C
+tempSensor: Sensors.LM75B @ sercom1 0x4F

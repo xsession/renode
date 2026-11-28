@@ -1,0 +1,5 @@
+// OLED1 Xplained Pro on EXT1: SSD1306 on SPI (SERCOM0), D/C on EXT1 pin 5 (PA04)
+oled: Parts.SSD1306 @ sercom0 0
+
+port:
+    4 -> oled@0

@@ -1,0 +1,184 @@
+// Microchip ATSAMD10D14AM (DS40001707): Cortex-M0+ up to 48 MHz, 16 KB flash, 4 KB SRAM, 24-pin QFN.
+// Clock system (SYSCTRL oscillators, six GCLK generators, PM), NVMCTRL, PORT (one 32-pin group, also on the
+// IOBUS), EIC, EVSYS, DMAC, three SERCOMs (USART / SPI / I2C, chosen by the firmware), TC1, TC2, TCC0, ADC, DAC,
+// AC, RTC, WDT, DSU. Models: Peripherals/SAMD1x. The SAMD11D14AM is the same chip with USB (not modelled).
+//
+// Peripheral outputs reach pins through the PORT: input 32 (1 + f) + pin is function f (A = 0 ... H = 7) of
+// that pin, so a pin follows its timer while PINCFG.PMUXEN is set and PMUX selects f.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+    // 1 MHz at reset (OSC8M / 8); GCLK follows the CPU clock
+    PerformanceInMips: 1
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 1000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x4000
+
+// NVM calibration and auxiliary space: user row 0x00804000, software calibration 0x00806020, serial number
+nvm_aux: Memory.MappedMemory @ sysbus 0x00800000
+    size: 0xC000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x1000
+
+pac0: Miscellaneous.SAMD1x_PAC @ sysbus 0x40000000
+
+sysctrl: Miscellaneous.SAMD1x_SYSCTRL @ sysbus 0x40000800
+    IRQ -> nvic@1
+
+gclk: Miscellaneous.SAMD1x_GCLK @ sysbus 0x40000C00
+    sysctrl: sysctrl
+    nvic: nvic
+    cpu: cpu
+
+pm: Miscellaneous.SAMD1x_PM @ sysbus 0x40000400
+    gclk: gclk
+    IRQ -> nvic@0
+
+wdt: Miscellaneous.SAMD1x_WDT @ sysbus 0x40001000
+    gclk: gclk
+    pm: pm
+    IRQ -> nvic@2
+
+evsys: Miscellaneous.SAMD1x_EVSYS @ sysbus 0x42000400
+    IRQ -> nvic@8
+
+rtc: Miscellaneous.SAMD1x_RTC @ sysbus 0x40001400
+    gclk: gclk
+    evsys: evsys
+    IRQ -> nvic@3
+
+port: Miscellaneous.SAMD1x_PORT @ { sysbus 0x41004400; sysbus 0x60000000 }
+
+eic: Miscellaneous.SAMD1x_EIC @ sysbus 0x40001800
+    port: port
+    evsys: evsys
+    IRQ -> nvic@4
+
+pac1: Miscellaneous.SAMD1x_PAC @ sysbus 0x41000000
+
+dsu: Miscellaneous.SAMD1x_DSU @ sysbus 0x41002000
+    deviceId: 0x10020100
+
+nvmctrl: Miscellaneous.SAMD1x_NVMCTRL @ sysbus 0x41004000
+    flash: flash
+    auxiliary: nvm_aux
+    IRQ -> nvic@5
+
+dmac: Miscellaneous.SAMD1x_DMAC @ sysbus 0x41004800
+    evsys: evsys
+    IRQ -> nvic@6
+
+pac2: Miscellaneous.SAMD1x_PAC @ sysbus 0x42000000
+
+sercom0: Miscellaneous.SAMD1x_SERCOM @ sysbus 0x42000800
+    gclk: gclk
+    coreClock: 14
+    dmac: dmac
+    rxTrigger: 1
+    txTrigger: 2
+    IRQ -> nvic@9
+
+sercom1: Miscellaneous.SAMD1x_SERCOM @ sysbus 0x42000C00
+    gclk: gclk
+    coreClock: 15
+    dmac: dmac
+    rxTrigger: 3
+    txTrigger: 4
+    IRQ -> nvic@10
+
+sercom2: Miscellaneous.SAMD1x_SERCOM @ sysbus 0x42001000
+    gclk: gclk
+    coreClock: 16
+    dmac: dmac
+    rxTrigger: 5
+    txTrigger: 6
+    IRQ -> nvic@11
+
+// WO0-7 on their pins: function E = 160 + pin, F = 192 + pin
+tcc0: Miscellaneous.SAMD1x_TCC @ sysbus 0x42001400
+    gclk: gclk
+    clockChannel: 17
+    evsys: evsys
+    eventGenerator: 24
+    eventUser: 4
+    dmac: dmac
+    dmaTrigger: 7
+    IRQ -> nvic@12
+    0 -> port@196 | port@206
+    1 -> port@197 | port@207
+    2 -> port@198 | port@202 | port@222 | port@168 | port@184
+    3 -> port@199 | port@203 | port@223 | port@169 | port@185
+    4 -> port@214 | port@216 | port@200
+    5 -> port@215 | port@217 | port@201
+    6 -> port@208
+    7 -> port@209
+
+tc1: Miscellaneous.SAMD1x_TC @ sysbus 0x42001800
+    gclk: gclk
+    clockChannel: 18
+    evsys: evsys
+    eventGenerator: 31
+    eventUser: 10
+    dmac: dmac
+    dmaTrigger: 12
+    IRQ -> nvic@13
+    0 -> port@164 | port@174 | port@176 | port@182
+    1 -> port@165 | port@175 | port@177 | port@183
+
+tc2: Miscellaneous.SAMD1x_TC @ sysbus 0x42001C00
+    gclk: gclk
+    clockChannel: 18
+    evsys: evsys
+    eventGenerator: 34
+    eventUser: 11
+    dmac: dmac
+    dmaTrigger: 15
+    IRQ -> nvic@14
+    0 -> port@166 | port@170 | port@190
+    1 -> port@167 | port@171 | port@191
+
+adc: Miscellaneous.SAMD1x_ADC @ sysbus 0x42002000
+    port: port
+    gclk: gclk
+    clockChannel: 19
+    evsys: evsys
+    dmac: dmac
+    dmaTrigger: 18
+    IRQ -> nvic@15
+
+dac: Miscellaneous.SAMD1x_DAC @ sysbus 0x42002800
+    port: port
+    evsys: evsys
+    dmac: dmac
+    dmaTrigger: 19
+    adc: adc
+    IRQ -> nvic@17
+
+// CMP0 / CMP1 on function G (224 + pin)
+ac: Miscellaneous.SAMD1x_AC @ sysbus 0x42002400
+    port: port
+    evsys: evsys
+    dac: dac
+    IRQ -> nvic@16
+    0 -> port@238 | port@234
+    1 -> port@239 | port@235
+
+// PTC (touch controller): registers after Adafruit FreeTouch's map; 'sysbus.ptc Touch 2' touches Y line 2
+ptc: Miscellaneous.SAMD1x_PTC @ sysbus 0x42002C00
+    IRQ -> nvic@18
+
+// MTB (micro trace buffer): its registers keep what is written
+
+mtb: Miscellaneous.RegisterStorage @ sysbus 0x41006000
+    size: 0x1000
+
+// HMATRIXB (SRAM quality of service): keeps what is written
+hmatrix: Miscellaneous.RegisterStorage @ sysbus 0x41007000
+    size: 0x200
