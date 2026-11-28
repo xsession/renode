@@ -1,0 +1,14 @@
+// ST STM32F0DISCOVERY: STM32F051R8T6 (Cortex-M0 48 MHz, 64 KB flash, 8 KB SRAM)
+// LD3 (green) on PC9, LD4 (blue) on PC8, user button B1 on PA0 (active high), no HSE crystal fitted
+using "platforms/cpus/st/stm32f051.repl"
+
+gpioPortC:
+    9 -> ld3@0
+    8 -> ld4@0
+
+ld3: Miscellaneous.LED @ gpioPortC 9
+
+ld4: Miscellaneous.LED @ gpioPortC 8
+
+userButton: Miscellaneous.Button @ gpioPortA 0
+    -> gpioPortA@0

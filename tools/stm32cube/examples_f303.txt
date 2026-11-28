@@ -1,0 +1,42 @@
+# STM32CubeF3 V1.12.0 examples on the STM32F303xE platform (NUCLEO-F303RE): run_examples.py examples_f303.txt
+# "board" lines: Cube board folder, Renode board, watched LEDs. Example lines: path | seconds | checks.
+# Every example also fails if Error_Handler/ErrorHandler/HardFault_Handler/assert_failed runs.
+# LD2 (green) is PA5, active high; the user button B1 is PC13 (low when pressed).
+board STM32F303RE-Nucleo platforms/boards/st/nucleo_f303re.repl PA5=led2@0
+# microSD on the Adafruit TFT shield (SPI1, CS PB5): a fresh FAT card; the example writes STM32.TXT and reads it back
+Applications/FatFs/FatFs_uSD | 4 | xfail:the_SD_card_initialisation_over_SPI1_fails_on_the_F303_(works_on_the_L053;_not_yet_diagnosed) platform:platforms/boards/st/adafruit_shield_sd.repl sdcard:spiMux hit:f_close>=2
+Applications/FreeRTOS/FreeRTOS_Queues | 4 | edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_Semaphore | 3 | edges:PA5>=10
+Applications/FreeRTOS/FreeRTOS_SemaphoreFromISR | 2 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=3
+Applications/FreeRTOS/FreeRTOS_ThreadCreation | 3 | edges:PA5>=10
+Applications/FreeRTOS/FreeRTOS_Timers | 3 | edges:PA5>=10
+Applications/USB_Device/DFU_Standalone | 2 | hit:USBD_Start
+Applications/USB_Device/HID_Standalone | 2 | hit:USBD_Start
+Demonstrations/Adafruit_LCD_1_8_SD_Joystick | 2 | edges:PA5>=3
+Examples/ADC/ADC_AnalogWatchdog | 1 | xfail:uses_ADC2_(only_ADC1_is_modelled_on_the_F303) edges:PA5>=0
+Examples/ADC/ADC_Sequencer | 3 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_ADC_ConvCpltCallback>=1 level:PA5=1
+Examples/DAC/DAC_SignalsGeneration | 2 | at:0.3:sysbus.gpioPortC.userButton_PressAndRelease at:0.8:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_DAC_Start_DMA
+Examples/DAC/DAC_SimpleConversion | 1 | mon:sysbus.dac_OutputVoltage_0~3.28
+Examples/DMA/DMA_FLASHToRAM | 1 | level:PA5=1
+Examples/FLASH/FLASH_EraseProgram | 1 | level:PA5=1
+Examples/GPIO/GPIO_Demo | 2 | edges:PA5>=20
+Examples/GPIO/GPIO_EXTI | 2 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_GPIO_EXTI_Callback==2 edges:PA5>=2
+Examples/GPIO/GPIO_IOToggle | 1 | edges:PA5>=4
+Examples/I2C/I2C_TwoBoards_AdvComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComPolling | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_WakeUpFromStop | 1 | skip:needs_a_second_board_on_I2C
+Examples/PWR/PWR_CurrentConsumption | 1 | edges:PA5>=0
+Examples/PWR/PWR_PVD | 2 | hit:HAL_PWR_EnablePVD
+Examples/RCC/RCC_ClockConfig | 3 | at:1.0:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=6
+Examples/RCC/RCC_LSIConfig | 1 | edges:PA5>=0
+Examples/RTC/RTC_Calendar | 1 | edges:PA5>=0
+Examples/SPI/SPI_FullDuplex_ComDMA | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComIT | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComPolling | 1 | skip:needs_a_second_board_on_SPI
+Examples/TIM/TIM_DMA | 0.01 | hit:HAL_TIM_PWM_Start_DMA
+Examples/TIM/TIM_PWMInput | 1 | hit:HAL_TIM_IC_Start_IT
+Examples/TIM/TIM_PWMOutput | 0.01 | edges:PC6>=50 edges:PC7>=50 edges:PC8>=50 edges:PC9>=50
+Examples/TIM/TIM_TimeBase | 3 | edges:PA5>=2 hit:HAL_TIM_PeriodElapsedCallback>=2
+Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2

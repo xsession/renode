@@ -1,0 +1,38 @@
+# STM32CubeF0 V1.12.0 examples on the STM32F051 platform (NUCLEO-F030R8 boards: the F030x8 is a register-compatible subset): run_examples.py examples_f051.txt
+# "board" lines: Cube board folder, Renode board, watched LEDs. Example lines: path | seconds | checks.
+# Every example also fails if Error_Handler/ErrorHandler/HardFault_Handler/assert_failed runs.
+# LD2 (green) is PA5, active high; the user button B1 is PC13 (low when pressed).
+board STM32F030R8-Nucleo platforms/boards/st/nucleo_f030r8.repl PA5=led2@0
+Applications/FreeRTOS/FreeRTOS_ThreadCreation | 3 | edges:PA5>=10
+Demonstrations | 2 | skip:needs_the_Adafruit_shield_ST7735_LCD_model
+Examples/ADC/ADC_DMA_Transfer | 2 | cmd:sysbus.adc_SetVoltage_1650000_0 var16:aADCxConvertedData=1990..2100
+Examples/Cortex/CORTEXM_ProcessStack | 1 | edges:PA5>=0
+Examples/Cortex/CORTEXM_SysTick | 2 | edges:PA5>=10
+Examples/CRC/CRC_Example | 1 | var:uwCRCValue=0x379E9F06 level:PA5=1
+Examples/DMA/DMA_FLASHToRAM | 1 | level:PA5=1
+Examples/FLASH/FLASH_EraseProgram | 1 | level:PA5=1
+Examples/FLASH/FLASH_WriteProtection | 2 | define:FLASH_PAGE_PROGRAM hit:HAL_FLASH_Program>=10
+Examples/GPIO/GPIO_Demo | 2 | edges:PA5>=20
+Examples/GPIO/GPIO_EXTI | 2 | at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.gpioPortC.userButton_PressAndRelease hit:HAL_GPIO_EXTI_Callback==2 edges:PA5>=2
+Examples/GPIO/GPIO_IOToggle | 1 | edges:PA5>=4
+Examples/I2C/I2C_TwoBoards_AdvComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComPolling | 1 | skip:needs_a_second_board_on_I2C
+Examples/IWDG/IWDG_Reset | 1 | edges:PA5>=0
+Examples/IWDG/IWDG_WindowMode | 3 | edges:PA5>=4
+Examples/PWR/PWR_CurrentConsumption | 1 | edges:PA5>=0
+Examples/RTC/RTC_Alarm | 32 | level:PA5=1 hit:HAL_RTC_AlarmAEventCallback
+Examples/SPI/SPI_FullDuplex_ComDMA | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComIT | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComPolling | 1 | skip:needs_a_second_board_on_SPI
+Examples/TIM/TIM_ComplementarySignals | 1 | edges:PA5>=0
+Examples/TIM/TIM_DMA | 0.01 | hit:HAL_TIM_PWM_Start_DMA
+Examples/TIM/TIM_InputCapture | 1 | hit:HAL_TIM_IC_Start_IT
+Examples/TIM/TIM_PWMInput | 1 | hit:HAL_TIM_IC_Start_IT
+Examples/TIM/TIM_PWMOutput | 0.01 | edges:PB4>=50 edges:PB5>=50 edges:PB0>=50 edges:PB1>=50
+Examples/TIM/TIM_TimeBase | 3 | edges:PA5>=2 hit:HAL_TIM_PeriodElapsedCallback>=2
+Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/UART/UART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/UART/UART_TwoBoards_ComPolling | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2

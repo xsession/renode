@@ -1,0 +1,12 @@
+// ST NUCLEO-F411RE: STM32F411RET6 (Cortex-M4F 100 MHz, 512 KB flash, 128 KB SRAM)
+// LD2 on PA5, user button B1 on PC13 (active low), ST-LINK VCP on USART2 (PA2/PA3), HSE 8 MHz from the ST-LINK MCO
+using "platforms/cpus/st/stm32f411.repl"
+
+gpioPortA:
+    5 -> led2@0
+
+led2: Miscellaneous.LED @ gpioPortA 5
+
+userButton: Miscellaneous.Button @ gpioPortC 13
+    invert: true
+    -> gpioPortC@13

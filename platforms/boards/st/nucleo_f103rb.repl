@@ -1,0 +1,12 @@
+// ST NUCLEO-F103RB: STM32F103RBT6 (Cortex-M3 72 MHz, 128 KB flash, 20 KB SRAM)
+// LD2 on PA5, user button B1 on PC13 (active low), ST-LINK VCP on USART2 (PA2/PA3), HSE 8 MHz from the ST-LINK MCO
+using "platforms/cpus/st/stm32f103xb.repl"
+
+gpioPortA:
+    5 -> led2@0
+
+led2: Miscellaneous.LED @ gpioPortA 5
+
+userButton: Miscellaneous.Button @ gpioPortC 13
+    invert: true
+    -> gpioPortC@13

@@ -1,13 +1,12 @@
-// Nucleo-F303RE — STM32F303RET6, Cortex-M4F @ 72 MHz
-// 512 KB Flash, 80 KB SRAM, mixed-signal
-// User LED (LD2) on PA5, User button (B1) on PC13
-
-using "platforms/cpus/st/stm32f303.repl"
+// ST NUCLEO-F303RE: STM32F303RET6 (Cortex-M4F 72 MHz, 512 KB flash, 64 KB SRAM + 16 KB CCM)
+// LD2 on PA5, user button B1 on PC13 (active low), ST-LINK VCP on USART2 (PA2/PA3), HSE 8 MHz from the ST-LINK MCO
+using "platforms/cpus/st/stm32f303xe.repl"
 
 gpioPortA:
-    5 -> userLed@0
+    5 -> led2@0
 
-userLed: Miscellaneous.LED @ gpioPortA 5
+led2: Miscellaneous.LED @ gpioPortA 5
 
-userButton: Miscellaneous.Button @ gpioPortC
+userButton: Miscellaneous.Button @ gpioPortC 13
+    invert: true
     -> gpioPortC@13

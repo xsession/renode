@@ -17,6 +17,11 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 
 CPU = {
+    "stm32f0": ["-mcpu=cortex-m0", "-mfloat-abi=soft"],
+    "stm32f1": ["-mcpu=cortex-m3", "-mfloat-abi=soft"],
+    "stm32f3": ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"],
+    "stm32g0": ["-mcpu=cortex-m0plus", "-mfloat-abi=soft"],
+    "stm32f4": ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"],
     "stm32l0": ["-mcpu=cortex-m0plus", "-mfloat-abi=soft"],
     "stm32l1": ["-mcpu=cortex-m3", "-mfloat-abi=soft"],
     "stm32l4": ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"],
@@ -25,6 +30,8 @@ CPU = {
 
 
 def resolve(loc, projdir):
+    # STM32CubeIDE writes "${PARENT-1-PROJECT_LOC}/..." URL-encoded as "$%7BPARENT-1-PROJECT_LOC%7D/..."
+    loc = loc.replace("$%7B", "").replace("%7D", "").replace("${", "").replace("}", "")
     m = re.match(r"PARENT-(\d+)-PROJECT_LOC/(.*)", loc)
     if m:
         base = projdir

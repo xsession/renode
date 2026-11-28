@@ -1,0 +1,105 @@
+# STM32CubeF1 V1.8.7 examples on the STM32F103xB platform (NUCLEO-F103RB): run_examples.py examples_f103.txt
+# "board" lines: Cube board folder, Renode board, watched LEDs. Example lines: path | seconds | checks.
+# Every example also fails if Error_Handler/ErrorHandler/HardFault_Handler/assert_failed runs.
+# LD2 (green) is PA5, active high; the user button B1 is PC13 (low when pressed).
+board STM32F103RB-Nucleo platforms/boards/st/nucleo_f103rb.repl PA5=led2@0
+Applications/EEPROM/EEPROM_Emulation | 1 | edges:PA5>=0
+Applications/FreeRTOS/FreeRTOS_ThreadCreation | 3 | edges:PA5>=10
+Applications/USB_Device/HID_Standalone | 2 | hit:USBD_Start
+Examples/ADC/ADC_AnalogWatchdog | 1 | edges:PA5>=0
+Examples/CRC/CRC_Example | 1 | var:uwCRCValue=0x379E9F06 level:PA5=1
+Examples/FLASH/FLASH_EraseProgram | 1 | level:PA5=1
+Examples/FLASH/FLASH_WriteProtection | 2 | define:FLASH_PAGE_PROGRAM hit:HAL_FLASH_Program>=10
+Examples/GPIO/GPIO_IOToggle | 1 | edges:PA5>=4
+Examples/HAL/HAL_TimeBase_RTC_ALARM | 1 | edges:PA5>=0
+Examples/HAL/HAL_TimeBase_TIM | 3 | edges:PA5>=3
+Examples/I2C/I2C_TwoBoards_AdvComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComDMA | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_ComPolling | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_RestartAdvComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples/I2C/I2C_TwoBoards_RestartComIT | 1 | skip:needs_a_second_board_on_I2C
+Examples_LL/ADC/ADC_AnalogWatchdog | 2 | cmd:cpu_PerformanceInMips_10 cmd:sysbus.adc1_SetVoltage_3000000_4 hit:LED_On
+Examples_LL/ADC/ADC_ContinuousConversion_TriggerSW | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/ADC/ADC_ContinuousConversion_TriggerSW_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/ADC/ADC_GroupsRegularInjected | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On level:PA5=1
+Examples_LL/ADC/ADC_MultiChannelSingleConversion | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/ADC/ADC_MultimodeDualInterleaved | 2 | cmd:cpu_PerformanceInMips_10 xfail:ADC2_(dual_mode)_is_not_modelled at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:AdcDmaTransferComplete_Callback
+Examples_LL/ADC/ADC_SingleConversion_TriggerSW | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/ADC/ADC_SingleConversion_TriggerSW_DMA | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:UserButton_Callback !hit:LED_Blinking
+Examples_LL/ADC/ADC_SingleConversion_TriggerSW_IT | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/ADC/ADC_SingleConversion_TriggerTimer_DMA | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/ADC/ADC_TemperatureSensor | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On !hit:LED_Blinking
+Examples_LL/CRC/CRC_CalculateAndCheck | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=2
+Examples_LL/DMA/DMA_CopyFromFlashToMemory | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=2
+Examples_LL/DMA/DMA_CopyFromFlashToMemory_Init | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=2
+Examples_LL/EXTI/EXTI_ToggleLedOnIT | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2 level:PA5=1
+Examples_LL/EXTI/EXTI_ToggleLedOnIT_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2 level:PA5=1
+Examples_LL/GPIO/GPIO_InfiniteLedToggling | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=3
+Examples_LL/GPIO/GPIO_InfiniteLedToggling_Init | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=3
+Examples_LL/I2C/I2C_OneBoard_Communication_DMAAndIT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_I2C_controllers_wired_on_one_board_(controller-to-controller_I2C_is_not_modelled)
+Examples_LL/I2C/I2C_OneBoard_Communication_IT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_I2C_controllers_wired_on_one_board_(controller-to-controller_I2C_is_not_modelled)
+Examples_LL/I2C/I2C_OneBoard_Communication_IT_Init | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_I2C_controllers_wired_on_one_board_(controller-to-controller_I2C_is_not_modelled)
+Examples_LL/I2C/I2C_OneBoard_Communication_PollingAndIT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_I2C_controllers_wired_on_one_board_(controller-to-controller_I2C_is_not_modelled)
+Examples_LL/I2C/I2C_TwoBoards_MasterRx_SlaveTx_IT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_I2C
+Examples_LL/I2C/I2C_TwoBoards_MasterTx_SlaveRx | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_I2C
+Examples_LL/I2C/I2C_TwoBoards_MasterTx_SlaveRx_DMA | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_I2C
+Examples_LL/IWDG/IWDG_RefreshUntilUserEvent | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=3
+Examples_LL/PWR/PWR_EnterStandbyMode | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=3 at:0.8:sysbus.gpioPortC.userButton_PressAndRelease hit:EnterStandbyMode
+Examples_LL/PWR/PWR_EnterStopMode | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=4
+Examples_LL/RCC/RCC_OutputSystemClockOnMCO | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2
+Examples_LL/RCC/RCC_UseHSEasSystemClock | 2 | cmd:cpu_PerformanceInMips_10 level:PA5=1 !hit:LED_Blinking
+Examples_LL/RCC/RCC_UseHSI_PLLasSystemClock | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:UserButton_Callback edges:PA5>=4
+Examples_LL/RTC/RTC_Alarm | 32 | cmd:cpu_PerformanceInMips_10 xfail:the_LL_RTC_alarm_is_not_raised_(not_yet_diagnosed) level:PA5=1
+Examples_LL/RTC/RTC_Alarm_Init | 32 | cmd:cpu_PerformanceInMips_10 xfail:the_LL_RTC_alarm_is_not_raised_(not_yet_diagnosed) level:PA5=1
+Examples_LL/RTC/RTC_Calendar | 2 | cmd:cpu_PerformanceInMips_10 hit:LED_On hit:Show_RTC_Calendar>=10 !hit:LED_Blinking level:PA5=1
+Examples_LL/RTC/RTC_Tamper | 2 | cmd:cpu_PerformanceInMips_10
+Examples_LL/SPI/SPI_OneBoard_HalfDuplex_DMA | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_SPI_controllers_wired_on_one_board_(controller-to-controller_SPI_is_not_modelled)
+Examples_LL/SPI/SPI_OneBoard_HalfDuplex_DMA_Init | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_SPI_controllers_wired_on_one_board_(controller-to-controller_SPI_is_not_modelled)
+Examples_LL/SPI/SPI_OneBoard_HalfDuplex_IT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_SPI_controllers_wired_on_one_board_(controller-to-controller_SPI_is_not_modelled)
+Examples_LL/SPI/SPI_TwoBoards_FullDuplex_DMA | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_SPI
+Examples_LL/SPI/SPI_TwoBoards_FullDuplex_IT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_SPI
+Examples_LL/TIM/TIM_BreakAndDeadtime | 0.05 | cmd:cpu_PerformanceInMips_10 edges:PA8>=100 edges:PA9>=100 edges:PA10>=100
+Examples_LL/TIM/TIM_DMA | 0.5 | cmd:cpu_PerformanceInMips_10 hit:TransferComplete_Callback !hit:TransferError_Callback
+Examples_LL/TIM/TIM_InputCapture | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_jumper_from_TIM2_CH1_to_TIM1_CH1
+Examples_LL/TIM/TIM_OnePulse | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release hit:main
+Examples_LL/TIM/TIM_OutputCompare | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA0>=2
+Examples_LL/TIM/TIM_PWMOutput | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA0>=20
+Examples_LL/TIM/TIM_PWMOutput_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA0>=20
+Examples_LL/TIM/TIM_TimeBase | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_Press at:0.6:sysbus.gpioPortC.userButton_Release edges:PA5>=2
+Examples_LL/USART/USART_Communication_Rx_IT | 2 | cmd:cpu_PerformanceInMips_10 at:0.3:sysbus.usart2_WriteChar_0x53 level:PA5=1
+Examples_LL/USART/USART_Communication_Rx_IT_Continuous | 2 | cmd:cpu_PerformanceInMips_10 at:0.2:sysbus.gpioPortC.userButton_PressAndRelease at:0.3:sysbus.usart2_WriteLine_"ABCDEFGHIJK" at:0.8:sysbus.usart2_WriteLine_"MNOPQRSTUVW" uart:usart2~ABCDEFGHIJK uart:usart2~MNOPQRSTUVW
+Examples_LL/USART/USART_Communication_Rx_IT_Init | 2 | cmd:cpu_PerformanceInMips_10 at:0.3:sysbus.usart2_WriteChar_0x53 level:PA5=1
+Examples_LL/USART/USART_Communication_Tx | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On level:PA5=1
+Examples_LL/USART/USART_Communication_Tx_IT | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease hit:LED_On level:PA5=1
+Examples_LL/USART/USART_Communication_TxRx_DMA | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease at:1.0:sysbus.usart2_WriteChar_0x45 at:1.0:sysbus.usart2_WriteChar_0x4E at:1.0:sysbus.usart2_WriteChar_0x44 hit:LED_On !hit:LED_Blinking level:PA5=1
+Examples_LL/USART/USART_HardwareFlowControl | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_host_with_RTS/CTS_flow_control_on_USART
+Examples_LL/USART/USART_SyncCommunication_FullDuplex_DMA | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_USART1_(synchronous)_wired_to_SPI1_on_one_board
+Examples_LL/USART/USART_SyncCommunication_FullDuplex_IT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_USART1_(synchronous)_wired_to_SPI1_on_one_board
+Examples_LL/UTILS/UTILS_ConfigureSystemClock | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=2
+Examples_LL/UTILS/UTILS_ReadDeviceInfo | 1 | cmd:cpu_PerformanceInMips_10 hit:main
+Examples_LL/WWDG/WWDG_RefreshUntilUserEvent | 2 | cmd:cpu_PerformanceInMips_10 at:0.5:sysbus.gpioPortC.userButton_PressAndRelease level:PA5=1
+Examples_MIX/CRC/CRC_CalculateAndCheck | 1 | cmd:cpu_PerformanceInMips_10 edges:PA5>=0
+Examples_MIX/DMA/DMA_FLASHToRAM | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=2
+Examples_MIX/I2C/I2C_OneBoard_ComSlave7_10bits_IT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_two_I2C_controllers_wired_on_one_board_(controller-to-controller_I2C_is_not_modelled)
+Examples_MIX/PWR/PWR_STOP | 1 | cmd:cpu_PerformanceInMips_10 edges:PA5>=0
+Examples_MIX/SPI/SPI_FullDuplex_ComPolling | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_SPI
+Examples_MIX/SPI/SPI_HalfDuplex_ComPollingIT | 1 | cmd:cpu_PerformanceInMips_10 skip:needs_a_second_board_on_SPI
+Examples_MIX/TIM/TIM_6Steps | 0.2 | cmd:cpu_PerformanceInMips_10 hit:TimerCommutationEvent_Callback>=20 edges:PA8>=2 edges:PA9>=2 edges:PA10>=2 edges:PB13>=2 edges:PB14>=2 edges:PB15>=2
+Examples_MIX/TIM/TIM_PWMInput | 1 | cmd:cpu_PerformanceInMips_10 edges:PA5>=0
+Examples_MIX/UART/UART_HyperTerminal_IT | 2 | cmd:cpu_PerformanceInMips_10 edges:PA5>=6
+Examples_MIX/UART/UART_HyperTerminal_TxPolling_RxIT | 1 | cmd:cpu_PerformanceInMips_10 uart:usart2~Enter_characters_using_keyboard
+Examples/PWR/PWR_STANDBY | 6 | hit:HAL_PWR_EnterSTANDBYMode  # 5 s HAL_Delay before entering standby
+Examples/RCC/RCC_ClockConfig | 3 | at:1.0:sysbus.gpioPortC.userButton_PressAndRelease edges:PA5>=6
+Examples/RTC/RTC_Alarm | 32 | level:PA5=1 hit:HAL_RTC_AlarmAEventCallback
+Examples/SPI/SPI_FullDuplex_ComDMA | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComIT | 1 | skip:needs_a_second_board_on_SPI
+Examples/SPI/SPI_FullDuplex_ComPolling | 1 | skip:needs_a_second_board_on_SPI
+Examples/TIM/TIM_DMA | 0.01 | hit:HAL_TIM_PWM_Start_DMA
+Examples/TIM/TIM_TimeBase | 3 | edges:PA5>=2 hit:HAL_TIM_PeriodElapsedCallback>=2
+Examples/UART/UART_HyperTerminal_DMA | 1 | edges:PA5>=0
+Examples/UART/UART_Printf | 1 | edges:PA5>=0
+Examples/UART/UART_TwoBoards_ComDMA | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/UART/UART_TwoBoards_ComIT | 3 | pair:-TRANSMITTER_BOARD link:usart1 at:0.3:sysbus.gpioPortC.userButton_Press at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1
+Examples/UART/UART_TwoBoards_ComPolling | 3 | pair:+TRANSMITTER_BOARD link:usart1 b.at:0.3:sysbus.gpioPortC.userButton_Press b.at:0.4:sysbus.gpioPortC.userButton_Release level:PA5=1 b.level:PA5=1  # the example ships as the receiver: board b is built as the transmitter
+Examples/WWDG/WWDG_Example | 3 | edges:PA5>=3 hit:HAL_WWDG_Refresh>=2

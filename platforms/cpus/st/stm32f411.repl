@@ -1,6 +1,5 @@
-// STM32F411 — Cortex-M4F, 100 MHz, 512 KB Flash, 128 KB SRAM
-// Reference: RM0383, STM32F411 Reference Manual
-// Popular "Black Pill" MCU
+// STM32F411xE: Cortex-M4F 100 MHz, 512 KB flash, 128 KB SRAM, USB OTG FS, SPI1-5, I2C1-3, USART1/2/6, TIM1-5/9-11.
+// Reference: RM0383, DS10314. Popular on the "Black Pill" boards.
 using "./stm32f4.repl"
 
 cpu:
@@ -15,11 +14,96 @@ flash:
 sram:
     size: 0x20000
 
+// SysTick and the timer clocks follow the RCC (SYSCLK from HSI/HSE/PLL, HPRE, PPRE1/PPRE2; timers run at twice
+// PCLKx when its prescaler is not 1); HSE is 8 MHz unless the board sets hseFrequency
+rcc:
+    systick: nvic
+    apb1Timers: [timer2, timer3, timer4, timer5]
+    apb2Timers: [timer1, timer9, timer10, timer11]
+
 usart6: UART.STM32_UART @ sysbus <0x40011400, +0x100>
     -> nvic@71
 
 spi4: SPI.STM32SPI @ sysbus 0x40013400
+    series: STM32Series.F4
+    bufferCapacity: 1
     IRQ -> nvic@84
 
 spi5: SPI.STM32SPI @ sysbus 0x40015000
+    series: STM32Series.F4
+    bufferCapacity: 1
     IRQ -> nvic@85
+
+// USB OTG FS (Synopsys DesignWare core), device mode; attach `USB.USBSerialHost` for its CDC port
+usbOtgFs: USB.DesignWare_USB_OTG @ sysbus 0x50000000
+    IRQ -> nvic@67
+
+// Peripheral DMA requests reach the stream whose CHSEL selects them (RM0383 tables 27/28 match RM0090's for
+// these peripherals)
+dmaRouter: STM32.STM32F4_DMARequestRouter
+    dma1: dma1
+    dma2: dma2
+
+// The F4 SPI has a single data register: one received byte is kept and an overrun loses the new one
+spi1:
+    bufferCapacity: 1
+    DMAReceive -> dmaRouter@0
+
+spi2:
+    bufferCapacity: 1
+    DMAReceive -> dmaRouter@2
+
+spi3:
+    bufferCapacity: 1
+    DMAReceive -> dmaRouter@4
+
+usart1:
+    DMARequest -> dmaRouter@6
+    TransmitDmaRequest -> dmaRouter@7
+
+usart2:
+    DMARequest -> dmaRouter@8
+    TransmitDmaRequest -> dmaRouter@9
+
+usart6:
+    DMARequest -> dmaRouter@16
+    TransmitDmaRequest -> dmaRouter@17
+
+// ADC1 (F4 layout, common block at +0x300 with TSVREFE): channels 0-15 through `adc1 SetVoltage microvolts channel`,
+// temperature on 16/18, VREFINT on 17. Inputs 0-15 are the regular EXTSEL sources, 16-31 the injected JEXTSEL ones.
+adc1: Analog.STM32F1_ADC @ sysbus 0x40012000
+    f4: true
+    adcClock: 25000000
+    IRQ -> nvic@18
+    DmaRequest -> dmaRouter@24
+
+timer1:
+    UpdateDmaRequest -> dmaRouter@27
+    Trgo -> adc1@17
+
+timer2:
+    UpdateDmaRequest -> dmaRouter@28
+    Trgo -> adc1@6 | adc1@19
+
+timer3:
+    UpdateDmaRequest -> dmaRouter@29
+    Trgo -> adc1@8
+
+timer4:
+    UpdateDmaRequest -> dmaRouter@30
+    Trgo -> adc1@25
+
+timer5:
+    UpdateDmaRequest -> dmaRouter@31
+    Trgo -> adc1@27
+
+sysbus:
+    init:
+        // no SVD download (the base platform fetches one from the network)
+        Tag <0x40021000, 0x40021003> "GPIOE_MODER" 0xFFFFFFFF
+        Tag <0x40021004, 0x40021007> "GPIOE_OTYPER" 0x00000008
+        Tag <0x1FFF7A10, 0x1FFF7A1B> "UID" 0x12345678
+        Tag <0x1FFF7A22, 0x1FFF7A23> "FLASH_SIZE" 0x0200
+        Tag <0x1FFF7A2A, 0x1FFF7A2B> "VREFINT_CAL" 1501
+        Tag <0x1FFF7A2C, 0x1FFF7A2D> "TS_CAL1" 959
+        Tag <0x1FFF7A2E, 0x1FFF7A2F> "TS_CAL2" 1207

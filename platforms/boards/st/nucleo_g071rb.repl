@@ -1,0 +1,12 @@
+// ST NUCLEO-G071RB: STM32G071RBT6 (Cortex-M0+ 64 MHz, 128 KB flash, 36 KB SRAM)
+// LD4 on PA5, user button B1 on PC13 (active low), ST-LINK VCP on USART2 (PA2/PA3)
+using "platforms/cpus/st/stm32g071.repl"
+
+gpioPortA:
+    5 -> led4@0
+
+led4: Miscellaneous.LED @ gpioPortA 5
+
+userButton: Miscellaneous.Button @ gpioPortC 13
+    invert: true
+    -> gpioPortC@13

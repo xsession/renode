@@ -1,0 +1,13 @@
+// ST NUCLEO-F030R8: STM32F030R8T6 (Cortex-M0 48 MHz, 64 KB flash, 8 KB SRAM), emulated on the STM32F051x8 platform
+// (a software-compatible superset in the same LQFP64 pinout: the F030 firmware never touches the DAC/TSC/COMP).
+// LD2 on PA5, user button B1 on PC13 (active low), ST-LINK VCP on USART2 (PA2/PA3), HSE 8 MHz from the ST-LINK MCO
+using "platforms/cpus/st/stm32f051.repl"
+
+gpioPortA:
+    5 -> led2@0
+
+led2: Miscellaneous.LED @ gpioPortA 5
+
+userButton: Miscellaneous.Button @ gpioPortC 13
+    invert: true
+    -> gpioPortC@13

@@ -1,0 +1,375 @@
+// STM32F303xD/xE: Cortex-M4F 72 MHz, 512 KB flash, 64 KB SRAM + 16 KB CCM, USART1-3, UART4-5, SPI1-4, I2C1-3,
+// TIM1-4/6-8/15-17, ADC1 (ADC2-4 not modelled), DAC1, USB FS device, bxCAN, RTC, IWDG, WWDG, CRC, DMA1 (7) + DMA2 (5).
+// Reference: RM0316, DS9118. The clock tree (RCC, PREDIV) drives SysTick and the timers; DMA requests are wired to
+// their fixed channels (RM0316 tables 78/79); EXTI lines take the port SYSCFG_EXTICR selects.
+// Board: platforms/boards/st/nucleo_f303re.repl (also usable for the xB/xC parts with a smaller memory map).
+
+flash: Memory.MappedMemory @ { sysbus 0x08000000; sysbus 0x00000000 }
+    size: 0x80000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x10000
+
+ccm: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x4000
+
+systemMemory: Memory.MappedMemory @ sysbus 0x1FFFD800
+    size: 0x2000
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 8000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+rcc: STM32.STM32F1_RCC @ sysbus 0x40021000
+    f0f3: true
+    systick: nvic
+    apb1Timers: [timer2, timer3, timer4, timer6, timer7]
+    apb2Timers: [timer1, timer8, timer15, timer16, timer17]
+    IRQ -> nvic@5
+
+flashController: STM32.STM32F1_FlashController @ sysbus 0x40022000
+    flash: flash
+    pageSize: 0x800
+    IRQ -> nvic@4
+
+pwr: Memory.ArrayMemory @ sysbus 0x40007000
+    size: 0x400
+
+exti: IRQControllers.STM32F4_EXTI @ sysbus 0x40010400
+    numberOfOutputLines: 36
+    firstDirectLine: 23
+    [0-4] -> nvic@[6-10]
+    [5-9] -> nvicInput23@[0-4]
+    [10-15] -> nvicInput40@[0-5]
+    16 -> nvic@1
+    17 -> nvic@41
+    19 -> nvic@2
+    20 -> nvic@3
+
+nvicInput23: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 5
+    -> nvic@23
+
+nvicInput40: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 6
+    -> nvic@40
+
+// EXTI line n takes pin n of the port SYSCFG_EXTICR selects; the mux holds EXTICR1-4 (SYSCFG + 0x08)
+extiMux: STM32.STM32_EXTIMux @ sysbus <0x40010008, +0x10>
+    exticrAddress: 0x40010008
+    numberOfPorts: 8
+    ownsExticr: true
+    [0-15] -> exti@[0-15]
+
+// SYSCFG CFGR1 (remaps), RCR, CFGR2..4 kept as memory around EXTICR; COMP/OPAMP registers follow at 0x4001001C
+syscfg: Memory.ArrayMemory @ sysbus 0x40010000
+    size: 0x8
+
+syscfgHigh: Memory.ArrayMemory @ sysbus 0x40010018
+    size: 0x3E8
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x48000000, +0x400>
+    modeResetValue: 0xA8000000
+    pullUpPullDownResetValue: 0x64000000
+    numberOfAFs: 16
+    [0-15] -> extiMux@[0-15]
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x48000400, +0x400>
+    modeResetValue: 0x00000280
+    pullUpPullDownResetValue: 0x00000100
+    numberOfAFs: 16
+    [0-15] -> extiMux@[16-31]
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x48000800, +0x400>
+    numberOfAFs: 16
+    [0-15] -> extiMux@[32-47]
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ sysbus <0x48000C00, +0x400>
+    numberOfAFs: 16
+    [0-15] -> extiMux@[48-63]
+
+gpioPortE: GPIOPort.STM32_GPIOPort @ sysbus <0x48001000, +0x400>
+    numberOfAFs: 16
+    [0-15] -> extiMux@[64-79]
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ sysbus <0x48001400, +0x400>
+    numberOfAFs: 16
+    [0-15] -> extiMux@[80-95]
+
+dma1: DMA.STM32G0DMA @ sysbus 0x40020000
+    numberOfChannels: 7
+    requestPacedMemoryToPeripheral: true
+    [0-6] -> nvic@[11-17]
+
+dma2: DMA.STM32G0DMA @ sysbus 0x40020400
+    numberOfChannels: 5
+    requestPacedMemoryToPeripheral: true
+    [0-4] -> nvic@[56-60]
+
+usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    frequency: 72000000
+    IRQ -> nvic@37
+    TransmitDmaRequest -> dma1@4
+    ReceiveDmaRequest -> dma1@5
+
+usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    frequency: 36000000
+    IRQ -> nvic@38
+    TransmitDmaRequest -> dma1@7
+    ReceiveDmaRequest -> dma1@6
+
+usart3: UART.STM32F7_USART @ sysbus 0x40004800
+    frequency: 36000000
+    IRQ -> nvic@39
+    TransmitDmaRequest -> dma1@2
+    ReceiveDmaRequest -> dma1@3
+
+uart4: UART.STM32F7_USART @ sysbus 0x40004C00
+    frequency: 36000000
+    IRQ -> nvic@52
+    TransmitDmaRequest -> dma2@5
+    ReceiveDmaRequest -> dma2@3
+
+uart5: UART.STM32F7_USART @ sysbus 0x40005000
+    frequency: 36000000
+    IRQ -> nvic@53
+
+// The F3 SPI has the F0-style 32-bit RX/TX FIFOs
+spi1: SPI.STM32SPI @ sysbus 0x40013000
+    series: STM32Series.F0
+    IRQ -> nvic@35
+    DMAReceive -> dma1@2
+    DMASend -> dma1@3
+
+spi2: SPI.STM32SPI @ sysbus 0x40003800
+    series: STM32Series.F0
+    IRQ -> nvic@36
+    DMAReceive -> dma1@4
+    DMASend -> dma1@5
+
+spi3: SPI.STM32SPI @ sysbus 0x40003C00
+    series: STM32Series.F0
+    IRQ -> nvic@51
+    DMAReceive -> dma2@1
+    DMASend -> dma2@2
+
+spi4: SPI.STM32SPI @ sysbus 0x40013C00
+    series: STM32Series.F0
+    IRQ -> nvic@84
+
+i2c1: I2C.STM32F7_I2C @ sysbus 0x40005400
+    EventInterrupt -> nvic@31
+    ErrorInterrupt -> nvic@32
+
+i2c2: I2C.STM32F7_I2C @ sysbus 0x40005800
+    EventInterrupt -> nvic@33
+    ErrorInterrupt -> nvic@34
+
+i2c3: I2C.STM32F7_I2C @ sysbus 0x40007800
+    EventInterrupt -> nvic@72
+    ErrorInterrupt -> nvic@73
+
+timer1: Timers.STM32_Timer @ sysbus 0x40012C00
+    BreakInterrupt -> nvicInput24@0
+    UpdateInterrupt -> nvicInput25@0
+    [TriggerInterrupt, CommutationInterrupt] -> nvicInput26@[0, 1]
+    CaptureCompareInterrupt -> nvic@27
+    UpdateDmaRequest -> dma1@5
+    CaptureCompare1DmaRequest -> dma1@2
+    CaptureCompare2DmaRequest -> dma1@3
+    CaptureCompare3DmaRequest -> dma1@6
+    CaptureCompare4DmaRequest -> dma1@4
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer2: Timers.STM32_Timer @ sysbus 0x40000000
+    IRQ -> nvic@28
+    UpdateDmaRequest -> dma1@2
+    CaptureCompare1DmaRequest -> dma1@5
+    CaptureCompare2DmaRequest -> dma1@7
+    CaptureCompare3DmaRequest -> dma1@1
+    CaptureCompare4DmaRequest -> dma1@7
+    frequency: 8000000
+    initialLimit: 0xFFFFFFFF
+
+timer3: Timers.STM32_Timer @ sysbus 0x40000400
+    IRQ -> nvic@29
+    UpdateDmaRequest -> dma1@3
+    CaptureCompare1DmaRequest -> dma1@6
+    CaptureCompare3DmaRequest -> dma1@2
+    CaptureCompare4DmaRequest -> dma1@3
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer4: Timers.STM32_Timer @ sysbus 0x40000800
+    IRQ -> nvic@30
+    UpdateDmaRequest -> dma1@7
+    CaptureCompare1DmaRequest -> dma1@1
+    CaptureCompare2DmaRequest -> dma1@4
+    CaptureCompare3DmaRequest -> dma1@5
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer6: Timers.STM32_Timer @ sysbus 0x40001000
+    IRQ -> nvicInput54@0
+    UpdateDmaRequest -> dma2@3
+    Trgo -> dac@0
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer7: Timers.STM32_Timer @ sysbus 0x40001400
+    IRQ -> nvic@55
+    UpdateDmaRequest -> dma2@4
+    Trgo -> dac@2
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer8: Timers.STM32_Timer @ sysbus 0x40013400
+    BreakInterrupt -> nvic@43
+    UpdateInterrupt -> nvic@44
+    [TriggerInterrupt, CommutationInterrupt] -> nvicInput45@[0, 1]
+    CaptureCompareInterrupt -> nvic@46
+    UpdateDmaRequest -> dma2@1
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer15: Timers.STM32_Timer @ sysbus 0x40014000
+    IRQ -> nvicInput24@1
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer16: Timers.STM32_Timer @ sysbus 0x40014400
+    IRQ -> nvicInput25@1
+    UpdateDmaRequest -> dma1@3
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer17: Timers.STM32_Timer @ sysbus 0x40014800
+    IRQ -> nvicInput26@2
+    UpdateDmaRequest -> dma1@1
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+nvicInput24: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@24
+
+nvicInput25: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@25
+
+nvicInput26: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 3
+    -> nvic@26
+
+nvicInput45: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@45
+
+nvicInput54: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@54
+
+// ADC1 (with the ADC1/2 common registers at +0x300); channels through `adc1 SetVoltage microvolts channel`
+adc1: Analog.STM32F3_ADC @ sysbus 0x50000000
+    referenceVoltage: 3.3
+    externalEventFrequency: 1000
+    -> nvic@18
+    DmaRequest -> dma1@1
+
+dac: STM32.STM32L0_DAC @ sysbus 0x40007400
+    channels: 2
+    IRQ -> nvicInput54@1
+    DMA1 -> dma2@3
+    DMA2 -> dma2@4
+
+rtc: Timers.STM32F4_RTC @ sysbus 0x40002800
+    AlarmIRQ -> exti@17
+    WakeupIRQ -> exti@20
+
+iwdg: Timers.STM32_IndependentWatchdog @ sysbus 0x40003000
+    frequency: 40000
+    windowOption: true
+    defaultPrescaler: 0x0
+
+wwdg: STM32.STM32_WWDG @ sysbus 0x40002C00
+    IRQ -> nvic@0
+
+crc: CRC.STM32_CRC @ sysbus 0x40023000
+    series: STM32Series.F0
+    configurablePoly: true
+
+usb: USB.STM32_USB @ sysbus 0x40005C00
+    usbSRAM: usbPacketMemory
+    IRQ -> nvic@20
+
+usbPacketMemory: Memory.ArrayMemory @ sysbus 0x5FFF0000
+    size: 0x200
+
+usbPacketMemoryView: USB.STM32F1_USBPacketMemory @ sysbus 0x40006000
+    memory: usbPacketMemory
+
+can1: CAN.STMCAN @ sysbus <0x40006400, +0x400>
+    [0-3] -> nvic@[19-22]
+
+dbgmcu: STM32.STM32_DBGMCU @ sysbus 0xE0042000
+    idCode: 0x10036446
+
+// Timer channel outputs on their alternate-function pins (DS9118 tables 14-19): channel -> gpioPort#pin@AF
+timer1:
+    0 -> gpioPortA#08@6 | gpioPortC#00@2 | gpioPortE#09@2
+    1 -> gpioPortA#09@6 | gpioPortC#01@2 | gpioPortE#11@2
+    2 -> gpioPortA#10@6 | gpioPortC#02@2 | gpioPortE#13@2
+    3 -> gpioPortA#11@11 | gpioPortC#03@2 | gpioPortE#14@2
+
+timer2:
+    0 -> gpioPortA#00@1 | gpioPortA#05@1 | gpioPortA#15@1 | gpioPortD#03@2
+    1 -> gpioPortA#01@1 | gpioPortB#03@1 | gpioPortD#04@2
+    2 -> gpioPortA#02@1 | gpioPortA#09@10 | gpioPortB#10@1 | gpioPortD#07@2
+    3 -> gpioPortA#03@1 | gpioPortA#10@10 | gpioPortB#11@1 | gpioPortD#06@2
+
+timer3:
+    0 -> gpioPortA#06@2 | gpioPortB#04@2 | gpioPortC#06@2 | gpioPortE#02@2
+    1 -> gpioPortA#04@2 | gpioPortA#07@2 | gpioPortB#05@2 | gpioPortC#07@2 | gpioPortE#03@2
+    2 -> gpioPortB#00@2 | gpioPortC#08@2 | gpioPortE#04@2
+    3 -> gpioPortB#01@2 | gpioPortB#07@10 | gpioPortC#09@2 | gpioPortE#05@2
+
+timer4:
+    0 -> gpioPortA#11@10 | gpioPortB#06@2 | gpioPortD#12@2
+    1 -> gpioPortA#12@10 | gpioPortB#07@2 | gpioPortD#13@2
+    2 -> gpioPortA#13@10 | gpioPortB#08@2 | gpioPortD#14@2
+    3 -> gpioPortB#09@2 | gpioPortD#15@2 | gpioPortF#06@2
+
+timer8:
+    0 -> gpioPortA#15@2 | gpioPortB#06@5 | gpioPortC#06@4
+    1 -> gpioPortA#14@5 | gpioPortB#08@10 | gpioPortC#07@4
+    2 -> gpioPortB#09@10 | gpioPortC#08@4
+    3 -> gpioPortC#09@4 | gpioPortD#01@4
+
+timer15:
+    0 -> gpioPortA#02@9 | gpioPortB#14@1 | gpioPortF#09@3
+    1 -> gpioPortA#03@9 | gpioPortB#15@1 | gpioPortF#10@3
+
+timer16:
+    0 -> gpioPortA#06@1 | gpioPortA#12@1 | gpioPortB#04@1 | gpioPortB#08@1 | gpioPortE#00@4
+
+timer17:
+    0 -> gpioPortA#07@1 | gpioPortB#05@10 | gpioPortB#09@1 | gpioPortE#01@4
+
+
+// Cortex-M bit-band aliases of the peripheral and SRAM regions (the HAL sets RCC/PWR bits through them)
+bitbandPeripherals: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
+    peripheralBase: 0x40000000
+
+bitbandSram: Miscellaneous.BitBanding @ sysbus <0x22000000, +0x200000>
+    peripheralBase: 0x20000000
+
+sysbus:
+    init:
+        Tag <0x1FFFF7CC, 0x1FFFF7CD> "FLASH_SIZE" 0x200
+        Tag <0x1FFFF7AC, 0x1FFFF7B7> "UID" 0x12345678
