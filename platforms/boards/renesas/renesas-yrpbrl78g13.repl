@@ -1,0 +1,10 @@
+// Renesas YRPBRL78G13 promotion board (R5F100LEA): user LED D2 on P77 (assumed active low), the virtual UART (the
+// uPD78F0730's USB serial) on UART2 = SAU1 (TxD2 P13, RxD2 P14), no user switch. From the board's user manual
+// (R01UH0243ED). The 32 MHz on-chip oscillator clocks the MCU; the 20 MHz crystal footprint is not fitted.
+using "platforms/cpus/renesas/renesas-r5f100le.repl"
+
+led: Miscellaneous.LED @ none
+    invert: true
+
+ports:
+    63 -> led@0

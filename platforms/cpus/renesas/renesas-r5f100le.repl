@@ -1,0 +1,80 @@
+// Renesas RL78/G13 R5F100LE (64 pins): RL78-S2 core at up to 32 MHz (the 32 MHz high-speed on-chip oscillator by
+// default), 64 KB code flash, 4 KB data flash at 0xF1000, 4 KB RAM at 0xFEF00-0xFFEFF (the register banks at its
+// top), the flash mirror at 0xF2000-0xFEEFF (code flash 0x02000-0x0EEFF), SFRs at 0xFFF00 and 0xF0000.
+// Interrupt request n of the controller has its vector at 4 + 2n: 8 INTST2, 9 INTSR2, 10 INTSRE2, 13 INTST0,
+// 14 INTSR0, 15 INTSRE0, 26 INTIT, 45 INTMD (the rest: R01UH0146, the interrupt source list).
+// Modelled: interrupt controller, ports P0-P15, SAU0 (UART0) and SAU1 (UART2), multiplier/divider, 12-bit
+// interval timer, clock generator status. Not modelled yet: the timer array units, ADC, I2C (IICA), DMA, RTC, WDT.
+
+cpu: CPU.RL78 @ sysbus
+    cpuType: "rl78-s2"
+    MirrorStart: 0xF2000
+    MirrorEnd: 0xFEEFF
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x10000
+
+data_flash: Memory.MappedMemory @ sysbus 0xF1000
+    size: 0x1000
+
+// RAM 0xFEF00-0xFFEFF: mapped from the 1 KB page below it (0xFEC00-0xFEEFF reads the mirror anyway), the last
+// 0x300 bytes as plain memory (the page holding the SFRs is not RAM)
+ram: Memory.MappedMemory @ sysbus 0xFEC00
+    size: 0x1000
+
+ram_top: Memory.ArrayMemory @ sysbus 0xFFC00
+    size: 0x300
+
+intc: RL78.RL78_InterruptController @ {
+        sysbus 0xFFFE0;
+        sysbus new Bus.BusMultiRegistration { address: 0xFFFD0; size: 0x10; region: "second" }
+    }
+    cpu: cpu
+
+ports: RL78.RL78_Ports @ {
+        sysbus 0xFFF00;
+        sysbus new Bus.BusMultiRegistration { address: 0xFFF20; size: 0x10; region: "mode" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF0030; size: 0x10; region: "pullup" }
+    }
+
+sau0: RL78.RL78_SAU @ {
+        sysbus 0xF0100;
+        sysbus new Bus.BusMultiRegistration { address: 0xFFF10; size: 0x4; region: "data" };
+        sysbus new Bus.BusMultiRegistration { address: 0xFFF44; size: 0x4; region: "data2" }
+    }
+    frequency: 32000000
+    TransmitIRQ -> intc@13
+    ReceiveIRQ -> intc@14
+    ErrorIRQ -> intc@15
+
+sau1: RL78.RL78_SAU @ {
+        sysbus 0xF0140;
+        sysbus new Bus.BusMultiRegistration { address: 0xFFF48; size: 0x4; region: "data" };
+        sysbus new Bus.BusMultiRegistration { address: 0xFFF14; size: 0x4; region: "data2" }
+    }
+    frequency: 32000000
+    TransmitIRQ -> intc@8
+    ReceiveIRQ -> intc@9
+    ErrorIRQ -> intc@10
+
+mdu: RL78.RL78_MDU @ {
+        sysbus 0xFFFF0;
+        sysbus new Bus.BusMultiRegistration { address: 0xF00E0; size: 0x10; region: "control" }
+    }
+    IRQ -> intc@45
+
+interval_timer: RL78.RL78_IntervalTimer @ sysbus 0xFFF90
+    IRQ -> intc@26
+
+clocks: RL78.RL78_ClockGenerator @ sysbus 0xFFFA0
+
+sysbus:
+    init:
+        Tag <0xF0000, 0xF002F> "SFR2"
+        Tag <0xF0040, 0xF00DF> "SFR2 (port modes, HOCODIV, flash control)"
+        Tag <0xF00F0, 0xF00FF> "PER0, OSMC, RPECTL, BCDADJ"
+        Tag <0xF0180, 0xF07FF> "TAU0/TAU1, IICA, DTC, RTC, PCLBUZ"
+        Tag <0xFFF18, 0xFFF43> "TDR0x, ADCR, ADM, KR, EGP/EGN"
+        Tag <0xFFF4C, 0xFFF8F> "IICA0, RTC, TDR0x"
+        Tag <0xFFF92, 0xFFF9F> "RTC, interval timer"
+        Tag <0xFFFA8, 0xFFFCF> "RESF, LVI, WDTE, CRC, DMA"

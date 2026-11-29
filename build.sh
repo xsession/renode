@@ -425,7 +425,7 @@ fi
 # This list contains all cores that will be built.
 # If you are adding a new core or endianness add it here to have the correct tlib built
 # custom-cores: the fork's extra tlib architectures follow upstream's list.
-CORES=(arm.le arm.be arm64.le arm-m.le arm-m.be ppc.le ppc.be ppc64.le ppc64.be i386.le x86_64.le riscv.le riscv64.le sparc.le sparc.be xtensa.le arm-experimental.le avr.le stm8.le mcs51.le pic16.le pic18.le c2000.le dspic33.le)
+CORES=(arm.le arm.be arm64.le arm-m.le arm-m.be ppc.le ppc.be ppc64.le ppc64.be i386.le x86_64.le riscv.le riscv64.le sparc.le sparc.be xtensa.le arm-experimental.le avr.le stm8.le mcs51.le pic16.le pic18.le c2000.le dspic33.le rl78.le)
 
 append_custom_core() {
   local core_config="$1"
