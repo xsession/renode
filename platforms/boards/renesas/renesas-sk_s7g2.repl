@@ -1,0 +1,19 @@
+// Renesas Synergy SK-S7G2 starter kit (R7FS7G27H3A01CFC). From the kit's user's manual (R12UM0004EU0100):
+// user LEDs LED1-3 on P600-P602, user switches S4 on P006 (IRQ11) and S5 on P005 (IRQ10), pressed = low; the
+// RS-232/RS-485 UART is SCI3 (RXD P706, TXD P707); the 2.4" QVGA TFT (ILI9341V, 4-wire 8-bit serial) is on RSPI0
+// (P100-P103, CS P103) with D/C on P115 and reset on P610. The on-board J-Link is outside the model.
+using "platforms/cpus/renesas/renesas-r7fs7g2.repl"
+
+led1: Miscellaneous.LED @ port6 0
+led2: Miscellaneous.LED @ port6 1
+led3: Miscellaneous.LED @ port6 2
+
+port6:
+    0 -> led1@0
+    1 -> led2@0
+    2 -> led3@0
+
+lcd: Video.ILI9341 @ spi0
+
+port1:
+    15 -> lcd@0

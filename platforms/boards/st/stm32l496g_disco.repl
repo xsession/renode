@@ -41,6 +41,15 @@ qspiFlashMemory: Memory.MappedMemory @ sysbus 0x90000000
 qspiFlash: SPI.Macronix_MX25R @ quadspi
     underlyingMemory: qspiFlashMemory
 
+// 1.54" 240x240 TFT, ST7789H2 on FMC bank 1 NE1 (16-bit 8080; RS on A19: registers at 0x60000000, data at
+// 0x60080000). Its picture: a Video.DisplayFrame with source lcd.
+lcdBus: Video.ParallelLcdBridge @ sysbus 0x60000000
+    dataOffset: 0x80000
+    size: 0x100000
+
+lcd: Video.ST7789 @ lcdBus
+    height: 240
+
 // 8 Mbit IS66WV51216EBLL PSRAM on FMC bank 1, NE2 (0x64000000)
 psram: Memory.MappedMemory @ sysbus 0x64000000
     size: 0x100000

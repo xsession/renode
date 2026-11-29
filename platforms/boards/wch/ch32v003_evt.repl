@@ -1,6 +1,8 @@
-// WCH CH32V003-EVT — CH32V003F4P6, RISC-V RV32EC @ 48 MHz
-// 16 KB Flash, 2 KB SRAM
-// On-board LED on PD0, BOOT button
-// Ultra-low-cost RISC-V eval board
-
+// WCH CH32V003F4P6-EVT: CH32V003F4P6 at 48 MHz (HSI and PLL). LED1/LED2 are free, wired with jumpers; the WCH
+// examples blink PD0. USART1: TX PD5, RX PD6 (the WCH-LinkE's serial port).
 using "platforms/cpus/wch/ch32v003.repl"
+
+led1: Miscellaneous.LED @ gpioPortD 0
+
+gpioPortD:
+    0 -> led1@0

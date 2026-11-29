@@ -1,0 +1,9 @@
+// A CH32V003F4P6 core board (TSSOP-20, 24 MHz crystal on PA1/PA2, USB-C power, power LED, reset button): the
+// emulated CPU runs from the 24 MHz HSI and PLL like after reset. The user LED is assumed on PD0, as on WCH's
+// evaluation board (wire one there, or rebind it in the Lab). USART1: TX PD5, RX PD6.
+using "platforms/cpus/wch/ch32v003.repl"
+
+led: Miscellaneous.LED @ gpioPortD 0
+
+gpioPortD:
+    0 -> led@0

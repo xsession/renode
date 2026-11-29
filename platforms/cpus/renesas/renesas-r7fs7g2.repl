@@ -1,0 +1,302 @@
+// Renesas Synergy S7G2 (R7FS7G27H): Cortex-M4F 240 MHz, 4 MB code flash, 64 KB data flash, 640 KB SRAM.
+// Its peripherals are the RA6M3's (same addresses and ICU event numbers, from FSP's R7FA6M3AH.h and bsp_elc.h):
+// ICU 0x40006000, PORT0-B 0x40040000 (+0x20) with PFS at 0x40040800 (+0x40), SCI0-9 0x40070000 (+0x20), RSPI0/1
+// 0x40072000 (+0x100), IIC0-2 0x40053000 (+0x100), GPT0-13 0x40078000 (+0x100), AGT0/1 0x40084000 (+0x100).
+// Clocks: the models take PCLKA/B/D as set below (120/60/120 MHz, the SSP defaults for 240 MHz ICLK).
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 240000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+code_flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x400000
+
+data_flash: Memory.MappedMemory @ sysbus 0x40100000
+    size: 0x10000
+
+sram: Memory.MappedMemory @ sysbus 0x1FFE0000
+    size: 0xA0000
+
+// standby SRAM (8 KB)
+standby_sram: Memory.MappedMemory @ sysbus 0x200FE000
+    size: 0x2000
+
+icu: IRQControllers.RenesasRA_ICU @ sysbus 0x40006000
+    nvic: nvic
+
+sysc_oscsf: Python.PythonPeripheral @ sysbus 0x4001E03C
+    size: 0x4
+    initable: true
+    script: "request.Value = 0xFF"
+
+gpt: Timers.RenesasRA_GPT @ sysbus 0x40078000
+    numberOf32BitChannels: 8
+    numberOf16BitChannels: 6
+    commonRegistersOffset: 0xff0
+    peripheralClockDFrequency: 120000000
+    [0x00-0x07] -> icu@[0x0B0-0x0B7]
+    [0x09-0x10] -> icu@[0x0BA-0x0C1]
+    [0x12-0x19] -> icu@[0x0C4-0x0CB]
+    [0x1B-0x22] -> icu@[0x0CE-0x0D5]
+    [0x24-0x2B] -> icu@[0x0D8-0x0DF]
+    [0x2D-0x34] -> icu@[0x0E2-0x0E9]
+    [0x36-0x3D] -> icu@[0x0EC-0x0F3]
+    [0x3F-0x46] -> icu@[0x0F6-0x0FD]
+    [0x48-0x4F] -> icu@[0x100-0x107]
+    [0x51-0x58] -> icu@[0x10A-0x111]
+    [0x5A-0x61] -> icu@[0x114-0x11B]
+    [0x63-0x6A] -> icu@[0x11E-0x125]
+    [0x6C-0x73] -> icu@[0x128-0x12F]
+    [0x75-0x7C] -> icu@[0x132-0x139]
+
+agt0: Timers.RenesasRA_AGT @ sysbus 0x40084000
+    lowSpeedOnChipOscillatorFrequency: 32768
+    subClockOscillatorFrequency: 32768
+    peripheralClockBFrequency: 60000000
+    IRQ -> icu@0x040
+    CompareMatchA -> icu@0x041
+    CompareMatchB -> icu@0x042
+
+agt1: Timers.RenesasRA_AGT @ sysbus 0x40084100
+    lowSpeedOnChipOscillatorFrequency: 32768
+    subClockOscillatorFrequency: 32768
+    peripheralClockBFrequency: 60000000
+    IRQ -> icu@0x043
+    CompareMatchA -> icu@0x044
+    CompareMatchB -> icu@0x045
+
+sci0: SCI.RenesasRA6M5_SCI @ sysbus 0x40070000
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x174
+    TransmitIRQ -> icu@0x175
+    TransmitEndIRQ -> icu@0x176
+
+sci1: SCI.RenesasRA6M5_SCI @ sysbus 0x40070020
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x17A
+    TransmitIRQ -> icu@0x17B
+    TransmitEndIRQ -> icu@0x17C
+
+sci2: SCI.RenesasRA6M5_SCI @ sysbus 0x40070040
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x180
+    TransmitIRQ -> icu@0x181
+    TransmitEndIRQ -> icu@0x182
+
+sci3: SCI.RenesasRA6M5_SCI @ sysbus 0x40070060
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x186
+    TransmitIRQ -> icu@0x187
+    TransmitEndIRQ -> icu@0x188
+
+sci4: SCI.RenesasRA6M5_SCI @ sysbus 0x40070080
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x18C
+    TransmitIRQ -> icu@0x18D
+    TransmitEndIRQ -> icu@0x18E
+
+sci5: SCI.RenesasRA6M5_SCI @ sysbus 0x400700A0
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x192
+    TransmitIRQ -> icu@0x193
+    TransmitEndIRQ -> icu@0x194
+
+sci6: SCI.RenesasRA6M5_SCI @ sysbus 0x400700C0
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x198
+    TransmitIRQ -> icu@0x199
+    TransmitEndIRQ -> icu@0x19A
+
+sci7: SCI.RenesasRA6M5_SCI @ sysbus 0x400700E0
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x19E
+    TransmitIRQ -> icu@0x19F
+    TransmitEndIRQ -> icu@0x1A0
+
+sci8: SCI.RenesasRA6M5_SCI @ sysbus 0x40070100
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x1A4
+    TransmitIRQ -> icu@0x1A5
+    TransmitEndIRQ -> icu@0x1A6
+
+sci9: SCI.RenesasRA6M5_SCI @ sysbus 0x40070120
+    frequency: 120000000
+    enableManchesterMode: false
+    enableFIFO: false
+    fullModel: false
+    ReceiveIRQ -> icu@0x1AA
+    TransmitIRQ -> icu@0x1AB
+    TransmitEndIRQ -> icu@0x1AC
+
+spi0: SPI.RenesasRA_RSPI @ sysbus 0x40072000
+    ReceiveIRQ -> icu@0x1BC
+    TransmitIRQ -> icu@0x1BD
+    IdleIRQ -> icu@0x1BE
+
+spi1: SPI.RenesasRA_RSPI @ sysbus 0x40072100
+    ReceiveIRQ -> icu@0x1C1
+    TransmitIRQ -> icu@0x1C2
+    IdleIRQ -> icu@0x1C3
+
+iic0: I2C.RenesasRA_IIC @ sysbus 0x40053000
+
+iic1: I2C.RenesasRA_IIC @ sysbus 0x40053100
+
+iic2: I2C.RenesasRA_IIC @ sysbus 0x40053200
+
+portMisc: GPIOPort.RenesasRA_GPIOMisc @ sysbus 0x40040D00
+
+port0: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040000;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040800; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x0
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port1: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040020;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040840; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x1
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port2: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040040;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040880; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x2
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port3: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040060;
+        sysbus new Bus.BusMultiRegistration { address: 0x400408C0; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x3
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port4: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040080;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040900; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x4
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port5: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x400400A0;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040940; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x5
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port6: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x400400C0;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040980; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x6
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port7: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x400400E0;
+        sysbus new Bus.BusMultiRegistration { address: 0x400409C0; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x7
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port8: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040100;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040A00; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x8
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port9: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040120;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040A40; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0x9
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port10: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040140;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040A80; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0xA
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+port11: GPIOPort.RenesasRA4_GPIO @ {
+        sysbus 0x40040160;
+        sysbus new Bus.BusMultiRegistration { address: 0x40040AC0; size: 0x40; region: "pinConfiguration" }
+    }
+    portNumber: 0xB
+    numberOfConnections: 16
+    pfsMisc: portMisc
+    [IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7, IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15] -> icu@[1-16]
+
+sysbus:
+    init:
+        Tag <0x4001E000, 0x4001E3FF> "SYSTEM"
+        Tag <0x40047000, 0x4004700F> "MSTP"
+        Tag <0x4001C000, 0x4001C0FF> "FCACHE"
+        Tag <0x40003000, 0x4000486B> "BUS"
+        Tag <0x40044200, 0x400442FF> "WDT"
+        Tag <0x40044400, 0x400444FF> "IWDT"
+        Tag <0x40050000, 0x40051FFF> "CAN"
+        Tag <0x4005C000, 0x4005DFFF> "ADC12"
+        Tag <0x40064000, 0x400640FF> "ETHERC"
+        Tag <0x40090000, 0x400907FF> "USBFS"
+        Tag <0x400A0000, 0x400A0FFF> "QSPI"
+        Tag <0x400E0000, 0x400E1FFF> "GLCDC"

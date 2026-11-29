@@ -2,11 +2,14 @@
 // LED3 (red) on PB4, LED4 (green) on PA5, user button B1 on PA0 (active high), linear touch sensor on the TSC
 // (groups 1-3), 2.04" e-paper (GDE021A1) on SPI1: CS PA15, D/C PB11, RESET PB2, BUSY PA8, power PB10.
 // An STM32L152C6 measures the MCU current (IDD, I2C1 address 0x84) - not modelled.
+// The e-paper is Parts.GDE021A1 (the picture: `epaper RenderFrame`, or a Video.DisplayFrame on it).
 
 using "platforms/cpus/st/stm32l053.repl"
 
 gpioPortB:
     4 -> led3@0
+    11 -> epaper@0
+    2 -> epaper@1
 
 gpioPortA:
     5 -> led4@0
@@ -21,3 +24,6 @@ userButton: Miscellaneous.Button @ gpioPortA 0
 // the IDD-measurement MCU (STM32L152C6, "MFX" in the Cube examples) answers on I2C1 at 0x42 (0x84 8-bit);
 // the examples write its control register at start-up. Writes are accepted, reads return zeros.
 idd: Mocks.DummyI2CSlave @ i2c1 0x42
+
+// 2.04" e-paper on SPI1 (D/C PB11, RESET PB2; BUSY PA8 stays low: every operation completes at once)
+epaper: Parts.GDE021A1 @ spi1

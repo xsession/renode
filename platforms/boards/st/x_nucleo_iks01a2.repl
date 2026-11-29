@@ -1,0 +1,17 @@
+// ST X-NUCLEO-IKS01A2 motion MEMS and environmental sensor shield on a NUCLEO's Arduino header, I2C1 (D14 SDA /
+// D15 SCL). Load it after the NUCLEO board: `machine LoadPlatformDescription @platforms/boards/st/x_nucleo_iks01a2.repl`.
+// U2 LSM6DSL 6-axis IMU (0xD6/0xD7: 7-bit 0x6B), U1 LSM303AGR accelerometer (0x32: 0x19) and magnetometer (0x3C: 0x1E),
+// U3 HTS221 humidity and temperature (0xBE: 0x5F), U4 LPS22HB pressure (0xBA: 0x5D). The interrupt lines and the
+// DIL24 adapter socket are not modelled. Physical values: the sensors' properties (AccelX/Y/Z in g, GyroX/Y/Z in
+// dps, FieldX/Y/Z in gauss, Temperature in °C, Humidity in %rH, Pressure in hPa).
+
+lsm6dsl: Parts.LSM6DS @ i2c1 0x6B
+    model: "LSM6DSL"
+
+lsm303agrAccel: Parts.LSM303AGR_Accel @ i2c1 0x19
+
+lsm303agrMag: Parts.LSM303AGR_Mag @ i2c1 0x1E
+
+hts221: Parts.HTS221 @ i2c1 0x5F
+
+lps22hb: Parts.LPS22HB @ i2c1 0x5D
