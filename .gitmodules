@@ -47,3 +47,6 @@
 [submodule "tools/NativeInterface/third-party/DNNE"]
 	path = tools/NativeInterface/third-party/DNNE
 	url = https://github.com/antmicro/DNNE
+[submodule "tools/fpga_emulator"]
+	path = tools/fpga_emulator
+	url = https://github.com/xsession/fpga_emulator.git
