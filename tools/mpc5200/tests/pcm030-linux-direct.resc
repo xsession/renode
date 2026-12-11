@@ -1,0 +1,30 @@
+# Linux 6.6 straight from Renode, without U-Boot (faster to iterate on):
+# renode --console --disable-gui -e "set kernel @<vmlinux.bin (objcopy -O binary)>; set dtb @<dtb with clocks filled>;
+#   set out @<absolute UART log path>; include @tools/mpc5200/tests/pcm030-linux-direct.resc"
+# The DTB must carry what U-Boot would fill in: timebase-frequency 33333333, bus-frequency and the IPB/PCI clocks,
+# and chosen/bootargs = "console=ttyPSC0,115200".
+mach create "pcm030"
+machine LoadPlatformDescription @platforms/boards/phycore-mpc5200b-tiny.repl
+sysbus LoadBinary $kernel 0x0
+sysbus LoadBinary $dtb 0x00F00000
+# ePAPR entry: r3 = DTB, r4 = r5 = 0, r6 = ePAPR magic, r7 = size of the initially mapped area.
+# MSR keeps its reset value (IP set): writing MSR from the monitor bypasses the exception-prefix update,
+# while the kernel's own rfi clears IP and moves the vectors to 0.
+cpu SetRegister 3 0x00F00000
+cpu SetRegister 4 0
+cpu SetRegister 5 0
+cpu SetRegister 6 0x45504150
+cpu SetRegister 7 0x04000000
+cpu PC 0
+# MBAR to 0xF0000000, as the boot loader leaves it
+sysbus WriteDoubleWord 0x80000000 0x0000F000
+psc3 CreateFileBackend $out true
+emulation RunFor "15"
+psc3 WriteLine "echo hello-mpc5200"
+emulation RunFor "0.5"
+psc3 WriteLine "sleep 2"
+emulation RunFor "3"
+psc3 WriteLine "interrupts"
+emulation RunFor "0.5"
+psc3 WriteLine "uptime"
+emulation RunFor "0.5"

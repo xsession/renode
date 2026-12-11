@@ -1,0 +1,25 @@
+# Linux on the Arria 10 SoC development kit HPS, started the way U-Boot starts it:
+# renode --console --disable-gui -e "set zimage @<zImage>; set dtb @<socfpga_arria10_socdk_sdmmc.dtb>;
+#   set out @<absolute UART1 log path>; include @tools/arria10/tests/a10-linux.resc"
+# Optional: set fabric @<fpga_bus.so> (built by the FPGA emulator's tools/bus_case.py) to put an FPGA design
+# behind the lightweight HPS-to-FPGA bridge at 0xFF200000.
+$bootargs?="console=ttyS0,115200n8 earlycon=uart8250,mmio32,0xffc02100"
+$disabled?="mmc@ff808000"
+mach create "a10"
+machine LoadPlatformDescription @platforms/boards/intel-arria10-socdk.repl
+sysbus LoadBinary $zimage 0x01000000
+sysbus LoadFdt $dtb 0x0F000000 $bootargs false $disabled
+cpu SetRegister 0 0
+cpu SetRegister 1 0xFFFFFFFF
+cpu SetRegister 2 0x0F000000
+cpu PC 0x01000000
+uart1 CreateFileBackend $out true
+emulation RunFor "20"
+uart1 WriteLine "echo hello-arria10"
+emulation RunFor "0.5"
+uart1 WriteLine "sleep 2"
+emulation RunFor "3"
+uart1 WriteLine "interrupts"
+emulation RunFor "0.5"
+uart1 WriteLine "uptime"
+emulation RunFor "0.5"

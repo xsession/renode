@@ -1,0 +1,28 @@
+# U-Boot 2017.05 -> Linux 6.6 on the phyCORE-MPC5200B-tiny model, without Robot Framework:
+# renode --console --disable-gui -e "set uboot @<u-boot.bin>; set uimage @<uImage>; set dtb @<pcm030.dtb>;
+#   set out @<absolute UART log path>; include @tools/mpc5200/tests/pcm030-linux.resc"
+mach create "pcm030"
+machine LoadPlatformDescription @platforms/boards/phycore-mpc5200b-tiny.repl
+sysbus LoadBinary $uboot 0xFFF00000
+sysbus LoadBinary $uimage 0x01000000
+sysbus LoadBinary $dtb 0x00F00000
+psc3 CreateFileBackend $out true
+# U-Boot counts down 3 s before autoboot: stop it, then boot the kernel from RAM
+emulation RunFor "1.5"
+psc3 WriteLine ""
+emulation RunFor "0.2"
+# the 14 MiB kernel fills the first 8 MiB, where U-Boot would put the command line and DTB
+psc3 WriteLine "setenv bootm_mapsize 0x2000000; setenv bootm_size 0x2000000"
+emulation RunFor "0.1"
+psc3 WriteLine "setenv bootargs console=ttyPSC0,115200"
+emulation RunFor "0.1"
+psc3 WriteLine "bootm 0x01000000 - 0x00F00000"
+emulation RunFor "20"
+psc3 WriteLine "echo hello-mpc5200"
+emulation RunFor "0.5"
+psc3 WriteLine "sleep 2"
+emulation RunFor "3"
+psc3 WriteLine "interrupts"
+emulation RunFor "0.5"
+psc3 WriteLine "uptime"
+emulation RunFor "0.5"

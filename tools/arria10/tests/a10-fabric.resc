@@ -1,0 +1,47 @@
+# FPGA fabric behind the Arria 10 lightweight HPS-to-FPGA bridge, driven from the monitor.
+# renode --console --disable-gui -e "set fabric @<out>/fpga_bus.so; include @<out>/FpgaBus.cs;
+#   include @tools/arria10/tests/a10-fabric.resc"      (<out> from the FPGA emulator's tools/bus_case.py)
+mach create "a10-fabric"
+machine LoadPlatformDescription @platforms/boards/intel-arria10-socdk.repl
+machine LoadPlatformDescriptionFromString "fpga: Miscellaneous.FpgaBus @ sysbus 0xFF200000 { 0 -> gic@19 }"
+fpga Load $fabric 100000000
+cpu IsHalted true
+cpu1 IsHalted true
+emulation RunFor "0.001"
+echo "id"
+sysbus ReadDoubleWord 0xFF200000
+sysbus WriteDoubleWord 0xFF200004 0x12345678
+sysbus WriteByte 0xFF200005 0xAB
+echo "scratch"
+sysbus ReadDoubleWord 0xFF200004
+sysbus WriteDoubleWord 0xFF200008 0x1FFFF
+sysbus WriteDoubleWord 0xFF20000C 0x3FFFE
+emulation RunFor "0.000001"
+echo "product lo/hi (131071 * -2)"
+sysbus ReadDoubleWord 0xFF200010
+sysbus ReadDoubleWord 0xFF200014
+sysbus WriteDoubleWord 0xFF201010 0xCAFEF00D
+sysbus WriteDoubleWord 0xFF201FFC 0x01020304
+echo "ram"
+sysbus ReadDoubleWord 0xFF201010
+sysbus ReadDoubleWord 0xFF201FFC
+sysbus WriteDoubleWord 0xFF200108 0x5A
+sysbus WriteDoubleWord 0xFF200008 2
+echo "table[2]"
+sysbus ReadDoubleWord 0xFF20002C
+echo "timer: 1 ms period at 100 MHz, run 10.5 ms, expect 10 expiries"
+sysbus WriteDoubleWord 0xFF200024 1
+sysbus WriteDoubleWord 0xFF20001C 100000
+emulation RunFor "0.0105"
+sysbus ReadDoubleWord 0xFF200028
+sysbus ReadDoubleWord 0xFF200020
+echo "irq line to gic spi 19"
+fpga IrqLines
+sysbus WriteDoubleWord 0xFF200020 1
+sysbus ReadDoubleWord 0xFF200020
+fpga IrqLines
+echo "cycles, fabric ns, virtual ns, transfers"
+fpga FabricCycles
+fpga FabricNanoseconds
+fpga VirtualNanoseconds
+fpga Transfers

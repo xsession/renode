@@ -1,0 +1,17 @@
+// phyCORE-MPC5200B-tiny (PCM-030): MPC5200B, 64 MB DDR SDRAM, 16 MB NOR flash at 0xFF000000,
+// console on PSC3. U-Boot (pcm030_defconfig) runs from the top of flash: load u-boot.bin at
+// 0xFFF00000, the core starts at the reset vector 0xFFF00100.
+
+using "platforms/cpus/nxp/mpc5200b.repl"
+
+sdram: Memory.MappedMemory @ sysbus 0x0
+    size: 0x4000000
+
+flash: Memory.MappedMemory @ sysbus 0xFF000000
+    size: 0x1000000
+
+// I2C2: PCF8563 real-time clock and CAT24WC32 EEPROM (U-Boot environment)
+rtcI2c: Miscellaneous.PCF8563 @ i2c2 0x51
+
+eeprom: Miscellaneous.AT24Cxx @ i2c2 0x52
+    sizeKbits: 32

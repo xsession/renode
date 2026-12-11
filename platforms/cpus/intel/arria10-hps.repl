@@ -1,0 +1,202 @@
+// Intel (Altera) Arria 10 SoC: the hard processor system (HPS), dual Cortex-A9 MPCore.
+// Addresses and interrupts follow Linux's socfpga_arria10.dtsi; interrupt numbers below are GIC SPI numbers.
+// Clocks: the clock manager is preset as U-Boot leaves it on the SoC development kit with a 25 MHz osc1:
+// main PLL 1200 MHz (MPU 1200 MHz, TWD 300 MHz), NoC 400 MHz, l4_main 400, l4_mp 200, l4_sp 100 and
+// l4_sys_free 100 MHz. The FPGA fabric and its bridges are added by the board or by tools/arria10.
+
+cpu: CPU.ARMv7A @ sysbus
+    cpuType: "cortex-a9"
+    genericInterruptController: gic
+    cpuId: 0
+
+cpu1: CPU.ARMv7A @ sysbus
+    cpuType: "cortex-a9"
+    genericInterruptController: gic
+    cpuId: 1
+
+gic: IRQControllers.ARM_GenericInterruptController @ {
+        sysbus new Bus.BusMultiRegistration { address: 0xFFFFD000; size: 0x1000; region: "distributor" };
+        sysbus new Bus.BusMultiRegistration { address: 0xFFFFC100; size: 0x100; region: "cpuInterface" }
+    }
+    supportsTwoSecurityStates: false
+    architectureVersion: .GICv1
+    CPUInterfaceProductIdentifier: 0x390
+    CPUInterfaceRevision: 0x2
+    CPUInterfaceImplementer: 0x43B
+
+scu: Miscellaneous.ArmSnoopControlUnit @ sysbus 0xFFFFC000
+
+privateTimer0: Timers.ARM_PrivateTimer @ {
+        sysbus new Bus.BusPointRegistration { address: 0xFFFFC600; cpu: cpu }
+    }
+    -> gic#0@29
+    frequency: 300000000
+
+privateTimer1: Timers.ARM_PrivateTimer @ {
+        sysbus new Bus.BusPointRegistration { address: 0xFFFFC600; cpu: cpu1 }
+    }
+    -> gic#1@29
+    frequency: 300000000
+
+globalTimer: Timers.ARM_GlobalTimer @ sysbus 0xFFFFC200
+    0 -> gic#0@27
+    frequency: 300000000
+    irqController: gic
+
+l2cache: Cache.PL310 @ sysbus <0xFFFFF000, +0x1000>
+
+ocram: Memory.MappedMemory @ sysbus 0xFFE00000
+    size: 0x40000
+
+// Managers. The reset manager releases CPU1 (Linux SMP bring-up) and handles software resets;
+// the clock and system managers keep what is written (the system manager holds cpu1-start at 0x230).
+rstmgr: Miscellaneous.SocFPGA_A10_ResetManager @ sysbus 0xFFD05000
+    cpu1: cpu1
+
+clkmgr: Memory.ArrayMemory @ sysbus 0xFFD04000
+    size: 0x1000
+
+sysmgr: Memory.ArrayMemory @ sysbus 0xFFD06000
+    size: 0x1000
+
+uart0: UART.NS16550 @ sysbus <0xFFC02000, +0x100>
+    wideRegisters: true
+    IRQ -> gic@110
+
+uart1: UART.NS16550 @ sysbus <0xFFC02100, +0x100>
+    wideRegisters: true
+    IRQ -> gic@111
+
+// SP timers on l4_sp_clk, OSC1 timers on l4_sys_free_clk (both 100 MHz here)
+sptimer0: Timers.DesignWare_APB_Timer @ sysbus 0xFFC02700
+    frequency: 100000000
+    IRQ -> gic@115
+
+sptimer1: Timers.DesignWare_APB_Timer @ sysbus 0xFFC02800
+    frequency: 100000000
+    IRQ -> gic@116
+
+osc1timer0: Timers.DesignWare_APB_Timer @ sysbus 0xFFD00000
+    frequency: 100000000
+    IRQ -> gic@117
+
+osc1timer1: Timers.DesignWare_APB_Timer @ sysbus 0xFFD00100
+    frequency: 100000000
+    IRQ -> gic@118
+
+gpio0: GPIOPort.DesignWare_APB_GPIO @ sysbus <0xFFC02900, +0x100>
+    numberOfGPIOS: 24
+    IRQ -> gic@112
+
+gpio1: GPIOPort.DesignWare_APB_GPIO @ sysbus <0xFFC02A00, +0x100>
+    numberOfGPIOS: 24
+    IRQ -> gic@113
+
+gpio2: GPIOPort.DesignWare_APB_GPIO @ sysbus <0xFFC02B00, +0x100>
+    numberOfGPIOS: 24
+    IRQ -> gic@114
+
+i2c0: I2C.DesignWare_APB_I2C @ sysbus <0xFFC02200, +0x100>
+    rxFifoSize: 64
+    txFifoSize: 64
+    addEncodedParameters: true
+    IRQ -> gic@105
+
+i2c1: I2C.DesignWare_APB_I2C @ sysbus <0xFFC02300, +0x100>
+    rxFifoSize: 64
+    txFifoSize: 64
+    addEncodedParameters: true
+    IRQ -> gic@106
+
+i2c2: I2C.DesignWare_APB_I2C @ sysbus <0xFFC02400, +0x100>
+    rxFifoSize: 64
+    txFifoSize: 64
+    addEncodedParameters: true
+    IRQ -> gic@107
+
+i2c3: I2C.DesignWare_APB_I2C @ sysbus <0xFFC02500, +0x100>
+    rxFifoSize: 64
+    txFifoSize: 64
+    addEncodedParameters: true
+    IRQ -> gic@108
+
+i2c4: I2C.DesignWare_APB_I2C @ sysbus <0xFFC02600, +0x100>
+    rxFifoSize: 64
+    txFifoSize: 64
+    addEncodedParameters: true
+    IRQ -> gic@109
+
+spi0: SPI.DesignWare_SPI @ sysbus <0xFFDA4000, +0x100>
+    transmitDepth: 256
+    receiveDepth: 256
+    numberOfTargets: 4
+    IRQ -> gic@101
+
+spi1: SPI.DesignWare_SPI @ sysbus <0xFFDA5000, +0x100>
+    transmitDepth: 256
+    receiveDepth: 256
+    numberOfTargets: 4
+    IRQ -> gic@102
+
+usb0: USB.DesignWare_USB_OTG @ sysbus <0xFFB00000, +0x10000>
+    IRQ -> gic@95
+
+usb1: USB.DesignWare_USB_OTG @ sysbus <0xFFB40000, +0x10000>
+    IRQ -> gic@96
+
+dma: DMA.PL330_DMA @ sysbus 0xFFDA1000
+    numberOfSupportedEventsAndInterrupts: 8
+    numberOfSupportedPeripheralRequestInterfaces: 32
+    AbortIRQ -> gic@91
+    [0-7] -> gic@[83-90]
+
+// Register storage only: watchdogs, SD/MMC host, QSPI, NAND, EMAC1/2, FPGA manager, SDRAM and ECC
+// controllers, NoC firewalls. Linux probes them without data moving (see tools/arria10/PERIPHERALS.md).
+watchdog0: Memory.ArrayMemory @ sysbus 0xFFD00200
+    size: 0x100
+
+watchdog1: Memory.ArrayMemory @ sysbus 0xFFD00300
+    size: 0x100
+
+sdmmc: Memory.ArrayMemory @ sysbus 0xFF808000
+    size: 0x1000
+
+qspi: Memory.ArrayMemory @ sysbus 0xFF809000
+    size: 0x100
+
+emac0: Network.SynopsysEthernetMAC @ sysbus <0xFF800000, +0x2000>
+    version: SynopsysEthernetVersion.BeagleV
+    IRQ -> gic@92
+
+emac1: Memory.ArrayMemory @ sysbus 0xFF802000
+    size: 0x2000
+
+emac2: Memory.ArrayMemory @ sysbus 0xFF804000
+    size: 0x2000
+
+fpgamgr: Memory.ArrayMemory @ sysbus 0xFFD03000
+    size: 0x100
+
+fpgamgrData: Memory.ArrayMemory @ sysbus 0xFFCFE400
+    size: 0x100
+
+sdrctl: Memory.ArrayMemory @ sysbus 0xFFCFB000
+    size: 0x1000
+
+eccRegs: Memory.ArrayMemory @ sysbus 0xFF8C0000
+    size: 0x9000
+
+nocFirewalls: Memory.ArrayMemory @ sysbus 0xFFD13000
+    size: 0x1000
+
+sysbus:
+    init:
+        // clock manager: main PLL VCO1 divf 47 -> 1200 MHz, peripheral PLL divf 39 -> 1000 MHz,
+        // NoC base divider 2 -> 400 MHz, l4 dividers (l4_main /1, l4_mp /2, l4_sp /4), all gates on
+        WriteDoubleWord 0xFFD04044 0x0000002F
+        WriteDoubleWord 0xFFD040C4 0x00000027
+        WriteDoubleWord 0xFFD04144 0x00000002
+        WriteDoubleWord 0xFFD040A8 0x00020100
+        WriteDoubleWord 0xFFD04048 0x0000000F
+        WriteDoubleWord 0xFFD040C8 0x00000FFF
+        Tag <0xFF111000, 0xFF112FFF> "CoreSight PMU/CTI"

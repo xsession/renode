@@ -1,0 +1,10 @@
+# Bare-metal register test on the phyCORE-MPC5200B-tiny board:
+# renode -e "set elf @<built mpc5200b_test.elf>; set out @<absolute path of the UART log>; include @tools/mpc5200/tests/periph.resc"
+mach create "pcm030"
+machine LoadPlatformDescription @platforms/boards/phycore-mpc5200b-tiny.repl
+sysbus LoadELF $elf
+cpu PC 0xFFF00100
+psc3 CreateFileBackend $out true
+emulation RunFor "0.1"
+psc3 WriteChar 0x78
+emulation RunFor "0.01"

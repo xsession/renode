@@ -1,0 +1,10 @@
+# phyCORE-MPC5200B-tiny: boot U-Boot 2017.05 (pcm030_defconfig) from the top of flash.
+# Set $uboot to u-boot.bin before including this script; $kernel/$dtb optional.
+:name: MPC5200B pcm030
+
+$uboot?=@/dev/shm/mpc5200/ub-pcm030/u-boot.bin
+
+mach create "pcm030"
+machine LoadPlatformDescription @platforms/boards/phycore-mpc5200b-tiny.repl
+sysbus LoadBinary $uboot 0xFFF00000
+showAnalyzer sysbus.psc3

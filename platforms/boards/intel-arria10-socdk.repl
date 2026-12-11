@@ -1,0 +1,27 @@
+// Intel Arria 10 SoC Development Kit (HPS side): 1 GB HPS DDR4, console on UART1, the I2C1 devices that
+// Linux's socfpga_arria10_socdk.dtsi lists and that Renode has models for (the 24C32 EEPROM).
+using "platforms/cpus/intel/arria10-hps.repl"
+
+ddr: Memory.MappedMemory @ sysbus 0x0
+    size: 0x40000000
+
+eeprom: Miscellaneous.AT24Cxx @ i2c1 0x51
+    sizeKbits: 32
+
+// Micrel KSZ9031 RGMII PHY on EMAC0
+phy: Network.EthernetPhysicalLayer @ emac0 4
+    Id1: 0x0022
+    Id2: 0x1622
+    BasicControl: 0x1140
+    BasicStatus: 0x796D
+    AutoNegotiationAdvertisement: 0x01E1
+    AutoNegotiationLinkPartnerBasePageAbility: 0xC5E1
+    AutoNegotiationExpansion: 0x000F
+    MasterSlaveControl: 0x0300
+    MasterSlaveStatus: 0x3C00
+    ExtendedStatus: 0x3000
+
+// MAX V system resource chip on chip select 0 (Renode numbers DesignWare SPI targets from 1):
+// LEDs, push buttons, DIP switches, power-good, resets
+a10sr: SPI.Altera_A10SR @ spi1 1
+    IRQ -> gpio1@5

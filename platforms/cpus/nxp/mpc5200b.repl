@@ -1,0 +1,148 @@
+// NXP (Freescale) MPC5200B: e300/G2_LE PowerPC core with the MPC5200 peripheral set.
+//
+// The internal register block (MBAR) is 0x80000000 at reset; U-Boot moves it to 0xF0000000,
+// where Linux device trees expect it. The modules are registered at 0xF0000000 and a small
+// register window stays at 0x80000000 to absorb the relocation write.
+//
+// Interrupt numbers on the PIC are level1 * 32 + level2 from the device tree specifier
+// <level1 level2 sense>: critical = 0, main = 1, peripheral = 2.
+//
+// Clocks follow the 33.333 MHz reference of real boards: 133.33 MHz XLB bus, IPB = XLB, a 400 MHz core and
+// the time base at bus / 4. Linux takes timebase-frequency from the device tree; it must equal TimeBaseFrequency
+// (CDM PORCFG = 0x08). The time base runs at bus/4.
+
+sysbus:
+    Endianess: Endianess.BigEndian
+
+cpu: CPU.PowerPc @ sysbus
+    cpuType: "MPC5200B"
+    TimeBaseFrequency: 33333333
+    PerformanceInMips: 400
+
+// --- internal register block (MBAR = 0xF0000000) ---
+
+// memory map control: chip selects, boot and SDRAM chip-select windows
+mmapCtl: Memory.ArrayMemory @ sysbus 0xF0000000
+    size: 0x100
+
+// register window at the reset value of MBAR, written once by the boot loader
+mbarReset: Memory.ArrayMemory @ sysbus 0x80000000
+    size: 0x100
+
+sdramCtl: Memory.ArrayMemory @ sysbus 0xF0000100
+    size: 0x100
+
+// clock distribution module; reset values are written in the init block below
+cdm: Memory.ArrayMemory @ sysbus 0xF0000200
+    size: 0x100
+
+lpc: Memory.ArrayMemory @ sysbus 0xF0000300
+    size: 0x100
+
+pic: IRQControllers.MPC5200_PIC @ sysbus 0xF0000500
+    IRQ -> cpu@0
+
+gpt0: Timers.MPC5200_GPT @ sysbus 0xF0000600
+    canBeWatchdog: true
+    IRQ -> pic@41
+
+gpt1: Timers.MPC5200_GPT @ sysbus 0xF0000610
+    IRQ -> pic@42
+
+gpt2: Timers.MPC5200_GPT @ sysbus 0xF0000620
+    IRQ -> pic@43
+
+gpt3: Timers.MPC5200_GPT @ sysbus 0xF0000630
+    IRQ -> pic@44
+
+gpt4: Timers.MPC5200_GPT @ sysbus 0xF0000640
+    IRQ -> pic@45
+
+gpt5: Timers.MPC5200_GPT @ sysbus 0xF0000650
+    IRQ -> pic@46
+
+gpt6: Timers.MPC5200_GPT @ sysbus 0xF0000660
+    IRQ -> pic@47
+
+gpt7: Timers.MPC5200_GPT @ sysbus 0xF0000670
+    IRQ -> pic@48
+
+sliceTimers: Memory.ArrayMemory @ sysbus 0xF0000700
+    size: 0x100
+
+rtc: Memory.ArrayMemory @ sysbus 0xF0000800
+    size: 0x100
+
+mscan: Memory.ArrayMemory @ sysbus 0xF0000900
+    size: 0x100
+
+// simple GPIO (0xB00) and wakeup GPIO (0xC00)
+gpio: Memory.ArrayMemory @ sysbus 0xF0000B00
+    size: 0x200
+
+pciCtl: Memory.ArrayMemory @ sysbus 0xF0000D00
+    size: 0x100
+
+spi: Memory.ArrayMemory @ sysbus 0xF0000F00
+    size: 0x100
+
+usbOhci: Memory.ArrayMemory @ sysbus 0xF0001000
+    size: 0x100
+
+bestcomm: DMA.MPC5200_BestComm @ sysbus 0xF0001200
+    IRQ -> pic@64
+
+xlb: Memory.ArrayMemory @ sysbus 0xF0001F00
+    size: 0x100
+
+psc1: UART.MPC5200_PSC @ sysbus 0xF0002000
+    IRQ -> pic@65
+
+psc2: UART.MPC5200_PSC @ sysbus 0xF0002200
+    IRQ -> pic@66
+
+psc3: UART.MPC5200_PSC @ sysbus 0xF0002400
+    IRQ -> pic@67
+
+psc4: UART.MPC5200_PSC @ sysbus 0xF0002600
+    IRQ -> pic@75
+
+psc5: UART.MPC5200_PSC @ sysbus 0xF0002800
+    IRQ -> pic@76
+
+psc6: UART.MPC5200_PSC @ sysbus 0xF0002C00
+    IRQ -> pic@68
+
+fec: Memory.ArrayMemory @ sysbus 0xF0003000
+    size: 0x400
+
+ata: Memory.ArrayMemory @ sysbus 0xF0003A00
+    size: 0x100
+
+lpbFifo: Memory.ArrayMemory @ sysbus 0xF0003C00
+    size: 0x100
+
+i2c1: I2C.NXP_IMX_I2C @ sysbus 0xF0003D00
+    size: 0x40
+    registerInTopByte: true
+    IRQ -> pic@79
+
+i2c2: I2C.NXP_IMX_I2C @ sysbus 0xF0003D40
+    size: 0x40
+    registerInTopByte: true
+    IRQ -> pic@80
+
+sram: Memory.MappedMemory @ sysbus 0xF0008000
+    size: 0x4000
+
+sysbus:
+    init:
+        // CDM: JTAG ID of the MPC5200B, PORCFG (VCO = 16 x 33 MHz, XLB = VCO / 4,
+        // core = 3 x XLB), IPB clock = XLB, all module clocks enabled, PLL locked
+        WriteDoubleWord 0xF0000200 0x1001101D
+        WriteDoubleWord 0xF0000204 0x00000008
+        WriteDoubleWord 0xF000020C 0x00000000
+        WriteDoubleWord 0xF0000214 0x00FFFFFF
+        WriteDoubleWord 0xF0000224 0x80000000
+        // XLB arbiter version register
+        WriteDoubleWord 0xF0001F44 0x00000001
