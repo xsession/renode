@@ -78,9 +78,9 @@ vref: AVR.AVRxt_SystemBlock @ sysbus <0x8000A0, +0x10>
     kind: "storage"
     size: 0x10
 
-wdt: AVR.AVRxt_SystemBlock @ sysbus <0x800100, +0x10>
-    kind: "storage"
-    size: 0x10
+wdt: AVR.AVRxt_WDT @ sysbus <0x800100, +0x10>
+    cpu: cpu
+    rstctrl: rstctrl
 
 cpuint: AVR.AVRxt_SystemBlock @ sysbus <0x800110, +0x10>
     kind: "cpuint"

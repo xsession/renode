@@ -158,7 +158,54 @@ ATmega2560 and ATmega4809 at -Os and -O2.
   (periodic, 8-bit PWM), USART, SPI, TWI host, ADC0 with VREF, NVMCTRL with EEPROM, signature row,
   CPUINT/CLKCTRL/RSTCTRL, and storage for the remaining blocks.
 - **Platform generator.** `tools/avr/gen_platform.py` writes the classic platform descriptions from
-  datasheet tables; the ATmega4809 description is written by hand.
+  datasheet tables; the ATmega4809 description is written by hand, and `tools/avr/gen_xt_variants.py` derives the
+  other 0-series parts from it.
+
+## Bare-metal parts, tests and debugging
+
+Besides the Arduino boards, `platforms/cpus/microchip/` has platforms for these parts:
+
+| Family | Parts |
+|---|---|
+| classic megaAVR | ATmega328P, ATmega2560, ATmega32U4, ATmega164P, ATmega324P, ATmega644P, ATmega1284P (Timer3, USART1) |
+| old register map | ATmega16, ATmega32 |
+| megaAVR 0-series | ATmega4809, 4808, 3209, 3208, 1609, 1608, 809, 808 (the x08 parts without PORTB/PORTE, USART3, TCB3) |
+
+The CPU also knows ATmega48/88/8, ATmega164/324/644 (non-P), ATmega16A/32A (flash, SRAM, vectors), without
+platforms.
+
+**ATmega16/32.** These parts share I/O addresses between blocks (UBRRH/UCSRC by URSEL, SFIOR, MCUCSR/MCUCR bits of
+several blocks, TIMSK/TIFR for all timers). The platform puts the newer-layout models (as on the ATmega644P) at
+data 0xF000 + their ATmega644P address and forwards the old addresses: `AVR_ByteForward` for plain registers,
+`AVR_BitMapRegister` for registers whose bits belong to several blocks (write-one-to-clear flags stay so),
+`AVR_UrselRegister` for UBRRH/UCSRC. Not modelled: the double read of UCSRC, Timer2 on a 32 kHz crystal.
+The SE/SM bits sit at different places on the two parts; the CPU reads them through `SleepControlAddress` and
+`SleepEnableMask`.
+
+**Watchdog on the 0-series.** `AVRxt_WDT` resets the machine after the CTRLA period (RSTCTRL.RSTFR shows WDRF);
+WDR restarts it. Window mode and CCP timing are not modelled. avr-libc 2.0's `wdt_enable()` writes period 0
+(off) for WDTO_15MS on these parts; write `WDT.CTRLA` with `_PROTECTED_WRITE`.
+
+**Tests.** `tools/avr/baremetal/` has small avr-gcc programs that run on every part above: blink, uart_echo,
+timer_irq (sleep and wake-up by Timer1/TCB0), adc, eeprom, extint (INT0 / PORT pin interrupt and pull-up),
+twi_spi (classic and old parts) and watchdog (reset and reset cause). `avr_test.h` hides the three register
+families. Directive comments in each program say how long to run, what to send and what to expect:
+
+```bash
+AVR_GCC=<bin>/avr-gcc RENODE_BIN=... python3 tools/avr/baremetal/run_tests.py [--parts atmega16,atmega4809] [test ...]
+```
+
+**Debugging.** Renode's GDB server speaks avr-gdb's register layout (r0-r31, SREG, SP, PC as a byte address) and
+address spaces (flash at 0, data space at 0x800000). Load the platform and the ELF, then
+`cpu ExecutionMode SingleStep` (to wait at the reset vector) and `machine StartGdbServer 3333 true`. Breakpoints,
+stepping, memory and register access and data watchpoints (stopping right after the access) work with GDB 15;
+GDB 7.8 (the Arduino toolchain's) fails on `continue` because it mishandles the reverse execution Renode offers.
+
+**Oracle.** `tools/avr/compare_sim.py` runs a program on GDB's own AVR simulator (`target sim`, an avr-gdb
+configured with `--enable-sim`) and on Renode, single-steps both and compares PC, r0-r31, SREG and SP after every
+instruction. The simulator is only run, never copied (GPL). `tests/isa_c.c` matches for 20,000 steps on the
+ATmega328P (-Os, -O2) and the ATmega2560 (about a minute each; GDB's scripted stepping slows down on much longer
+runs, so compare windows with `--start <function>`).
 
 ## Parts (sensors, actuators, displays)
 
