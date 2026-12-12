@@ -151,7 +151,7 @@ dma: DMA.PL330_DMA @ sysbus 0xFFDA1000
     [0-7] -> gic@[83-90]
 
 // Register storage only: watchdogs, SD/MMC host, QSPI, NAND, EMAC1/2, FPGA manager, SDRAM and ECC
-// controllers, NoC firewalls. Linux probes them without data moving (see tools/arria10/PERIPHERALS.md).
+// controllers, NoC firewalls. Linux probes them without data moving (see tools/arria10/README.md).
 watchdog0: Memory.ArrayMemory @ sysbus 0xFFD00200
     size: 0x100
 

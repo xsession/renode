@@ -1,0 +1,12 @@
+# The bare-metal test with an FPGA design behind the lightweight HPS-to-FPGA bridge (0xFF200000, interrupts
+# from SPI 19). <out> is a directory written by the FPGA emulator's tools/bus_case.py:
+# renode --console --disable-gui -e "set elf @<a10_test.elf>; set out @<absolute UART1 log>;
+#   set fabric @<out>/fpga_bus.so; include @<out>/FpgaBus.cs; include @tools/arria10/tests/a10-baremetal-fabric.resc"
+mach create "a10-test"
+machine LoadPlatformDescription @platforms/boards/intel-arria10-socdk.repl
+machine LoadPlatformDescriptionFromString "fpga: Miscellaneous.FpgaBus @ sysbus 0xFF200000 { [0-31] -> gic@[19-50] }"
+fpga Load $fabric 100000000
+sysbus LoadELF $elf
+cpu1 IsHalted true
+uart1 CreateFileBackend $out true
+emulation RunFor "0.2"

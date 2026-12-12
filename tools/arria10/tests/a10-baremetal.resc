@@ -1,0 +1,9 @@
+# Bare-metal register test on the Arria 10 SoC dev kit (tests/main.c, built with the Makefile):
+# renode --console --disable-gui -e "set elf @<a10_test.elf>; set out @<absolute UART1 log>;
+#   include @tools/arria10/tests/a10-baremetal.resc"
+mach create "a10-test"
+machine LoadPlatformDescription @platforms/boards/intel-arria10-socdk.repl
+sysbus LoadELF $elf
+cpu1 IsHalted true
+uart1 CreateFileBackend $out true
+emulation RunFor "0.2"
