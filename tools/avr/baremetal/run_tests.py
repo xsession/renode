@@ -3,7 +3,7 @@
 # Copyright (c) 2026 embeddyn contributors
 # This file is licensed under the MIT License.
 #
-"""Build the bare-metal ATmega test programs (*.c here) with avr-gcc and run them on the ATmega platforms.
+"""Build the bare-metal AVR test programs (*.c here) with avr-gcc and run them on the ATmega and ATtiny platforms.
 
 Every program is built for every part in PARTS (or the parts named with --parts) and run in one Renode process per
 part. Directive comments in the source drive the run, in order:
@@ -13,11 +13,14 @@ part. Directive comments in the source drive the run, in order:
     uart-in: <text>              send the text to the UART, byte by byte
     expect: <symbol> = <value> [+- <tolerance>]   a global variable after the run (size from avr-nm)
     expect-uart: <regex>         the UART output must match (re.search, DOTALL; CR removed, write \n)
-    families: classic old xt     only on these families (default: all)
+    families: classic old xt     only on these families (default: all; tiny: classic and reduced-core tinyAVR)
+    parts: attiny85 attiny861    only on these parts
 
     AVR_GCC=<avr-gcc> RENODE_BIN=<renode> ./run_tests.py [--parts atmega328p,atmega16] [tests...]
 
-AVR_GCC defaults to avr-gcc on PATH; avr-nm is taken from the same directory.
+AVR_GCC defaults to avr-gcc on PATH; avr-nm is taken from the same directory. The ATtiny parts are built with MPLAB
+XC8's avr-gcc and Microchip's ATtiny device pack (the 2-series and the reduced core need both):
+XC8_AVR_BIN=<xc8>/avr/bin ATTINY_DFP=<unpacked Microchip.ATtiny_DFP>; without them those parts are skipped.
 """
 
 import argparse
@@ -52,23 +55,75 @@ PARTS = {
     'atmega1608': ('xt', 'usart0', 'adc0', 'portd', 2),
     'atmega809': ('xt', 'usart0', 'adc0', 'portd', 2),
     'atmega808': ('xt', 'usart0', 'adc0', 'portd', 2),
+    # tinyAVR 0/1/2-series (20 MHz): 0-series 8 pins, 1-series, 1-series with ADC1, 2-series 14 and 24 pins
+    'attiny202': ('xt', 'usart0', 'adc0', 'porta', 2),
+    'attiny1614': ('xt', 'usart0', 'adc0', 'porta', 2),
+    'attiny3216': ('xt', 'usart0', 'adc0', 'porta', 2),
+    'attiny424': ('xt', 'usart0', 'adc0', 'porta', 2),
+    'attiny3227': ('xt', 'usart0', 'adc0', 'porta', 2),
+    # classic tinyAVR (8 MHz); uart 'soft': a bit-banged console on PB0/PB1 with Parts.PinUART at the pins
+    'attiny13a': ('tiny', 'soft', 'adc', 'portb', 1),
+    'attiny85': ('tiny', 'soft', 'adc', 'portb', 2),
+    'attiny84a': ('tiny', 'soft', 'adc', 'portb', 2),
+    'attiny861': ('tiny', 'soft', 'adc', 'portb', 6),
+    'attiny88': ('tiny', 'soft', 'adc', 'portd', 2),
+    'attiny2313a': ('tiny', 'usart0', None, 'portd', 2),
+    'attiny1634': ('tiny', 'usart0', 'adc', 'portc', 2),
+    'attiny841': ('tiny', 'usart0', 'adc', 'portb', 1),
+    'attiny828': ('tiny', 'usart0', 'adc', 'portc', 1),
+    'attiny167': ('tiny', 'soft', 'adc', 'portb', 6),
+    # reduced core (AVRrc)
+    'attiny10': ('tiny', 'soft', 'adc', 'portb', 2),
+    'attiny20': ('tiny', 'soft', 'adc', 'portb', 2),
+    'attiny40': ('tiny', 'soft', 'adc', 'portc', 2),
+    'attiny104': ('tiny', 'usart0', 'adc', 'portb', 1),
 }
+NO_EEPROM = {'attiny10', 'attiny20', 'attiny40', 'attiny104'}
+USI_DI = {'attiny85': ('portb', 0), 'attiny861': ('portb', 0), 'attiny84a': ('porta', 6), 'attiny2313a': ('portb', 5),
+          'attiny1634': ('portb', 1)}
+SOFT_UART = '''using "{platform}"
+
+softuart: Parts.PinUART @ portb 0
+    baud: 38400
+    TX -> portb@1
+
+portb:
+    8 -> softuart@0
+'''
 DEFAULT_PARTS = [p for p, v in PARTS.items() if v]
 
 
-def tool(name):
+def tiny(part):
+    return part.startswith('attiny')
+
+
+def tool(name, part=''):
+    if tiny(part):
+        return os.path.join(os.environ['XC8_AVR_BIN'], 'avr-' + name)
     gcc = os.environ.get('AVR_GCC') or shutil.which('avr-gcc')
     if not gcc:
         sys.exit('avr-gcc not found: set AVR_GCC')
     return gcc if name == 'gcc' else os.path.join(os.path.dirname(gcc), 'avr-' + name)
 
 
+def clock(part):
+    return (20000000 if PARTS[part][0] == 'xt' else 8000000) if tiny(part) else 16000000
+
+
 def build(source, part, out):
     elf = os.path.join(out, '%s-%s.elf' % (os.path.splitext(os.path.basename(source))[0], part))
-    subprocess.run([tool('gcc'), '-mmcu=' + part, '-DF_CPU=16000000UL', '-Os', '-g', '-std=gnu99', '-Wall',
-                    '-I', HERE, '-o', elf, source], check=True)
+    flags = ['-Os']
+    if tiny(part):
+        # XC8 (free mode: -O1 is the highest level) with the device pack's specs, startup files and headers
+        dfp = os.environ['ATTINY_DFP']
+        flags = ['-O1', '-B', os.path.join(dfp, 'gcc', 'dev', part), '-I', os.path.join(dfp, 'include')]
+        family, _, _, port, bit = PARTS[part]
+        if family == 'tiny':
+            flags += ['-DTINY_CLASSIC', '-DEXTINT_PORT=' + port[-1].upper(), '-DEXTINT_BIT=%d' % bit]
+    subprocess.run([tool('gcc', part), '-mmcu=' + part, '-DF_CPU=%dUL' % clock(part), '-g', '-std=gnu99', '-Wall',
+                    '-I', HERE, '-o', elf, source] + flags, check=True, stderr=subprocess.PIPE)
     symbols = {}
-    for line in subprocess.run([tool('nm'), '-S', elf], check=True, capture_output=True, text=True).stdout.splitlines():
+    for line in subprocess.run([tool('nm', part), '-S', elf], check=True, capture_output=True, text=True).stdout.splitlines():
         f = line.split()
         if len(f) == 4 and f[2] in 'bBdD':
             symbols[f[3]] = (int(f[0], 16), int(f[1], 16))
@@ -77,12 +132,19 @@ def build(source, part, out):
 
 def directives(source):
     text = open(source).read()
-    return re.findall(r'^\s*\*?\s*(run|monitor|uart-in|expect|expect-uart|families):\s*(.*?)\s*$', text, re.M)
+    return re.findall(r'^\s*\*?\s*(run|monitor|uart-in|expect|expect-hwuart|expect-softuart|expect-uart|families|parts):\s*(.*?)\s*$', text, re.M)
 
 
 def run_part(part, sources, out, renode):
     family, uart, adc, int0port, int0bit = PARTS[part]
-    names = dict(adc=adc, uart=uart, int0port=int0port, int0bit=int0bit)
+    usi = USI_DI.get(part, ('', 0))
+    platform = os.path.join(PLATFORMS, part + '.repl')
+    if uart == 'soft':
+        uart = 'sysbus.portb.softuart'
+        with open(os.path.join(out, part + '.repl'), 'w') as f:
+            f.write(SOFT_UART.format(platform=platform))
+        platform = f.name
+    names = dict(usidi=usi[0], usidibit=usi[1], adc=adc, uart=uart, int0port=int0port, int0bit=int0bit)
     lines, plan, build_failures = [], [], []
     for source in sources:
         steps = directives(source)
@@ -90,16 +152,20 @@ def run_part(part, sources, out, renode):
         if fams and family not in fams[0]:
             continue
         test = os.path.splitext(os.path.basename(source))[0]
+        only = [a.split() for k, a in steps if k == 'parts']
+        if (only and part not in only[0]) or (test == 'adc' and not adc) or (test == 'eeprom' and part in NO_EEPROM):
+            continue
         try:
             elf, symbols = build(source, part, out)
-        except subprocess.CalledProcessError:
-            build_failures.append((part, test, ['build failed']))
+        except subprocess.CalledProcessError as e:
+            errors = [l for l in (e.stderr or b'').decode(errors='replace').splitlines() if 'error' in l]
+            build_failures.append((part, test, ['build failed: ' + ' | '.join(errors[:3])]))
             continue
         uart_file = os.path.join(out, '%s-%s.uart' % (test, part))
         if os.path.exists(uart_file):
             os.remove(uart_file)
         lines += ['mach create "%s"' % test,
-                  'machine LoadPlatformDescription @%s' % os.path.join(PLATFORMS, part + '.repl'),
+                  'machine LoadPlatformDescription @%s' % platform,
                   'sysbus LoadELF @%s' % elf,
                   '%s CreateFileBackend @%s true' % (uart, uart_file)]
         checks = []
@@ -111,7 +177,7 @@ def run_part(part, sources, out, renode):
                 lines.append(arg)
             elif kind == 'uart-in':
                 lines += ['%s WriteChar %d' % (uart, ord(c)) for c in arg]
-            elif kind == 'expect':
+            elif kind == 'expect' or kind == ('expect-softuart' if uart.endswith('softuart') else 'expect-hwuart'):
                 m = re.match(r'(\w+)\s*=\s*(\S+)(?:\s*\+-\s*(\S+))?', arg)
                 symbol, want, tol = m.group(1), int(m.group(2), 0), int(m.group(3) or '0', 0)
                 address, size = symbols[symbol]
@@ -135,13 +201,15 @@ def run_part(part, sources, out, renode):
     with open(os.path.join(out, part + '.log'), 'w') as f:
         f.write(log)
     results = list(build_failures)
+    # Renode's timestamped log lines can land inside an echoed tag: drop them before looking for values
+    values = re.sub(r'\[\d\d:\d\d:\d\d\.\d+\] \[\w+\][^\n]*\n?', '', log)
     for test, uart_file, checks in plan:
         failures = []
         for c in checks:
             if c[0] == 'value':
                 _, tag, symbol, want, tol = c
-                # Renode's log lines may run into the echoed tag: take the first line after it that is only a number
-                m = re.search(re.escape(tag) + r'.*?^\s*(0x[0-9A-Fa-f]+|\d+)\s*$', log, re.M | re.S)
+                # the first line after the tag that is only a number
+                m = re.search(re.escape(tag) + r'.*?^\s*(0x[0-9A-Fa-f]+|\d+)\s*$', values, re.M | re.S)
                 got = int(m.group(1), 0) if m else None
                 if got is None or abs(got - want) > tol:
                     failures.append('%s = %s, want %d%s' % (symbol, got, want, ' +- %d' % tol if tol else ''))
@@ -171,6 +239,9 @@ def main():
     failed = 0
     total = 0
     for part in args.parts.split(','):
+        if tiny(part) and not (os.environ.get('XC8_AVR_BIN') and os.environ.get('ATTINY_DFP')):
+            print('skip  %-12s set XC8_AVR_BIN and ATTINY_DFP' % part)
+            continue
         for part_, test, failures in run_part(part, sources, out, renode):
             total += 1
             print('%-5s %-12s %-10s %s' % ('ok' if not failures else 'FAIL', part_, test, '; '.join(failures)))

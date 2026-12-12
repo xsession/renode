@@ -122,6 +122,29 @@ int main(int argc, char **argv)
         ramend = 0x3FFF;
         console = console == 0xC6 ? 0x0802 : console;   /* USART0 TXDATAL */
         console_status = 0x0804;                        /* USART0 STATUS: DREIF (bit 5) */
+    } else if(!strcmp(device, "attiny85")) {
+        console_status = 0xFFFFFFFF;                    /* no UART: 0xC0 is SRAM */
+        s.vector_size = 2;
+        s.flash_size = 0x2000;
+        ramend = 0x025F;
+    } else if(!strcmp(device, "attiny1614")) {
+        s.xt = 1;
+        s.io_base = 0;
+        s.flash_size = 0x4000;
+        s.flash_data_base = 0x8000;
+        s.flash_data_size = 0x4000;
+        ramend = 0x3FFF;
+        console = console == 0xC6 ? 0x0802 : console;   /* USART0 TXDATAL */
+        console_status = 0x0804;
+    } else if(!strcmp(device, "attiny40")) {        /* AVRrc */
+        s.rc = 1;
+        console_status = 0xFFFFFFFF;
+        s.io_base = 0;
+        s.vector_size = 2;
+        s.flash_size = 0x1000;
+        s.flash_data_base = 0x4000;
+        s.flash_data_size = 0x1000;
+        ramend = 0x013F;
     }
     avr_reset(&s);
     s.sp = ramend;

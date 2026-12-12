@@ -23,6 +23,10 @@ static uint8_t reset_flags(void)
     uint8_t f = RSTCTRL.RSTFR;
     RSTCTRL.RSTFR = f;
     return (f & RSTCTRL_WDRF_bm) ? 1 : 0;
+#elif defined(RSTFLR)
+    uint8_t f = RSTFLR;
+    RSTFLR = 0;
+    return (f & _BV(WDRF)) ? 1 : 0;
 #elif defined(MCUCSR)
     uint8_t f = MCUCSR;
     MCUCSR = 0;

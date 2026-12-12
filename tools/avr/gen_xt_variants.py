@@ -51,9 +51,6 @@ def variant(base, name, flash, sram, signature):
             chunk = "sram: Memory.MappedMemory @ sysbus 0x%06X\n    size: 0x%X" % (0x800000 + sram, 0x4000 - sram)
         elif block_name == "sigrow":
             chunk = re.sub(r"deviceId: 0x[0-9A-F]+", "deviceId: 0x%06X" % signature, chunk)
-        elif block_name == "tca0" and x08:
-            chunk = chunk.replace('"portb.0 portb.1 portb.2 portb.3 portb.4 portb.5"',
-                                  '"porta.0 porta.1 porta.2 porta.3 porta.4 porta.5"')
         result.append(chunk)
     return "\n\n".join(result) + "\n"
 

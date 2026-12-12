@@ -2,7 +2,8 @@
  * the LED; main sleeps in between (SLEEP with sleep enabled, idle mode) and counts its wake-ups.
  * run: 0.0535
  * expect: ticks = 53 +- 1
- * expect: wakeups = 48 +- 2      (no wake-up without an interrupt; ticks during the prints wake nobody)
+ * expect-hwuart: wakeups = 48 +- 2     (no wake-up without an interrupt; ticks during the prints wake nobody)
+ * expect-softuart: wakeups = 43 +- 2   (a bit-banged line takes 2 ms: two ticks per print)
  * expect-uart: ^tick 10\ntick 20\ntick 30\ntick 40\ntick 50\n$
  *
  * Copyright (c) 2026 embeddyn contributors

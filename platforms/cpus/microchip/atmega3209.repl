@@ -139,7 +139,9 @@ adc0: AVR.AVRxt_ADC @ sysbus <0x800600, +0x18>
     IRQ -> cpu@22
 
 tca0: AVR.AVRxt_TCA @ sysbus <0x800A00, +0x40>
-    outputs: "portb.0 portb.1 portb.2 portb.3 portb.4 portb.5"
+    portmux: portmux
+    routeOffset: 4
+    routePorts: "porta portb portc portd porte portf"
     0 -> cpu@7
     1 -> cpu@8
     2 -> cpu@9

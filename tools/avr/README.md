@@ -136,7 +136,7 @@ keeps the registers out of data space, maps flash at data 0x4000, and does not c
 `tools/avr/run_isa.sh` checks the interpreter natively (`tools/avr/native/avr_run.c`). It runs
 `tests/isa_c.c`, compiled C covering 8/16/32/64-bit and float arithmetic, memory, recursion and
 indirect calls, against the same program built for the host. It does this for the ATmega328P,
-ATmega2560 and ATmega4809 at -Os and -O2.
+ATmega2560, ATmega4809, ATtiny85 and ATtiny1614 at -Os and -O2, and in three parts for the ATtiny40 (reduced core).
 
 ## Peripherals
 
@@ -156,7 +156,8 @@ ATmega2560 and ATmega4809 at -Os and -O2.
     through `AVR_RegisterAlias`.
 - **megaAVR 0-series** (`AVRxt.cs`): PORT/VPORT with PINnCTRL interrupts, TCA (single and split), TCB
   (periodic, 8-bit PWM), USART, SPI, TWI host, ADC0 with VREF, NVMCTRL with EEPROM, signature row,
-  CPUINT/CLKCTRL/RSTCTRL, and storage for the remaining blocks.
+  CPUINT/CLKCTRL/RSTCTRL, and storage for the remaining blocks. TCA0's outputs follow PORTMUX, and split mode
+  gives real PWM edges; the TCB outputs stay on their default pins.
 - **Platform generator.** `tools/avr/gen_platform.py` writes the classic platform descriptions from
   datasheet tables; the ATmega4809 description is written by hand, and `tools/avr/gen_xt_variants.py` derives the
   other 0-series parts from it.
@@ -170,6 +171,10 @@ Besides the Arduino boards, `platforms/cpus/microchip/` has platforms for these 
 | classic megaAVR | ATmega328P, ATmega2560, ATmega32U4, ATmega164P, ATmega324P, ATmega644P, ATmega1284P (Timer3, USART1) |
 | old register map | ATmega16, ATmega32 |
 | megaAVR 0-series | ATmega4809, 4808, 3209, 3208, 1609, 1608, 809, 808 (the x08 parts without PORTB/PORTE, USART3, TCB3) |
+| classic tinyAVR | ATtiny13(A), 24(A)/44(A)/84(A), 25/45/85, 261(A)/461(A)/861(A), 48/88, 87/167, 441/841, 828, 1634, 2313(A)/4313 |
+| reduced core (AVRrc) | ATtiny4/5/9/10, 20, 40, 102/104 |
+| tinyAVR 0/1-series | ATtiny2xx, 4xx, 8xx, 16xx, 32xx |
+| tinyAVR 2-series | ATtiny424/426/427, 824/826/827, 1624/1626/1627, 3224/3226/3227 |
 
 The CPU also knows ATmega48/88/8, ATmega164/324/644 (non-P), ATmega16A/32A (flash, SRAM, vectors), without
 platforms.
@@ -182,18 +187,30 @@ data 0xF000 + their ATmega644P address and forwards the old addresses: `AVR_Byte
 The SE/SM bits sit at different places on the two parts; the CPU reads them through `SleepControlAddress` and
 `SleepEnableMask`.
 
+**tinyAVR.** The 73 platforms are generated from the ATDF files of Microchip's ATtiny device pack:
+`tools/avr/gen_tiny.py <ATtiny_DFP>` writes the classic and reduced-core parts, `tools/avr/gen_tiny_xt.py
+<ATtiny_DFP>` the 0/1/2-series. The classic parts use the same hidden block at data 0xF000 as the ATmega16/32.
+`AVR_USI` models the USI in three-wire and two-wire mode, `AVR_ADC` takes each part's input and reference table, and
+`AVRxt_ADC2` is the 2-series' 12-bit ADC. The reduced core has r16-r31 only, its own LDS/STS encoding and cycle counts,
+and flash at data 0x4000. No platform: ATtiny11, 12, 15, 26 and 43U. Storage only: the analog comparators, DAC, TCD, RTC/PIT,
+event system and CCL of the 0/1/2-series. Clock: the internal oscillator without its prescaler (8 MHz, or 20 MHz on
+the 0/1/2-series); writes to CLKPR or CLKCTRL do not change the speed.
+
 **Watchdog on the 0-series.** `AVRxt_WDT` resets the machine after the CTRLA period (RSTCTRL.RSTFR shows WDRF);
 WDR restarts it. Window mode and CCP timing are not modelled. avr-libc 2.0's `wdt_enable()` writes period 0
 (off) for WDTO_15MS on these parts; write `WDT.CTRLA` with `_PROTECTED_WRITE`.
 
 **Tests.** `tools/avr/baremetal/` has small avr-gcc programs that run on every part above: blink, uart_echo,
 timer_irq (sleep and wake-up by Timer1/TCB0), adc, eeprom, extint (INT0 / PORT pin interrupt and pull-up),
-twi_spi (classic and old parts) and watchdog (reset and reset cause). `avr_test.h` hides the three register
-families. Directive comments in each program say how long to run, what to send and what to expect:
+twi_spi (classic and old parts), watchdog (reset and reset cause), tiny_timer1 and tiny_usi (the tinyAVR parts that
+have these blocks), tca_split and tca_route (TCA PWM at the pins). `avr_test.h` hides the register families; parts
+without a USART print through a software UART that `PinUART` reads at PB0/PB1. Directive comments in each program say how long to run, what to send and what to expect:
 
 ```bash
-AVR_GCC=<bin>/avr-gcc RENODE_BIN=... python3 tools/avr/baremetal/run_tests.py [--parts atmega16,atmega4809] [test ...]
+AVR_GCC=<bin>/avr-gcc RENODE_BIN=... python3 tools/avr/baremetal/run_tests.py [--parts atmega16,attiny85] [test ...]
 ```
+
+The ATtiny parts also need `XC8_AVR_BIN` (MPLAB XC8's `avr/bin`) and `ATTINY_DFP` (the unpacked ATtiny device pack).
 
 **Debugging.** Renode's GDB server speaks avr-gdb's register layout (r0-r31, SREG, SP, PC as a byte address) and
 address spaces (flash at 0, data space at 0x800000). Load the platform and the ELF, then

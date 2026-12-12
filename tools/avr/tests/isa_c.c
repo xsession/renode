@@ -6,6 +6,10 @@
  * This file is licensed under the MIT License.
  */
 #include <stdint.h>
+#if defined(__AVR_TINY__) && !defined(ISA_SMALL)
+#define ISA_SMALL 1     /* reduced core (4 KB flash at most): no 64-bit and float parts; build each
+                           ISA_PART (1: 8/16-bit, 2: 32-bit, 3: memory and calls) on its own */
+#endif
 #include <string.h>
 #ifdef HOST
 #include <stdio.h>
@@ -13,7 +17,9 @@
 #else
 #include <avr/io.h>
 #include <avr/pgmspace.h>
-#ifdef UDR0
+#if defined(CONSOLE)                    /* parts without a UART: a spare register the runner prints */
+#define OUT(c) (*(volatile uint8_t *)(CONSOLE) = (c))
+#elif defined(UDR0)
 #define OUT(c) (UDR0 = (c))
 #else
 #define OUT(c) (USART0.TXDATAL = (c))   /* megaAVR-0 */
@@ -69,6 +75,7 @@ static const op16 ops[] = { f_add, f_sub, f_mul, f_div, f_mod, f_shr };
 
 int main(void)
 {
+#if !defined(ISA_PART) || ISA_PART == 1
     /* 8-bit */
     acc = 0x811C9DC5u;
     for(int16_t i = 0; i < 2000; i++) {
@@ -95,6 +102,8 @@ int main(void)
         mix((uint16_t)(a + 63)); mix((uint16_t)(a - 63)); /* ADIW/SBIW */
     }
     puts_("u16 "); hex(acc, 8); OUT('\n');
+#endif
+#if !defined(ISA_PART) || ISA_PART == 2
     /* 32-bit */
     acc = 0x811C9DC5u;
     for(int16_t i = 0; i < 1000; i++) {
@@ -105,6 +114,8 @@ int main(void)
         mix(a << (b & 31)); mix((uint32_t)(sa >> (b & 31))); mix(a >> (b & 31));
     }
     puts_("u32 "); hex(acc, 8); OUT('\n');
+#endif
+#if !defined(ISA_SMALL) && !defined(ISA_PART)
     /* 64-bit */
     acc = 0x811C9DC5u;
     for(int16_t i = 0; i < 300; i++) {
@@ -125,6 +136,8 @@ int main(void)
         mix((uint32_t)(int32_t)a); mix(a < b);
     }
     puts_("f32 "); hex(acc, 8); OUT('\n');
+#endif
+#if !defined(ISA_PART) || ISA_PART == 3
     /* memory, recursion, indirect calls */
     acc = 0x811C9DC5u;
     for(uint8_t i = 0; i < 64; i++) {
@@ -137,6 +150,7 @@ int main(void)
     }
     mix((uint16_t)rec(15));
     puts_("mem "); hex(acc, 8); OUT('\n');
+#endif
     puts_("done\n");
 #ifndef HOST
     __asm__ volatile("cli\n sleep");

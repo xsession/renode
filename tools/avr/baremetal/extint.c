@@ -1,4 +1,4 @@
-/* External interrupt: INT0 (classic: falling edge; 0-series: PORTD pin 2 falling edge) counts the edges the runner
+/* External interrupt: INT0 (classic: falling edge; AVRxt: PD2, or PA2 on tinyAVR, falling edge) counts the edges the runner
  * makes on the pin; the pull-up holds it high in between.
  * run: 0.005
  * monitor: {int0port} SetInput {int0bit} false
@@ -21,13 +21,18 @@ volatile uint8_t edges;
 volatile uint8_t pullup;
 
 #if defined(FAMILY_XT)
-ISR(PORTD_PORT_vect)
+ISR(EXT_VECT)
 {
-    PORTD.INTFLAGS = PIN2_bm;
+    EXT_PORT.INTFLAGS = EXT_PIN_bm;
     edges++;
 }
 #else
-ISR(INT0_vect)
+#if defined(EXT_INT0_vect)     /* ATtiny84A headers */
+#define INT0_ISR_VECT EXT_INT0_vect
+#else
+#define INT0_ISR_VECT INT0_vect
+#endif
+ISR(INT0_ISR_VECT)
 {
     edges++;
 }
@@ -37,7 +42,23 @@ int main(void)
 {
     clock_init();
 #if defined(FAMILY_XT)
-    PORTD.PIN2CTRL = PORT_PULLUPEN_bm | PORT_ISC_FALLING_gc;
+    EXT_PORT.EXT_PINCTRL = PORT_PULLUPEN_bm | PORT_ISC_FALLING_gc;
+#else
+#if defined(FAMILY_TINY)
+#define GLUE2(a, b) a##b
+#define GLUE(a, b) GLUE2(a, b)
+#if defined(EICRA)
+    EICRA = _BV(ISC01);
+    EIMSK = _BV(INT0);
+#else
+    MCUCR |= _BV(ISC01);
+    GIMSK = _BV(INT0);
+#endif
+#if defined(PUEB)           /* pull-ups have their own register */
+    GLUE(PUE, EXTINT_PORT) |= _BV(EXTINT_BIT);
+#else
+    GLUE(PORT, EXTINT_PORT) |= _BV(EXTINT_BIT);
+#endif
 #else
 #if defined(EICRA)
     EICRA = _BV(ISC01);
@@ -52,10 +73,13 @@ int main(void)
     PORTD |= _BV(PD2);
 #endif
 #endif
+#endif
     sei();
     for(;;) {
 #if defined(FAMILY_XT)
-        pullup = (PORTD.IN & PIN2_bm) ? 1 : 0;
+        pullup = (EXT_PORT.IN & EXT_PIN_bm) ? 1 : 0;
+#elif defined(FAMILY_TINY)
+        pullup = (GLUE(PIN, EXTINT_PORT) & _BV(EXTINT_BIT)) ? 1 : 0;
 #elif defined(__AVR_ATmega32U4__) || defined(__AVR_ATmega2560__) || defined(__AVR_ATmega1280__)
         pullup = (PIND & _BV(PD0)) ? 1 : 0;
 #else

@@ -17,6 +17,17 @@ int main(void)
     clock_init();
     uart_init();
     uart_puts("ready\n");
+#if defined(SOFT_UART)          /* half duplex: take the whole line, then answer */
+    char line[9];
+    for(uint8_t i = 0; i < 9; i++) {
+        line[i] = uart_getc();
+        received++;
+    }
+    for(uint8_t i = 0; i < 9; i++) {
+        uart_putc(line[i] >= 'a' && line[i] <= 'z' ? line[i] - 32 : line[i]);
+    }
+    for(;;) { }
+#endif
     for(;;) {
         char c = uart_getc();
         received++;
