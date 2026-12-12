@@ -54,7 +54,9 @@ renode -e "set zimage @zImage; set dtb @socfpga_arria10_socdk_sdmmc.dtb; set out
 
 `$bootargs` and `$disabled` (device-tree nodes to disable) can be set before the include. Linux 6.6 built
 with `socfpga_defconfig` brings up both cores, the timers, UART, I2C devices, the A10SR and its GPIOs, and
-EMAC0 with its PHY, then runs `/init` from an initramfs.
+EMAC0 with its PHY, then runs `/init` from an initramfs. The script answers at the shell with `echo`,
+`sleep`, `interrupts` and `uptime`. That works with all 1 GB, high memory and high-memory page tables
+included, on both cores (checked with serial and parallel execution).
 
 ## FPGA fabric
 
