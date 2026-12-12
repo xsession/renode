@@ -1,0 +1,37 @@
+// Motorola/Freescale MC68331 (CPU32 core, 68300 family): the system integration module, the general-purpose timer
+// and the queued serial module at $FFF000 (SIMCR MM = 1). The modules decode 24 address bits, so they also appear at
+// $FFFFF000 (where absolute short addresses such as $FA00 point). The chip has no memory on chip: this platform
+// gives 512 Kbytes of boot memory at 0 (vectors, program) and 256 Kbytes of RAM at $100000, as chip selects
+// CSBOOT and CS0/CS1 would map them on a board.
+
+sysbus:
+    Endianess: Endianess.BigEndian
+
+cpu: CPU.CPU32 @ sysbus
+    cpuType: "cpu32"
+
+rom: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x80000
+
+ram: Memory.MappedMemory @ sysbus 0x00100000
+    size: 0x40000
+
+// IRQ1-IRQ7 pins: GPIO inputs 1..7
+sim: M68K.MC68331_SIM @ {
+        sysbus 0x00FFFA00;
+        sysbus 0xFFFFFA00
+    }
+    cpu: cpu
+    referenceFrequency: 32768
+
+gpt: M68K.MC68331_GPT @ {
+        sysbus 0x00FFF900;
+        sysbus 0xFFFFF900
+    }
+    sim: sim
+
+qsm: M68K.MC68331_QSM @ {
+        sysbus 0x00FFFC00;
+        sysbus 0xFFFFFC00
+    }
+    sim: sim

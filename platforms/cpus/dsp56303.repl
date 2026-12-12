@@ -1,0 +1,45 @@
+// Motorola/Freescale DSP56303 (DSP56300 core). The 24-bit P, X and Y word spaces share the bus, one word per
+// 4 bytes: P:a at a * 4, X:a at 0x04000000 + a * 4, Y:a at 0x08000000 + a * 4 (see CPU.DSP56300). The RAM here is
+// 64K words per space (the chip has 8K words on chip and external memory on port A); the on-chip peripherals sit in
+// X:$FFFF80-$FFFFFF.
+
+cpu: CPU.DSP56300 @ sysbus
+    cpuType: "dsp56303"
+
+pram: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+
+xram: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x40000
+
+yram: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x40000
+
+// IPR-P X:$FFFFFE, IPR-C X:$FFFFFF
+intc: DSP56300.DSP56300_InterruptController @ sysbus 0x07FFFFF8
+    cpu: cpu
+
+// X:$FFFF80-$FFFF8F (TPCR $82, TPLR $83, timers 2/1/0 at $84/$88/$8C), counting CLK/2 of a 100 MHz part
+timer: DSP56300.DSP56303_TripleTimer @ sysbus 0x07FFFE00
+    controller: intc
+    frequency: 50000000
+
+// X:$FFFFC2-$FFFFC9 (HCR, HSR, HPCR, HBAR, HRX/HTX, HDDR, HDR); the host side is the region "host" (8 bytes)
+hi08: DSP56300.DSP56300_HI08 @ sysbus 0x07FFFF08
+    controller: intc
+
+// X:$FFFF93-$FFFF9F (SSR, STXA, STXL/M/H, SRXL/M/H, SCCR, SCR, port E)
+sci: DSP56300.DSP56303_SCI @ sysbus 0x07FFFE4C
+    controller: intc
+    frequency: 100000000
+
+// X:$FFFFB1-$FFFFBF and X:$FFFFA1-$FFFFAF (RSMB, RSMA, TSMB, TSMA, CRA, CRB, SSISR, RX, TSR, TX2, TX1, TX0, port C/D)
+essi0: DSP56300.DSP56303_ESSI @ sysbus 0x07FFFEC4
+    controller: intc
+    index: 0
+    frequency: 100000000
+
+essi1: DSP56300.DSP56303_ESSI @ sysbus 0x07FFFE84
+    controller: intc
+    index: 1
+    frequency: 100000000

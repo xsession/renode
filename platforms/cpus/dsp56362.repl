@@ -1,0 +1,36 @@
+// Motorola/Freescale DSP56362 (DSP56300 core): the bus layout of CPU.DSP56300 (P:a at a * 4, X:a at
+// 0x04000000 + a * 4, Y:a at 0x08000000 + a * 4), 64K words of RAM per space (the chip has 3K/4K/24K words on chip
+// and external memory), and the peripherals of X:$FFFF80-$FFFFFF: interrupt controller, HDI08, ESAI and the
+// timer/event counter. Not modelled: SHI, DAX, DMA.
+
+cpu: CPU.DSP56300 @ sysbus
+    cpuType: "dsp56362"
+
+pram: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+
+xram: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x40000
+
+yram: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x40000
+
+// IPR-P X:$FFFFFE, IPR-C X:$FFFFFF
+intc: DSP56300.DSP56300_InterruptController @ sysbus 0x07FFFFF8
+    cpu: cpu
+    model: "dsp56362"
+
+// X:$FFFF80-$FFFF8F, vectors VBA + $54-$5E
+timer: DSP56300.DSP56303_TripleTimer @ sysbus 0x07FFFE00
+    controller: intc
+    frequency: 50000000
+    vectorBase: 0x54
+
+// HDI08: X:$FFFFC2-$FFFFC9, the host side is the region "host"
+hdi08: DSP56300.DSP56300_HI08 @ sysbus 0x07FFFF08
+    controller: intc
+
+// ESAI: X:$FFFFA0-$FFFFBF
+esai: DSP56300.DSP56362_ESAI @ sysbus 0x07FFFE80
+    controller: intc
+    frequency: 100000000
