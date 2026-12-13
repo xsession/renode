@@ -1,4 +1,4 @@
-using "./cortex-a53-gicv3.repl"
+using "./arm/cortex-a53-gicv3.repl"
 
 pcieHost: PCI.DesignWare_PCIe @ {
     sysbus new Bus.BusMultiRegistration { address: 0x10000000; size: 0x100000; region: "dbi" };

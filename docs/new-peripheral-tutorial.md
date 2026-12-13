@@ -47,7 +47,7 @@ Each class implements one or more bus interfaces and registers with the system b
 
 | Interface             | Width   | Use For                              |
 |-----------------------|---------|--------------------------------------|
-| `IBytePeripheral`     | 8-bit   | AVR, STM8, PIC16, PIC18, 8051       |
+| `IBytePeripheral`     | 8-bit   | AVR, STM8 (PIC and 8051: see below)  |
 | `IWordPeripheral`     | 16-bit  | dsPIC33, C2000 (some peripherals)    |
 | `IDoubleWordPeripheral` | 32-bit | ARM, RISC-V, C2000 (GPIO)          |
 
@@ -63,7 +63,7 @@ Each class implements one or more bus interfaces and registers with the system b
 ### Choosing the Right Interface
 
 ```
-8-bit architecture (AVR, PIC, 8051, STM8)?
+8-bit architecture (AVR, STM8)?
   → IBytePeripheral : ReadByte(long offset) / WriteByte(long offset, byte value)
 
 16-bit architecture (dsPIC33)?
@@ -89,7 +89,6 @@ Naming convention: `<Architecture>_<PeripheralType>.cs`
 
 Examples:
 - `AVR_SPI.cs`
-- `PIC16_MSSP_SPI.cs`
 - `dsPIC33_ADC.cs`
 - `MCS51_UART.cs`
 
@@ -268,40 +267,59 @@ Platform files are at `platforms/cpus/<chip>.repl`.
 | Architecture | Data Space Formula | Example |
 |--------------|-------------------|---------|
 | AVR | `0x800000 + io_addr` | USART at 0xC0 → `0x8000C0` |
-| PIC16 | `0x00 + sfr_addr` | SSPCON at 0x14 → `0x000014` |
-| PIC18 | `0x0F00 + sfr_offset` | SSPCON1 at 0xFC6 → `0x000FC6` |
 | dsPIC33 | Direct SFR address | UART1 at 0x0220 → `0x000220` |
-| 8051 (MCS-51) | `0x300000 + sfr_addr` | SCON at 0x98 → `0x300098` |
 | STM8 | Direct I/O address | UART at 0x5230 → `0x005230` |
+| PIC10/12/16/18, 8051 | no address: the registers belong to the chip's system object | `PIC.PIC_DataSpace`, `MCS51.MCS51_System` |
+
+On these 8-bit chips the registers of one peripheral are scattered, shared and, on PICs, banked. There the system object owns
+all registers and the interrupt logic, a peripheral takes it as a constructor parameter and registers its register handlers, and the
+platform file puts the peripheral `@ sysbus` without an address.
 
 ### Complete .repl Example (AT89S52)
 
 ```
+// Microchip (Atmel) AT89S52: an 8051 with 8 KB of flash and 256 bytes of RAM. Data sheet: Atmel 1919.
+//
+// Program memory is at 0, external data memory would be at 0x200000: add it there if the board has some
+// ("xram: Memory.MappedMemory @ sysbus 0x200000 { size: 0x8000 }"). `frequency` of the system is the crystal.
+// port1 3 is P1.3: output n shows the pin, output 8+n only whether the chip pulls it low, input n pulls it low or high.
+// Not modelled: timer 2 counting down (DCEN), mode 0 of the serial port on the pins, the bus cycles of MOVX on ports 0 and 2.
+
 cpu: CPU.MCS51 @ sysbus
     cpuType: "at89s52"
+    dualDataPointer: true
 
 flash: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x002000
+    size: 0x2000
 
-iram: Memory.MappedMemory @ sysbus 0x100000
-    size: 0x000100
+ram: MCS51.MCS51_RAM @ sysbus 0x100000
+    cpu: cpu
+    size: 256
 
-xdata: Memory.MappedMemory @ sysbus 0x200000
-    size: 0x010000
+system: MCS51.MCS51_System @ sysbus 0x300000
+    cpu: cpu
+    frequency: 11059200
+    timer2: true
+    watchdog: true
 
-sfr: Memory.MappedMemory @ sysbus 0x300000
-    size: 0x000100
+port0: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 0
 
-uart: UART.MCS51_UART @ sysbus <0x300098, +0x03>
-    baseFrequency: 11059200
-    -> cpu@0
+port1: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 1
 
-timer: Timers.MCS51_Timer @ sysbus <0x300088, +0x06>
-    baseFrequency: 11059200
-    -> cpu@0
+port2: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 2
 
-port0: GPIOPort.MCS51_GPIO @ sysbus <0x300080, +0x01>
-port1: GPIOPort.MCS51_GPIO @ sysbus <0x300090, +0x01>
+port3: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 3
+
+uart: MCS51.MCS51_UART @ sysbus
+    system: system
 ```
 
 ---
@@ -475,9 +493,9 @@ When adding a new peripheral, verify:
 | Architecture | UART | Timer | GPIO | SPI | I2C | ADC | Other |
 |-------------|------|-------|------|-----|-----|-----|-------|
 | AVR | AVR_USART | AVR_Timer8, AVR_Timer16 | AVR_GPIO | AVR_SPI | AVR_TWI | AVR_ADC | AVR_WDT |
-| STM8 | STM8_UART | STM8_Timer | STM8_GPIO | — | — | — | — |
-| PIC16 | PIC16_USART | PIC16_Timer0, PIC16_CCP | PIC16_GPIO | PIC16_MSSP_SPI | PIC16_MSSP_I2C | PIC16_ADC | PIC16_EEPROM |
-| PIC18 | PIC18_EUSART | PIC18_Timer0, PIC18_CCP, PIC18_PWM | PIC18_GPIO | PIC18_MSSP_SPI | PIC18_MSSP_I2C | PIC18_ADC | — |
+| STM8 | STM8_UART | STM8_Timer | STM8_Port | STM8_SPI | STM8_I2C | STM8_ADC | STM8_System, STM8_Flash |
+| PIC10/12/16/18 | PIC_USART | PIC_Timer0, PIC_Timer1, PIC_Timer2, PIC_CCP | PIC_Port | PIC_SPI | PIC_I2C | PIC_ADC | PIC_DataSpace, PIC_NVM |
 | dsPIC33 | dsPIC33_UART | dsPIC33_Timer, dsPIC33_PWM | dsPIC33_GPIO | dsPIC33_SPI | dsPIC33_I2C | dsPIC33_ADC | dsPIC33_DMA |
 | C2000 | C2000_SCI | C2000_CPUTimer | C2000_GPIO | — | — | — | — |
-| MCS-51 | MCS51_UART | MCS51_Timer | MCS51_GPIO | — | — | — | — |
+| MCS-51 | MCS51_UART | (in MCS51_System) | MCS51_Port | — | — | — | MCS51_System |
+| ColdFire | MCF5206E_UART | MCF5206E_Timer | MCF5206E_Port | — | MCF5206E_I2C | — | MCF5206E_SIM, MCF5206E_DMA |

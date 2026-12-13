@@ -1,107 +1,95 @@
-// WCH CH32V307 — RISC-V RV32IMAFC, 144 MHz, 480 KB Flash, 128 KB SRAM
-// QingKe V4F core — Ethernet, USB HS OTG, CAN, DVP camera
-// Reference: CH32V307 Reference Manual
+// WCH CH32V307: RISC-V RV32IMAFC (QingKe V4F) at 144 MHz. Its option bytes split one memory
+// into flash and RAM (256 + 64 KB as delivered); both are here in their largest size, 480 and 128 KB.
+// Reference: CH32FV2x_V3xRM. GPIO and USART have the STM32F1 register layout; PFIC and SysTick as on the CH32V003.
+// Code runs from flash aliased at 0. Interrupts: 12 SysTick, 14 software, 53-55 USART1-3, 68-69 UART4-5, 87-89 UART6-8.
+// Not modelled: timers, DMA, ADC, SPI, I2C, CAN, Ethernet, USB; the V4F's hardware stack for interrupts.
 
 cpu: CPU.RiscV32 @ sysbus
-    cpuType: "rv32imafc"
-    privilegedArchitecture: PrivilegedArchitecture.Priv1_10
-    timeProvider: clint
+    cpuType: "rv32imafc_zicsr_zifencei"
+    privilegedArchitecture: PrivilegedArchitecture.Priv1_11
+    timeProvider: empty
     hartId: 0
 
-plic: IRQControllers.PlatformLevelInterruptController @ sysbus 0xE000E000
+pfic: WCH.WCH_PFIC @ sysbus 0xE000E000
+    cpu: cpu
     0 -> cpu@11
-    numberOfSources: 103
-    numberOfContexts: 1
 
-clint: IRQControllers.CoreLevelInterruptor @ sysbus 0xE0000000
-    [0, 1] -> cpu@[3, 7]
-    frequency: 144000000
+// the core clock after reset: the 8 MHz HSI (programs that switch to the PLL should set this to 144000000)
+systick: WCH.WCH_SysTick @ sysbus 0xE000F000
+    frequency: 8000000
+    IRQ -> pfic@12
+    SWI -> pfic@14
 
-// ---- Memory ----
-flash: Memory.MappedMemory @ sysbus 0x08000000
-    size: 0x78000           // 480 KB
+flash: Memory.MappedMemory @ {
+        sysbus 0x00000000;
+        sysbus 0x08000000
+    }
+    size: 0x78000
 
 sram: Memory.MappedMemory @ sysbus 0x20000000
-    size: 0x20000           // 128 KB
+    size: 0x20000
 
 bootrom: Memory.MappedMemory @ sysbus 0x1FFF8000
     size: 0x8000
 
-// ---- USART ----
-usart1: UART.SiFive_UART @ sysbus 0x40013800
-    IRQ -> plic@37
+rcc: WCH.WCH_RCC @ sysbus 0x40021000
 
-usart2: UART.SiFive_UART @ sysbus 0x40004400
-    IRQ -> plic@38
+usart1: UART.STM32_UART @ sysbus <0x40013800, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@53
 
-usart3: UART.SiFive_UART @ sysbus 0x40004800
-    IRQ -> plic@39
+usart2: UART.STM32_UART @ sysbus <0x40004400, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@54
 
-uart4: UART.SiFive_UART @ sysbus 0x40004C00
-    IRQ -> plic@52
+usart3: UART.STM32_UART @ sysbus <0x40004800, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@55
 
-uart5: UART.SiFive_UART @ sysbus 0x40005000
-    IRQ -> plic@53
+uart4: UART.STM32_UART @ sysbus <0x40004C00, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@68
 
-uart6: UART.SiFive_UART @ sysbus 0x40005400
-    IRQ -> plic@71
+uart5: UART.STM32_UART @ sysbus <0x40005000, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@69
 
-uart7: UART.SiFive_UART @ sysbus 0x40005800
-    IRQ -> plic@72
+uart6: UART.STM32_UART @ sysbus <0x40001800, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@87
 
-uart8: UART.SiFive_UART @ sysbus 0x40005C00
-    IRQ -> plic@73
+uart7: UART.STM32_UART @ sysbus <0x40001C00, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@88
 
-// ---- GPIO ----
-gpioA: GPIOPort.SiFive_GPIO @ sysbus 0x40010800
-    [0-15] -> plic@[6-21]
+uart8: UART.STM32_UART @ sysbus <0x40002000, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@89
 
-gpioB: GPIOPort.SiFive_GPIO @ sysbus 0x40010C00
-    [0-15] -> plic@[6-21]
+gpioPortA: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010800, +0x400>
 
-gpioC: GPIOPort.SiFive_GPIO @ sysbus 0x40011000
-    [0-15] -> plic@[6-21]
+gpioPortB: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010C00, +0x400>
 
-gpioD: GPIOPort.SiFive_GPIO @ sysbus 0x40011400
-    [0-15] -> plic@[6-21]
+gpioPortC: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011000, +0x400>
 
-gpioE: GPIOPort.SiFive_GPIO @ sysbus 0x40011800
-    [0-15] -> plic@[6-21]
+gpioPortD: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011400, +0x400>
 
-// ---- Ethernet ----
-ethernet: Network.CadenceGEM @ sysbus 0x40028000
-    IRQ -> plic@61
-
-phy: Network.EthernetPhysicalLayer @ ethernet 0
-    Id1: 0x0007
-    Id2: 0xC0F1
-    AutoNegotiationAdvertisement: 0x00A1
-    AutoNegotiationLinkPartnerBasePageAbility: 0x0001
+gpioPortE: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011800, +0x400>
 
 sysbus:
     init:
-        Tag <0x40021000 0x400> "RCC"
-        Tag <0x40013000 0x400> "ADC1"
-        Tag <0x40013400 0x400> "ADC2"
-        Tag <0x40005400 0x400> "I2C1"
-        Tag <0x40005800 0x400> "I2C2"
-        Tag <0x40013000 0x400> "SPI1"
-        Tag <0x40003800 0x400> "SPI2"
-        Tag <0x40003C00 0x400> "SPI3"
-        Tag <0x40006400 0x400> "CAN1"
-        Tag <0x40006800 0x400> "CAN2"
+        Tag <0x40010000 0x400> "AFIO"
+        Tag <0x40010400 0x400> "EXTI"
+        Tag <0x40012400 0x800> "ADC1, ADC2"
         Tag <0x40012C00 0x400> "TIM1"
-        Tag <0x40000000 0x400> "TIM2"
-        Tag <0x40000400 0x400> "TIM3"
-        Tag <0x40000800 0x400> "TIM4"
-        Tag <0x40000C00 0x400> "TIM5"
-        Tag <0x40001000 0x400> "TIM6"
-        Tag <0x40001400 0x400> "TIM7"
-        Tag <0x40013400 0x400> "TIM8"
-        Tag <0x40014C00 0x400> "TIM9"
-        Tag <0x40015000 0x400> "TIM10"
-        Tag <0x40020000 0x400> "DMA1"
-        Tag <0x40020400 0x400> "DMA2"
-        Tag <0x40023400 0x400> "USB HS OTG"
-        Tag <0x50000000 0x400> "USB FS"
-        Tag <0x40026000 0x400> "DVP Camera"
+        Tag <0x40013000 0x400> "SPI1"
+        Tag <0x40000000 0x1800> "TIM2-TIM7"
+        Tag <0x40002800 0xC00> "RTC, WWDG, IWDG"
+        Tag <0x40003800 0x800> "SPI2, SPI3"
+        Tag <0x40005400 0x800> "I2C1, I2C2"
+        Tag <0x40006400 0x800> "CAN1, CAN2"
+        Tag <0x40007000 0x800> "PWR, DAC"
+        Tag <0x40020000 0x800> "DMA1, DMA2"
+        Tag <0x40022000 0x400> "FLASH"
+        Tag <0x40028000 0x2000> "Ethernet"
+        Tag <0x40023400 0x400> "USB high speed"

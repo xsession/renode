@@ -1,4 +1,4 @@
-using "./zynqmp-zcu104.repl"
+using "./xilinx/zynqmp-zcu104.repl"
 
 virtio: Storage.VirtIOBlockDevice @ sysbus 0xfe400000 { IRQ->apuGic@32 }
 

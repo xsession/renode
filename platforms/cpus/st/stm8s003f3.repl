@@ -1,40 +1,98 @@
+// ST STM8S003F3: 8 KB of flash, 1 KB of RAM, 128 bytes of EEPROM, 20 pins. Data sheet DS7147, reference manual RM0016.
 //
-// STM8S003F3 platform description.
-// Memory map:
-//   Flash : 0x008000 - 0x009FFF  (8 KB)
-//   SRAM  : 0x000000 - 0x0003FF  (1 KB)
-// Peripheral base addresses match STM8S003/103 datasheet.
-//
+// system: crystal is the frequency at OSCIN (0: none fitted; the chip starts from its 16 MHz oscillator).
+// porta 3 is PA3: output n shows the pin, output 8+n only whether the chip pulls it low, input n pulls it low or high.
+// SPI devices are registered with their chip select pin, 8 * port + bit ("@ spi 3" for PA3, "@ spi 20" for PC4).
+// Voltages: "adc SetVoltage 4 2.5" (channel, volts).
+// Not modelled: SPI and I2C as slave, LIN, smartcard and IrDA, dead time of TIM1, the clock output, SWIM, the boot ROM.
+
 cpu: CPU.STM8 @ sysbus
     cpuType: "stm8s003f3"
+    ramSize: 0x400
+
+ram: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x400
+
+eeprom: Memory.ArrayMemory @ sysbus 0x004000
+    size: 0x80
+
+options: PIC.PIC_Memory @ sysbus 0x004800
+    size: 0x10
+    erased: 0x00FF
+    factory: "0:0000"
 
 flash: Memory.MappedMemory @ sysbus 0x008000
     size: 0x2000
 
-sram: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x0400
+system: STM8.STM8_System @ sysbus 0x005050
+    cpu: cpu
+    options: options
+    crystal: 0
+    tli: "C3@3"
+    beeper: "D4"
 
-uart1: UART.STM8_UART @ sysbus <0x005230, +0x7>
-    -> cpu@0
+itc: STM8.STM8_ITC @ sysbus 0x007F60
+    system: system
 
-gpio_a: GPIOPort.STM8_GPIO @ sysbus <0x005000, +0x5>
+program: STM8.STM8_Flash @ sysbus 0x804000
+    system: system
+    flash: 0x2000
+    eeprom: 0x80
 
-gpio_c: GPIOPort.STM8_GPIO @ sysbus <0x00500A, +0x5>
+porta: STM8.STM8_Port @ sysbus 0x005000
+    system: system
+    letter: "A"
+    width: 4
 
-timer2: Timers.STM8_Timer @ sysbus <0x005300, +0x13>
-    -> cpu@3
+portb: STM8.STM8_Port @ sysbus 0x005005
+    system: system
+    letter: "B"
+    openDrain: 0x30
 
-// ---- SPI (0x5200) ----
-spi: SPI.STM8_SPI @ sysbus <0x005200, +0x05>
-    -> cpu@0
+portc: STM8.STM8_Port @ sysbus 0x00500A
+    system: system
+    letter: "C"
 
-// ---- I2C (0x5210) ----
-i2c: I2C.STM8_I2C @ sysbus <0x005210, +0x0D>
-    -> cpu@0
+portd: STM8.STM8_Port @ sysbus 0x00500F
+    system: system
+    letter: "D"
 
-// ---- ADC1 (0x53E0) ----
-adc: Analog.STM8_ADC @ sysbus <0x0053E0, +0x08>
-    -> cpu@0
+tim1: STM8.STM8_Timer @ sysbus 0x005250
+    system: system
+    kind: 1
+    gate: 7
+    update: 11
+    compare: 12
+    pins: "1:C6@0 2:C7@0 3:C3 4:C4 1N:C3@7 2N:C4@7 BKIN:B5@4"
 
-// ---- IWDG (0x50E0) ----
-iwdg: Timers.STM8_IWDG @ sysbus <0x0050E0, +0x03>
+tim2: STM8.STM8_Timer @ sysbus 0x005300
+    system: system
+    kind: 2
+    gate: 5
+    update: 13
+    compare: 14
+    pins: "1:D4!0 1:C5@0 2:D3 3:A3!1 3:D2@1"
+
+tim4: STM8.STM8_Timer @ sysbus 0x005340
+    system: system
+    kind: 4
+    gate: 4
+    update: 23
+
+uart1: STM8.STM8_UART @ sysbus 0x005230
+    system: system
+
+spi: STM8.STM8_SPI @ sysbus 0x005200
+    system: system
+
+i2c: STM8.STM8_I2C @ sysbus 0x005210
+    system: system
+
+adc: STM8.STM8_ADC @ sysbus 0x0053E0
+    system: system
+
+sysbus:
+    init:
+        // compilers skip two bytes with a BCP instruction, which then reads from any address
+        SilenceRange <0x000400 0x3C00>
+        SilenceRange <0x00A000 0x1E000>

@@ -1,12 +1,6 @@
-// TI CC3220SF — Cortex-M4, 80 MHz, 1 MB Flash, 256 KB SRAM
-// Reference: SWAS032, CC3220SF Data Sheet
-// WiFi MCU with embedded WiFi+crypto subsystem
-//
-// Memory map:
-//   0x01000000  Serial Flash (1 MB, mapped via SPI)
-//   0x20000000  SRAM (256 KB)
-//   0x20040000  Shared Memory
-//   0x40000000  Peripherals
+// Texas Instruments CC3220SF: Cortex-M4 at 80 MHz, 1 MB flash, 256 KB RAM, Wi-Fi (CC3220SF-LAUNCHXL). Reference: SWRU465.
+// TI's drivers call functions in the ROM at 0x00000000: load its image (not in Renode) to run them.
+// Not modelled: the Wi-Fi processor, McSPI (0x44021000), I2S, SD host, ADC, timers, clock and power management.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4"
@@ -17,21 +11,43 @@ nvic: IRQControllers.NVIC @ sysbus 0xE000E000
     systickFrequency: 80000000
     IRQ -> cpu@0
 
+rom: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x80000
+
 flash: Memory.MappedMemory @ sysbus 0x01000000
     size: 0x100000
 
 sram: Memory.MappedMemory @ sysbus 0x20000000
     size: 0x40000
 
-uart0: UART.PL011 @ sysbus <0x4000C000, +0x1000>
-    -> nvic@5
+gpioPortA0: GPIOPort.Stellaris_GPIO @ sysbus 0x40004000
+    IRQ -> nvic@0
 
-uart1: UART.PL011 @ sysbus <0x4000D000, +0x1000>
-    -> nvic@6
+gpioPortA1: GPIOPort.Stellaris_GPIO @ sysbus 0x40005000
+    IRQ -> nvic@1
 
-spi0: SPI.Kinetis_SPI @ sysbus 0x40020000
-    -> nvic@7
+gpioPortA2: GPIOPort.Stellaris_GPIO @ sysbus 0x40006000
+    IRQ -> nvic@2
 
-i2c0: I2C.STM32F1_I2C @ sysbus 0x40020000
-    EventInterrupt -> nvic@8
-    ErrorInterrupt -> nvic@8
+gpioPortA3: GPIOPort.Stellaris_GPIO @ sysbus 0x40007000
+    IRQ -> nvic@3
+
+uart0: UART.PL011 @ sysbus 0x4000C000
+    fifoSize: 16
+    frequency: 80000000
+    IRQ -> nvic@5
+
+uart1: UART.PL011 @ sysbus 0x4000D000
+    fifoSize: 16
+    frequency: 80000000
+    IRQ -> nvic@6
+
+i2c0: I2C.Stellaris_I2C @ sysbus 0x40020000
+    IRQ -> nvic@8
+
+sysbus:
+    init:
+        Tag <0x44021000 0x1000> "GSPI (McSPI)"
+        Tag <0x44025000 0x1000> "APPS_RCM"
+        Tag <0x4402E000 0x1000> "OCP_SHARED and ADC"
+        Tag <0x4402F000 0x1000> "HIB1P2"

@@ -6,8 +6,9 @@
 using "platforms/cpus/infineon/cy8c6247.repl"
 
 // Larger PSoC 62 variant memory
-flash: Memory.MappedMemory @ sysbus 0x10000000
+flash:
     size: 0x200000          // 2 MB
 
-sram0: Memory.MappedMemory @ sysbus 0x08000000
-    size: 0x100000          // 1 MB
+// the rest of the 1 MB of RAM, after the 288 KB of the smaller chip
+sramRest: Memory.MappedMemory @ sysbus 0x08048000
+    size: 0xB8000

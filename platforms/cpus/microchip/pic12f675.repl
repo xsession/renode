@@ -1,60 +1,91 @@
+// Microchip PIC12F675: 1024 words of flash, 64 bytes of RAM, 128 bytes of EEPROM, 6 pins. Data sheet: DS41190.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
 //
-// PIC12F675 platform description.
-// Microchip PIC12F675 — Midrange 8-bit MCU (14-bit instruction set)
-// 1024 × 14-bit Flash, 64 bytes SRAM, 128 bytes EEPROM, 6 I/O pins
-// Reference: DS41190, PIC12F629/675 Data Sheet
-//
-// Memory map (Renode flat):
-//   0x000000–0x0007FF  Program Flash (1K words × 2 bytes)
-//   0x200000 + sfr     Data space
-//     INDF=0x00  TMR0=0x01  PCL=0x02  STATUS=0x03  FSR=0x04
-//     GPIO=0x05  TRISIO=0x85
-//     TMR1L=0x0E  TMR1H=0x0F  T1CON=0x10
-//     CMCON=0x19  ADRESH=0x1E  ADCON0=0x1F
-//     GPR: 0x20–0x5F (64 bytes)
-//     EEPROM SFR: EEDATA=0x9A, EEADR=0x9B, EECON1=0x9C, EECON2=0x9D
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: gpio 0 is GP0; input n sets its level, output n shows it.
+// Not modelled: the comparator.
 
 cpu: CPU.PIC12 @ sysbus
     cpuType: "pic12f675"
+    core: "midrange"
+    words: 1024
 
-// ---- Program Flash ----
 flash: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x800     // 1K words × 2 bytes = 2 KB
+    size: 0x800
 
-// ---- Data SRAM (GPR 0x20-0x5F) ----
-sram: Memory.MappedMemory @ sysbus 0x200020
-    size: 0x40      // 64 bytes
+config: PIC.PIC_Memory @ sysbus 0x4000
+    size: 0x20
+    erased: 0x3FFF
+    factory: "6:0FC0"
 
-// ---- GPIO (6 pins: GP0-GP5) ----
-// SFR 0x05 = GPIO, TRISIO at offset +1
-gpio: GPIOPort.PIC16_GPIO @ sysbus <0x200005, +0x02>
-    pinCount: 6
+eeprom: PIC.PIC_Memory @ sysbus 0x4200
+    size: 0x100
+    erased: 0xFF
 
-// ---- Timer0 (8-bit) ----
-timer0: Timers.PIC16_Timer0 @ sysbus <0x200001, +0x03>
-    -> cpu@0
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    calibration: 0x3480
+    frequency: 4000000
+    oscillator: "12f675"
+    watchdog: "option-bit3"
+    config: 0x400E
+    ram: "20-5F"
+    mirrors: "8B-8B:B A0-DF:20"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+GPIO 5 00 3F 00 GP:0:6
+INTCON B 00 FF 00 GPIF:0 INTF:1 T0IF:2 GPIE:3 INTE:4 T0IE:5 PEIE:6 GIE:7
+PIR1 C 00 C9 00 TMR1IF:0 CMIF:3 ADIF:6 EEIF:7
+TMR1L E 00 FF 00 TMR1L:0:8
+TMR1H F 00 FF 00 TMR1H:0:8
+T1CON 10 00 7F 00 TMR1ON:0 TMR1CS:1 nT1SYNC:2 T1OSCEN:3 T1CKPS:4:2 TMR1GE:6
+CMCON 19 00 5F 40 CM:0:3 CIS:3 CINV:4 COUT:6
+ADRESH 1E 00 FF 00 ADRESH:0:8
+ADCON0 1F 00 CF 00 ADON:0 GO_nDONE:1 CHS:2:2 VCFG:6 ADFM:7
+OPTION_REG 81 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 INTEDG:6 nGPPU:7
+TRISIO 85 3F 3F 08 TRISIO:0:6
+PIE1 8C 00 C9 00 TMR1IE:0 CMIE:3 ADIE:6 EEIE:7
+PCON 8E 00 03 00 nBOR:0 nPOR:1
+OSCCAL 90 80 FC 00 CAL:2:6
+WPU 95 37 37 00 WPU:0:3 WPU4:4 WPU5:5
+IOC 96 00 3F 00 IOC:0:6
+VRCON 99 00 AF 00 VR:0:4 VRR:5 VREN:7
+EEDATA 9A 00 FF 00 EEDATA:0:8
+EEADR 9B 00 7F 00 EEADR:0:7
+EECON1 9C 00 0F 00 03 00 RD:0 WR:1 WREN:2 WRERR:3
+EECON2 9D 00 FF 00 EECON2:0:8
+ADRESL 9E 00 FF 00 ADRESL:0:8
+ANSEL 9F 0F 7F 00 ANS:0:4 ADCS:4:3
+'''
 
-// ---- Timer1 (16-bit) ----
-// TMR1L=0x0E, TMR1H=0x0F, T1CON=0x10
-timer1: Timers.PIC16_Timer1 @ sysbus <0x20000E, +0x03>
-    -> cpu@0
+gpio: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "GPIO"
+    width: 6
+    inputOnly: 0x8
+    analog: "0:0 1:1 2:2 4:3"
+    interrupts: "2:INT"
+    changeMask: 0x3F
 
-// ---- ADC (10-bit, 4 channels) ----
-// ADRESH=0x1E, ADRESL=0x9E, ADCON0=0x1F
-adc: Analog.PIC16_ADC @ sysbus <0x20001E, +0x04>
-    -> cpu@0
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "GPIO2"
 
-// ---- Comparator ----
-// CMCON=0x19, VRCON=0x99
-comparator: Analog.PIC16_Comparator @ sysbus <0x200019, +0x02>
-    -> cpu@0
+timer1: PIC.PIC_Timer1 @ sysbus
+    dataspace: dataspace
+    number: 1
+    pin: "GPIO5"
+    gatePin: "GPIO4"
 
-// ---- Data EEPROM (128 bytes) ----
-// EECON1=0x9C, EECON2=0x9D, EEDATA=0x9A, EEADR=0x9B
-eeprom: Memory.PIC16_EEPROM @ sysbus <0x20009C, +0x04>
+adc: PIC.PIC_ADC @ sysbus
+    dataspace: dataspace
+    family: "ansel"
+    ports: "GPIO"
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 1024
+    eeprom: 0x4200
     eepromSize: 128
-    -> cpu@0
-
-// ---- Watchdog Timer ----
-wdt: Timers.PIC16_WDT @ sysbus <0x200085, +0x01>
-    -> cpu@0

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test all 6 custom CPU cores in Renode headlessly.
+# Test the custom CPU cores in Renode headlessly.
 # Each core loads its .repl + binary, runs briefly, and we check the log
 # for errors (abort, exception, UNDEF).
 
@@ -8,7 +8,7 @@ TEST_DIR="$RENODE_DIR/tests/custom-cores"
 RENODE="$RENODE_DIR/output/bin/Release/Renode"
 LOG="$TEST_DIR/all_tests.log"
 
-CORES="stm8 mcs51 pic16 pic18 c2000 dspic33"
+CORES="c2000 dspic33"
 
 echo "========================================" > "$LOG"
 echo " Custom CPU Core Blink Tests" >> "$LOG"
@@ -76,7 +76,7 @@ done
 
 echo "" >> "$LOG"
 echo "========================================" >> "$LOG"
-echo " Results: $PASS passed, $FAIL failed (of 6)" >> "$LOG"
+echo " Results: $PASS passed, $FAIL failed (of 2)" >> "$LOG"
 echo "========================================" >> "$LOG"
 
 cat "$LOG"

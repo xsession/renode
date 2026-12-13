@@ -1,12 +1,6 @@
-// TI CC2652R — Cortex-M4F, 48 MHz, 352 KB Flash, 80 KB SRAM
-// Reference: SWCU185, CC26x2/CC13x2 Technical Reference Manual
-// Multi-protocol wireless MCU: Bluetooth 5.1, Thread, Zigbee, 802.15.4
-//
-// Memory map:
-//   0x00000000  Flash (352 KB)
-//   0x20000000  SRAM (80 KB)
-//   0x10000000  ROM (boot + TI-BIOS)
-//   0x40000000  Peripherals
+// Texas Instruments CC2652R: Cortex-M4F at 48 MHz, 352 KB flash, 80 KB RAM, 2.4 GHz radio (LAUNCHXL-CC26X2R1).
+// Reference: SWCU185. TI's drivers call functions in the ROM at 0x10000000: load its image (not in Renode) to run them.
+// Not modelled: GPIO, I2C, timers, RTC, radio and its core, sensor controller, ADC, crypto.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
@@ -24,17 +18,35 @@ sram: Memory.MappedMemory @ sysbus 0x20000000
     size: 0x14000
 
 rom: Memory.MappedMemory @ sysbus 0x10000000
-    size: 0x20000
+    size: 0x40000
 
-uart0: UART.PL011 @ sysbus <0x40001000, +0x1000>
-    -> nvic@5
+uart0: UART.PL011 @ sysbus 0x40001000
+    fifoSize: 32
+    frequency: 48000000
+    IRQ -> nvic@5
 
-uart1: UART.PL011 @ sysbus <0x4000B000, +0x1000>
-    -> nvic@36
+uart1: UART.PL011 @ sysbus 0x4000B000
+    fifoSize: 32
+    frequency: 48000000
+    IRQ -> nvic@36
 
-spi0: SPI.Kinetis_SPI @ sysbus 0x40000000
-    -> nvic@7
+ssi0: SPI.Stellaris_SSI @ sysbus 0x40000000
+    IRQ -> nvic@7
 
-i2c0: I2C.STM32F1_I2C @ sysbus 0x40002000
-    EventInterrupt -> nvic@1
-    ErrorInterrupt -> nvic@1
+ssi1: SPI.Stellaris_SSI @ sysbus 0x40008000
+    IRQ -> nvic@8
+
+sysbus:
+    init:
+        Tag <0x40002000 0x1000> "I2C0"
+        Tag <0x40022000 0x1000> "GPIO"
+        Tag <0x40040000 0x5000> "RFC"
+        Tag <0x40080000 0x1000> "WDT"
+        Tag <0x40081000 0x1000> "IOC"
+        Tag <0x40082028 0x4> "PRCM CLKLOADCTL" 0x2
+        Tag <0x40082140 0x4> "PRCM PDSTAT0" 0x7
+        Tag <0x40082194 0x4> "PRCM PDSTAT1" 0x1E
+        Tag <0x40090000 0x1000> "AON_PMCTL"
+        Tag <0x40092000 0x1000> "AON_RTC"
+        Tag <0x500010A0 0x4> "FCFG1 MISC_CONF_1" 0x20
+        Tag <0x50001318 0x4> "FCFG1 ICEPICK_DEVICE_ID" 0x2BB4102F

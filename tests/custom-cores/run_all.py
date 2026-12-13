@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Run all 6 custom-core blink simulations in Renode headlessly.
+Run the custom-core blink simulations in Renode headlessly.
 Each core is tested by:
   1. Loading the .resc script
   2. Executing a small number of instructions
@@ -19,10 +19,6 @@ import os
 RENODE_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 CORES = [
-    ("stm8",    "stm8_blink.resc"),
-    ("mcs51",   "mcs51_blink.resc"),
-    ("pic16",   "pic16_blink.resc"),
-    ("pic18",   "pic18_blink.resc"),
     ("c2000",   "c2000_blink.resc"),
     ("dspic33", "dspic33_blink.resc"),
 ]

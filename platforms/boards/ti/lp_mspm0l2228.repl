@@ -5,10 +5,10 @@
 
 using "platforms/cpus/ti/mspm0l2228.repl"
 
-gpioA:
+iomux:
     0 -> userLed@0
 
-userLed: Miscellaneous.LED @ gpioA 0
+userLed: Miscellaneous.LED @ iomux 0
 
-s1: Miscellaneous.Button @ gpioA
-    -> gpioA@18
+s1: Miscellaneous.Button @ iomux 18
+    -> iomux@18

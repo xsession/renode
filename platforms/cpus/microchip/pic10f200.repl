@@ -1,41 +1,47 @@
+// Microchip PIC10F200: 256 words of flash, 16 bytes of RAM, 4 pins. Data sheet: DS40001239.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
 //
-// PIC10F200 platform description.
-// Microchip PIC10F200 — Baseline 8-bit MCU (12-bit instruction set)
-// 256 × 12-bit Flash, 16 bytes SRAM, 4 I/O pins, SOT-23/DIP-8
-// Reference: DS40001239, PIC10F200/202/204/206 Data Sheet
-//
-// NOTE: Baseline PIC10F200 uses 12-bit instructions (subset of midrange).
-//       The pic16 tlib handles the common instruction subset.
-//
-// Memory map (Renode flat):
-//   0x000000–0x0001FF  Program Flash (256 words × 2 bytes)
-//   0x200000 + sfr     Data space (SFRs + 16 bytes GPR)
-//     SFR 0x00: INDF      SFR 0x01: TMR0       SFR 0x02: PCL
-//     SFR 0x03: STATUS    SFR 0x04: FSR         SFR 0x05: OSCCAL
-//     SFR 0x06: GPIO      SFR 0x06 (bank1): TRISIO
-//     GPR: 0x10–0x1F (16 bytes)
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: gpio 0 is GP0; input n sets its level, output n shows it.
+// Not modelled: nothing but analog effects.
 
-cpu: CPU.PIC10 @ sysbus
+cpu: CPU.PIC16 @ sysbus
     cpuType: "pic10f200"
+    core: "baseline"
+    words: 256
 
-// ---- Program Flash ----
 flash: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x200     // 256 words × 2 bytes = 512 B
+    size: 0x200
 
-// ---- Data SRAM (GPR 0x10-0x1F) ----
-sram: Memory.MappedMemory @ sysbus 0x200010
-    size: 0x10      // 16 bytes
+config: PIC.PIC_Memory @ sysbus 0x1FFE
+    size: 0x2
+    erased: 0xFFF
 
-// ---- GPIO (4 pins: GP0-GP3) ----
-// SFR 0x06 = GPIO, TRISIO mapped as offset +1
-gpio: GPIOPort.PIC16_GPIO @ sysbus <0x200006, +0x02>
-    pinCount: 4
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    calibration: 0xC00
+    frequency: 4000000
+    oscillator: "fixed"
+    watchdog: "option-bit2"
+    config: 0x1FFE
+    ram: "10-1F"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+OSCCAL 5 FE FF 00 FOSC4:0 CAL:1:7
+GPIO 6 00 0F 00 GP:0:4
+TRISIO 1F06 0F 0F 00 TRISIO:0:4
+OPTION_REG 1F00 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 nGPPU:6 nGPWU:7
+'''
 
-// ---- Timer0 (8-bit) ----
-// SFR 0x01 = TMR0
-timer0: Timers.PIC16_Timer0 @ sysbus <0x200001, +0x03>
-    -> cpu@0
+gpio: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "GPIO"
+    width: 4
+    inputOnly: 0x8
+    changeMask: 0xB
 
-// ---- Watchdog Timer ----
-wdt: Timers.PIC16_WDT @ sysbus <0x200080, +0x01>
-    -> cpu@0
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "GPIO2"

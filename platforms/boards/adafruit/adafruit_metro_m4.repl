@@ -6,10 +6,10 @@
 using "platforms/cpus/microchip/atsame51j20a.repl"
 
 // Metro M4 uses SAMD51J19A (512 KB flash, 192 KB SRAM)
-flash: Memory.MappedMemory @ sysbus 0x00000000
+flash:
     size: 0x80000           // 512 KB
 
-sram: Memory.MappedMemory @ sysbus 0x20000000
+sram:
     size: 0x30000           // 192 KB
 
 // External QSPI flash

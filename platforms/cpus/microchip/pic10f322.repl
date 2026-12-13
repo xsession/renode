@@ -1,51 +1,128 @@
+// Microchip PIC10F322: 512 words of flash, 64 bytes of RAM, 4 pins. Data sheet: DS40001585.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
 //
-// PIC10F322 platform description.
-// Microchip PIC10F322 — Enhanced midrange 8-bit MCU (14-bit instruction set)
-// 512 × 14-bit Flash, 64 bytes SRAM, 4 I/O pins, SOT-23/DFN-8
-// Reference: DS40001585, PIC10(L)F320/322 Data Sheet
-//
-// Memory map (Renode flat):
-//   0x000000–0x0003FF  Program Flash (512 words × 2 bytes)
-//   0x200000 + sfr     Data space
-//     PORTA: SFR 0x0C   TRISA: SFR 0x8C (simplified to +0x02)
-//     TMR0: SFR 0x15    OPTION: SFR 0x0E
-//     TMR2: SFR 0x1A    PR2: SFR 0x1B    T2CON: SFR 0x1C
-//     ADRES: SFR 0x1E   ADCON: SFR 0x1F
-//     GPR: 0x20–0x5F (64 bytes)
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: porta 0 is RA0; input n sets its level, output n shows it.
+// Not modelled: the configurable logic cell, the numerically controlled oscillator and the complementary waveform generator.
 
-cpu: CPU.PIC10 @ sysbus
+cpu: CPU.PIC16 @ sysbus
     cpuType: "pic10f322"
+    core: "midrange"
+    words: 512
 
-// ---- Program Flash ----
 flash: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x400     // 512 words × 2 bytes = 1 KB
+    size: 0x400
 
-// ---- Data SRAM (GPR 0x20-0x5F) ----
-sram: Memory.MappedMemory @ sysbus 0x200020
-    size: 0x40      // 64 bytes
+config: PIC.PIC_Memory @ sysbus 0x4000
+    size: 0x20
+    erased: 0x3FFF
+    factory: "6:2980"
 
-// ---- GPIO Port A (4 pins: RA0-RA3) ----
-porta: GPIOPort.PIC16_GPIO @ sysbus <0x20000C, +0x02>
-    pinCount: 4
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    frequency: 16000000
+    oscillator: "10f322"
+    watchdog: "wdtcon"
+    config: 0x400E
+    ram: "40-7F"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+PORTA 5 00 0F 00 RA:0:4
+TRISA 6 0F 0F 08 TRISA:0:3
+LATA 7 00 07 00 LATA:0:3
+ANSELA 8 07 07 00 ANSA:0:3
+WPUA 9 0F 0F 00 WPUA:0:4
+INTCON B 00 FF 00 IOCIF:0 INTF:1 TMR0IF:2 IOCIE:3 INTE:4 TMR0IE:5 PEIE:6 GIE:7
+PIR1 C 00 5A 00 TMR2IF:1 CLC1IF:3 NCO1IF:4 ADIF:6
+PIE1 D 00 5A 00 TMR2IE:1 CLC1IE:3 NCO1IE:4 ADIE:6
+OPTION_REG E FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 INTEDG:6 nWPUEN:7
+PCON F 00 03 00 nBOR:0 nPOR:1
+OSCCON 10 60 7B 00 HFIOFS:0 LFIOFR:1 HFIOFR:3 IRCF:4:3
+TMR2 11 00 FF 00 TMR2:0:8
+PR2 12 FF FF 00 PR2:0:8
+T2CON 13 00 7F 00 T2CKPS:0:2 TMR2ON:2 TOUTPS:3:4
+PWM1DCL 14 00 C0 00 PWM1DCL:6:2
+PWM1DCH 15 00 FF 00 PWM1DCH:0:8
+PWM1CON 16 00 F0 20 PWM1POL:4 PWM1OUT:5 PWM1OE:6 PWM1EN:7
+PWM2DCL 17 00 C0 00 PWM2DCL:6:2
+PWM2DCH 18 00 FF 00 PWM2DCH:0:8
+PWM2CON 19 00 F0 20 PWM2POL:4 PWM2OUT:5 PWM2OE:6 PWM2EN:7
+IOCAP 1A 00 0F 00 IOCAP:0:4
+IOCAN 1B 00 0F 00 IOCAN:0:4
+IOCAF 1C 00 0F 00 IOCAF:0:4
+FVRCON 1D 00 F3 40 ADFVR:0:2 TSRNG:4 TSEN:5 FVRRDY:6 FVREN:7
+ADRES 1E 00 FF 00 ADRES:0:8
+ADCON 1F 00 FF 00 ADON:0 GO_nDONE:1 CHS:2:3 ADCS:5:3
+PMADRL 20 00 FF 00 PMADR:0:8
+PMADRH 21 00 01 00 PMADR8:0
+PMDATL 22 00 FF 00 PMDATL:0:8
+PMDATH 23 00 3F 00 PMDATH:0:6
+PMCON1 24 80 7F 00 RD:0 WR:1 WREN:2 WRERR:3 FREE:4 LWLO:5 CFGS:6
+PMCON2 25 00 FF 00 PMCON2:0:8
+CLKRCON 26 00 40 00 CLKROE:6
+NCO1ACCL 27 00 FF 00 NCO1ACC:0:8
+NCO1ACCH 28 00 FF 00 NCO1ACC8:0 NCO1ACC9:1 NCO1ACC10:2 NCO1ACC11:3 NCO1ACC12:4 NCO1ACC13:5 NCO1ACC14:6 NCO1ACC15:7
+NCO1ACCU 29 00 0F 00 NCO1ACC16:0 NCO1ACC17:1 NCO1ACC18:2 NCO1ACC19:3
+NCO1INCL 2A 01 FF 00 NCO1INC:0:8
+NCO1INCH 2B 00 FF 00 NCO1INC8:0 NCO1INC9:1 NCO1INC10:2 NCO1INC11:3 NCO1INC12:4 NCO1INC13:5 NCO1INC14:6 NCO1INC15:7
+NCO1INCU 2C 00 00 00 
+NCO1CON 2D 00 F1 20 N1PFM:0 N1POL:4 N1OUT:5 N1OE:6 N1EN:7
+NCO1CLK 2E 00 E3 00 N1CKS:0:4 N1PWS:5:3
+WDTCON 30 16 3F 00 SWDTEN:0 WDTPS:1:5
+CLC1CON 31 00 FF 20 LC1MODE:0:3 LC1INTN:3 LC1INTP:4 LC1OUT:5 LC1OE:6 LC1EN:7
+CLC1SEL0 32 00 77 00 LC1D1S:0:3 LC1D2S:4:3
+CLC1SEL1 33 00 77 00 LC1D3S:0:3 LC1D4S:4:3
+CLC1POL 34 00 8F 00 LC1G1POL:0 LC1G2POL:1 LC1G3POL:2 LC1G4POL:3 LC1POL:7
+CLC1GLS0 35 00 FF 00 LC1G1D1N:0 LC1G1D1T:1 LC1G1D2N:2 LC1G1D2T:3 LC1G1D3N:4 LC1G1D3T:5 LC1G1D4N:6 LC1G1D4T:7
+CLC1GLS1 36 00 FF 00 LC1G2D1N:0 LC1G2D1T:1 LC1G2D2N:2 LC1G2D2T:3 LC1G2D3N:4 LC1G2D3T:5 LC1G2D4N:6 LC1G2D4T:7
+CLC1GLS2 37 00 FF 00 LC1G3D1N:0 LC1G3D1T:1 LC1G3D2N:2 LC1G3D2T:3 LC1G3D3N:4 LC1G3D3T:5 LC1G3D4N:6 LC1G3D4T:7
+CLC1GLS3 38 00 FF 00 LC1G4D1N:0 LC1G4D1T:1 LC1G4D2N:2 LC1G4D2T:3 LC1G4D3N:4 LC1G4D3T:5 LC1G4D4N:6 LC1G4D4T:7
+CWG1CON0 39 00 F9 00 G1CS0:0 G1POLA:3 G1POLB:4 G1OEA:5 G1OEB:6 G1EN:7
+CWG1CON1 3A 00 F3 00 G1IS:0:2 G1ASDLA:4:2 G1ASDLB:6:2
+CWG1CON2 3B 00 C3 00 G1ASDFLT:0 G1ASDCLC1:1 G1ARSEN:6 G1ASE:7
+CWG1DBR 3C 00 3F 00 CWG1DBR:0:6
+CWG1DBF 3D 00 3F 00 CWG1DBF:0:6
+VREGCON 3E 00 03 00 VREGPM:0:2
+BORCON 3F 80 C1 00 BORRDY:0 BORFS:6 SBOREN:7
+'''
 
-// ---- Timer0 (8-bit) ----
-timer0: Timers.PIC16_Timer0 @ sysbus <0x200015, +0x03>
-    -> cpu@0
+porta: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "A"
+    width: 4
+    inputOnly: 0x8
+    analog: "0:0 1:1 2:2"
+    interrupts: "2:INT"
+    changeMask: 0xF
 
-// ---- Timer2 (8-bit with period register) ----
-// T2CON=0x1C, TMR2=0x1A, PR2=0x1B
-timer2: Timers.PIC16_Timer2 @ sysbus <0x20001A, +0x03>
-    -> cpu@0
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "A2"
 
-// ---- ADC (8-bit, 3 channels) ----
-// ADRES=0x1E, ADCON=0x1F
-adc: Analog.PIC16_ADC @ sysbus <0x20001E, +0x04>
-    -> cpu@0
+timer2: PIC.PIC_Timer2 @ sysbus
+    dataspace: dataspace
+    lastPrescale: 64
 
-// ---- Watchdog Timer ----
-wdt: Timers.PIC16_WDT @ sysbus <0x200097, +0x01>
-    -> cpu@0
+pwm1: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 1
+    pin: "A0"
 
-// ---- CCP/PWM ----
-ccp: Timers.PIC16_CCP @ sysbus <0x200291, +0x04>
-    -> cpu@0
+pwm2: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 2
+    pin: "A1"
+
+adc: PIC.PIC_ADC @ sysbus
+    dataspace: dataspace
+    inputs: "6:temperature 7:reference"
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 512
+    row: 16
+    erase: 16

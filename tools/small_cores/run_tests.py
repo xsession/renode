@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+#
+# Copyright (c) 2026 embeddyn contributors
+# This file is licensed under the MIT License.
+#
+"""Programs for the small processor cores (PIC16, PIC18, 8051, STM8) and the ColdFire, compiled and run in Renode.
+
+Each program exercises the chip's peripherals and tells its results on the UART; a case below says what to do from outside
+(bytes to the UART, levels at pins) and which lines must come back. For the ColdFire a second program does some thousand integer
+operations, and its checksums must be those of the same source compiled for this PC.
+
+    RENODE=<renode launcher> XC8=<xc8-cc> SDCC=<sdcc> COLDFIRE_CC=<m68k gcc> ./run_tests.py [case...]
+
+The cases whose compiler is not set are skipped. XC8_PACKS is the folder with Microchip's device packs (PIC16Fxxx_DFP ...). SDCC_FLAGS adds options (include and library folders of an unpacked SDCC).
+"""
+
+import glob
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+
+
+def run(seconds):
+    return f'emulation RunFor "{seconds:.6f}"'
+
+
+def typed(text, uart='uart'):
+    return [f'sysbus.{uart} WriteChar {ord(c)}' for c in text]
+
+
+def pulse(pin, low, after, port):
+    return [f'sysbus.{port} OnGPIO {pin} false', run(low), f'sysbus.{port} OnGPIO {pin} true', run(after)]
+
+
+def pic(chip, defines, wants, port='portb', pin=0):
+    return dict(tool='XC8', chip=f'microchip/{chip}', source='t_pic.c', uart='uart', define=defines,
+                steps=['sysbus.adc SetVoltage 0 1.25', f'sysbus.{port} OnGPIO {pin} false', run(1.0), f'sysbus.{port} OnGPIO {pin} true', run(0.3),
+                       f'sysbus.{port} OnGPIO {pin} false', *typed('ABCDE'), run(0.3), f'sysbus.{port} OnGPIO {pin} true', run(0.3)], wants=wants)
+
+
+EE = 'ee: Miscellaneous.AT24Cxx @ i2c 0x50 {{ sizeKbits: {} }}\nflashchip: Miscellaneous.W25Qxx @ spi {}\n'
+COMMON = [r'EE=220', 'READY', 'RX=5', 'LAST=69', 'SLEEP', 'WOKE=1']
+CASES = {
+    'pic16f877a': pic('pic16f877a', '16F877A', ['START', 'T0=33\\d\\d', 'T1=13', 'T2=42\\d\\d', 'ADC=256', *COMMON, 'END']),
+    'pic12f1822': pic('pic12f1822', '12F1822', ['START', 'ADC=256', *COMMON, 'RST', 'START'], 'porta', 2),
+    'pic18f4520': pic('pic18f4520', '18F4520', ['START', 'ADC=256', *COMMON, 'RST', 'START']),
+    'pic16f877a-bus': dict(tool='XC8', chip='microchip/pic16f877a', source='t_pic_bus.c', uart='uart', define='16F877A', extra=EE.format(256, 8),
+                           steps=[run(0.3)], wants=['00 00 CA FE 01 EF 40 18']),
+    'pic18f4520-bus': dict(tool='XC8', chip='microchip/pic18f4520', source='t_pic_bus.c', uart='uart', define='18F4520', extra=EE.format(256, 8),
+                           steps=[run(0.3)], wants=['00 00 CA FE 01 EF 40 18']),
+    'at89s52': dict(tool='SDCC', chip='microchip/at89s52', source='t_at89s52.c', uart='uart', flags='-mmcs51 --iram-size 256 --xram-size 1024',
+                    extra='xram: Memory.MappedMemory @ sysbus 0x200000 { size: 0x8000 }\n',
+                    steps=['sysbus.port1 OnGPIO 3 false', run(0.3), *typed('ABC'), run(0.1), *pulse(2, 0.0201, 0.00005, 'port3'), *pulse(2, 0.05, 0.1, 'port3'),
+                           *pulse(2, 0.01, 0.1, 'port3'), *pulse(2, 0.01, 0.1, 'port3')],
+                    wants=['T0=92\\d T2=100', 'P1=f6 P1=e6', 'X=5a M=6170 D=8571', 'READY', 'RX=3 C', 'EXT=1', 'NEST=1', 'CNT=5', 'IDLE', 'WOKE=\\d+', 'PD',
+                           'WOKE2=1', 'WDT']),
+    'stm8s003': dict(tool='SDCC', chip='st/stm8s003f3', source='t_stm8s003.c', uart='uart1', flags='-mstm8 --std-sdcc11', extra=EE.format(2, 3),
+                     steps=['sysbus.adc SetVoltage 4 1.25', 'sysbus.portd OnGPIO 2 false', run(0.5), *typed('ABC', 'uart1'), run(0.1),
+                            'sysbus.portd OnGPIO 2 true', run(0.0201), *pulse(2, 0.001, 0.05, 'portd'), *pulse(2, 0.05, 0.05, 'portd'),
+                            *pulse(2, 0.1, 0.6, 'portd')],
+                     wants=['T4=100 T2=19\\d\\d', 'ADC=256', 'EE=204', 'SPI=ef 40 18', 'I2C=ca fe 42 fe', 'NAK', 'READY', 'RX=3 C', 'EXT=1', 'NEST=1',
+                            'M=370370367 D=8571', 'WOKE=1', 'AWU=1', 'RST=2', 'RST=1']),
+    'mcf5206e': dict(tool='COLDFIRE_CC', chip='mcf5206e', source='coldfire/t_mcf5206e.c', uart='uart1', extra=EE.split('\n')[0].format(2) + '\n',
+                     steps=[run(2.5), *typed('ABC', 'uart1'), run(0.01), 'sysbus.sim OnGPIO 1 true', run(0.001), 'sysbus.sim OnGPIO 1 false', run(0.0115),
+                            'sysbus.sim OnGPIO 4 true', run(0.0002), 'sysbus.sim OnGPIO 4 false', run(0.3)],
+                     wants=['MAC fffff452/00000008 00000bc2/00000000 0919edcc/00000000 0000001f/00000000 00000008/00000000 7fffffff/00000082 '
+                            '80000000/0000008a 00000010/00000042 20000000/00000020 20000000/00000020 00000046',
+                            'ILL=4010\\w+ DIV0=00000005 TRAP=00000023 ADDW=00000004 EXG=00000004 A=0000000a N=00000006 FMT=00000006 SPOK=00000001',
+                            'T1=00000064 T2=0000000a READY', 'RX=00414243 EXT1=00000001 NEST=00000003 STOP=\\w+',
+                            'ACK=00000000 I2C=0000cafe NAK=00000001 BUSY=00000000 DMA=00000001 DMA!dma!0123456 CE=00000041 PP=00000005 DOG',
+                            'RSR=00000020 WATCHDOG']),
+}
+
+
+def build(case, work):
+    """The firmware file and, for the ColdFire, the lines this PC computes."""
+    cc = shlex.split(os.environ[case['tool']])
+    source = os.path.join(HERE, case['source'])
+    if case['tool'] == 'XC8':
+        out = os.path.join(work, 'pic.elf')
+        family = {'16': 'PIC16Fxxx_DFP', '12': 'PIC12-16F1xxx_DFP', '18': 'PIC18Fxxxx_DFP'}[case['define'][:2]]
+        packs = sorted(glob.glob(os.path.join(os.environ.get('XC8_PACKS', ''), family, '*', 'xc8')))
+        cc += [f'-mdfp={packs[-1]}'] if packs else []
+        subprocess.run([*cc, f'-mcpu={case["define"]}', '-O1', '-w', source, '-o', out], check=True, cwd=work, stdout=subprocess.DEVNULL)
+        return os.path.join(work, 'pic.hex'), []
+    if case['tool'] == 'SDCC':
+        out = os.path.join(work, 't.ihx')
+        subprocess.run([*cc, *case['flags'].split(), *shlex.split(os.environ.get('SDCC_FLAGS', '')), source, '-o', out], check=True, cwd=work,
+                       stderr=subprocess.DEVNULL)
+        return out, []
+    folder = os.path.dirname(source)
+    files = [os.path.join(folder, f) for f in ('start.S', 't_mcf5206e.c', 'calc.c', 'rt.c')]
+    out = os.path.join(work, 'cf.elf')
+    subprocess.run([*cc, '-mcpu=5206e', '-msoft-float', '-O2', '-w', '-fwrapv', '-nostdlib', '-ffreestanding', '-fno-tree-loop-distribute-patterns',
+                    '-fno-pic', '-static', '-Wl,--build-id=none', '-Wl,--no-warn-execstack', '-T', os.path.join(folder, 'cf.ld'), *files, '-o', out], check=True)
+    here = os.path.join(work, 'host')
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-O1', '-w', '-fwrapv', os.path.join(folder, 'calc.c'), os.path.join(folder, 'host.c'), '-o', here],
+                   check=True)
+    return out, subprocess.run([here], capture_output=True, text=True, check=True).stdout.split()
+
+
+def run_case(case, renode, work):
+    firmware, wants = build(case, work)
+    wants = wants + case['wants']
+    uart = os.path.join(work, 'uart.txt')
+    lines = ['mach create', f'machine LoadPlatformDescription @{ROOT}/platforms/cpus/{case["chip"]}.repl']
+    if case.get('extra'):
+        with open(os.path.join(work, 'extra.repl'), 'w') as f:
+            f.write(case['extra'])
+        lines.append(f'machine LoadPlatformDescription @{work}/extra.repl')
+    load = 'LoadELF' if firmware.endswith('.elf') else 'LoadHEX'
+    lines += [f'sysbus.{case["uart"]} CreateFileBackend @{uart} true', f'macro reset "sysbus {load} @{firmware}"', 'runMacro $reset', *case['steps'], 'quit']
+    script = os.path.join(work, 'run.resc')
+    with open(script, 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+    p = subprocess.run([renode, '--disable-gui', '--console', '--plain', '-e', f'include @{script}'], capture_output=True, text=True, timeout=600)
+    got = open(uart, encoding='latin1').read() if os.path.exists(uart) else ''
+    at, failures = 0, []
+    for want in wants:
+        m = re.compile(want).search(got, at)
+        if m:
+            at = m.end()
+        else:
+            failures.append(f'no {want!r} from character {at} on')
+    failures += [line.strip() for line in p.stdout.splitlines() if 'ERROR' in line or 'There was an error' in line]
+    if failures:
+        failures.append('the UART said: ' + repr(got))
+    return failures
+
+
+def main():
+    renode = os.environ.get('RENODE', os.path.join(ROOT, 'renode'))
+    failed = 0
+    for name in sys.argv[1:] or CASES:
+        case = CASES[name]
+        if not os.environ.get(case['tool']):
+            print(f'SKIP {name}: {case["tool"]} is not set')
+            continue
+        with tempfile.TemporaryDirectory() as work:
+            failures = run_case(case, renode, work)
+        print(f'{"FAIL" if failures else "PASS"} {name}')
+        for f in failures:
+            print('    ' + f)
+        failed += bool(failures)
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

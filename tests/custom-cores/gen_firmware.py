@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate blink firmware binaries for all 6 custom Renode CPU cores.
+Generate blink firmware binaries for the custom Renode CPU cores.
 
 Each firmware is a minimal hand-assembled binary that uses ONLY opcodes
 verified as implemented in each translate.c.  The binaries run tight
@@ -24,8 +24,6 @@ def write_bin(name: str, data: bytes):
     print(f"  {name}: {len(data)} bytes")
 
 
-# ---------------------------------------------------------------------------
-# STM8
 # ---------------------------------------------------------------------------
 # Byte-addressed, variable-length (1-5 bytes), code starts at 0x000000.
 # 0xA6 nn       → LD A, #nn          (2 bytes)  — load imm to A
@@ -51,8 +49,6 @@ def gen_stm8():
 
 
 # ---------------------------------------------------------------------------
-# MCS-51 (8051)
-# ---------------------------------------------------------------------------
 # Code space at 0x000000.  SFR space at 0x300000 (mapped by tlib).
 # 0x75 dd ii    → MOV direct, #imm   (3 bytes) — addr ≥ 0x80 → SFR write
 # 0x80 rel      → SJMP rel           (2 bytes) — target = (pc_after) + rel
@@ -68,64 +64,6 @@ def gen_mcs51():
     # 0x06: 80 F8        SJMP -8  → target = (0x08) + (-8) = 0x00
     code += bytes([0x80, 0xF8 & 0xFF])
     write_bin("blink_mcs51.bin", bytes(code))
-
-
-# ---------------------------------------------------------------------------
-# PIC16
-# ---------------------------------------------------------------------------
-# 14-bit instruction words stored as 16-bit LE.  Word-addressed program memory.
-# Byte address = word index * 2 in the binary file.
-#
-# Decode masks from translate.c:
-#   MOVLW k   : (insn & 0x3F00) == 0x3000   → k = insn & 0xFF
-#   MOVWF f   : (insn & 0x3F80) == 0x0080   → f = insn & 0x7F
-#   GOTO k11  : (insn & 0x3800) == 0x2800   → k = insn & 0x7FF
-#
-# gen_store_freg writes to PIC16_DATA_BASE + f.
-# We use file register 0x06 (PORTB).  .repl maps DATA_BASE+0x06 to a LED.
-def gen_pic16():
-    PORTB = 0x06
-    code = bytearray()
-    words = [
-        0x30FF,           # MOVLW 0xFF
-        0x0080 | PORTB,   # MOVWF PORTB  → 0x0086
-        0x3000,           # MOVLW 0x00
-        0x0080 | PORTB,   # MOVWF PORTB
-        0x2800,           # GOTO 0x000   → word address 0
-    ]
-    for w in words:
-        code += struct.pack("<H", w)
-    write_bin("blink_pic16.bin", bytes(code))
-
-
-# ---------------------------------------------------------------------------
-# PIC18
-# ---------------------------------------------------------------------------
-# 16-bit instruction words, byte-addressed.  Some 2-word (32-bit) insns.
-#
-# Decode masks from translate.c:
-#   MOVLW k   : (insn & 0xFF00) == 0x0E00   → k = insn & 0xFF
-#   MOVWF f,a : (insn & 0xFE00) == 0x6E00   → f = insn & 0xFF, a = (insn >> 8) & 1
-#               a=0 → access bank: f < 0x60 → DATA_BASE+f, else → DATA_BASE+0xF00+f-0x60
-#   GOTO addr : (insn & 0xFF00) == 0xEF00, then word2 with 0xF000 prefix
-#               target = ((word2 & 0x0FFF) << 8 | (word1 & 0xFF)) << 1
-#
-# We use access-bank file register 0x10 for GPIO.
-# .repl maps PIC18_DATA_BASE+0x10 to a LED.
-def gen_pic18():
-    GPIO_F = 0x10   # access-bank address, a=0, f < 0x60 → DATA_BASE + f
-    code = bytearray()
-    words = [
-        0x0EFF,                    # MOVLW 0xFF
-        0x6E00 | GPIO_F,           # MOVWF f=0x10, a=0 → 0x6E10
-        0x0E00,                    # MOVLW 0x00
-        0x6E00 | GPIO_F,           # MOVWF f=0x10, a=0
-        0xEF00,                    # GOTO 0x000000 — word 1: low byte of target = 0
-        0xF000,                    # GOTO word 2: upper bits = 0
-    ]
-    for w in words:
-        code += struct.pack("<H", w)
-    write_bin("blink_pic18.bin", bytes(code))
 
 
 # ---------------------------------------------------------------------------
@@ -191,10 +129,6 @@ def gen_dspic33():
 
 if __name__ == "__main__":
     print("Generating blink firmware binaries...")
-    gen_stm8()
-    gen_mcs51()
-    gen_pic16()
-    gen_pic18()
     gen_c2000()
     gen_dspic33()
     print("Done!")

@@ -1,90 +1,98 @@
-// Texas Instruments AM3358 — Cortex-A8, 1 GHz, no on-chip flash
-// Sitara AM335x — Linux/RTOS application processor (BeagleBone Black MCU)
-// 512 MB DDR3 typically on board, 64 KB on-chip SRAM
-// Reference: AM335x TRM (SPRUH73)
+// Texas Instruments AM3358 Sitara: Cortex-A8 at 1 GHz, 128 KB boot ROM, 64 KB RAM, 512 MB DDR3 (BeagleBone Black).
+// Reference: SPRUH73 (AM335x Technical Reference Manual). Interrupt numbers: its table 6-1.
+// Not modelled: clocks and power (PRCM), GPIO, I2C, McSPI, Ethernet switch (CPSW), USB, MMC, LCD, EDMA, the two PRU cores.
 
 cpu: CPU.ARMv7A @ sysbus
     cpuType: "cortex-a8"
 
-// GIC (Generic Interrupt Controller) — AM335x uses INTC
-gic: IRQControllers.GIC @ {
-        sysbus new Bus.BusMultiRegistration { address: 0x48200000; size: 0x1000; region: "distributor" };
-        sysbus new Bus.BusMultiRegistration { address: 0x48200100; size: 0x100; region: "cpuInterface" }
-    }
-    0 -> cpu@0
+intc: IRQControllers.AM335X_INTC @ sysbus 0x48200000
+    IRQ -> cpu@0
+    FIQ -> cpu@1
 
-// ---- Memory ----
-// On-chip boot ROM
 rom: Memory.MappedMemory @ sysbus 0x40000000
-    size: 0x20000           // 128 KB
+    size: 0x20000
 
-// On-chip SRAM (shared L3 OCMC)
+sram: Memory.MappedMemory @ sysbus 0x402F0000
+    size: 0x10000
+
 ocmcRam: Memory.MappedMemory @ sysbus 0x40300000
-    size: 0x10000           // 64 KB
+    size: 0x10000
 
-// External DDR3 (typical 512 MB — BeagleBone Black)
 ddr: Memory.MappedMemory @ sysbus 0x80000000
-    size: 0x20000000        // 512 MB
+    size: 0x20000000
 
-// ---- UART ----
-uart0: UART.NS16550 @ sysbus 0x44E09000
-    IRQ -> gic@72
+uart0: UART.NS16550 @ sysbus <0x44E09000, +0x100>
+    wideRegisters: true
+    IRQ -> intc@72
 
-uart1: UART.NS16550 @ sysbus 0x48022000
-    IRQ -> gic@73
+uart1: UART.NS16550 @ sysbus <0x48022000, +0x100>
+    wideRegisters: true
+    IRQ -> intc@73
 
-uart2: UART.NS16550 @ sysbus 0x48024000
-    IRQ -> gic@74
+uart2: UART.NS16550 @ sysbus <0x48024000, +0x100>
+    wideRegisters: true
+    IRQ -> intc@74
 
-uart3: UART.NS16550 @ sysbus 0x481A6000
-    IRQ -> gic@44
+uart3: UART.NS16550 @ sysbus <0x481A6000, +0x100>
+    wideRegisters: true
+    IRQ -> intc@44
 
-uart4: UART.NS16550 @ sysbus 0x481A8000
-    IRQ -> gic@45
+uart4: UART.NS16550 @ sysbus <0x481A8000, +0x100>
+    wideRegisters: true
+    IRQ -> intc@45
 
-uart5: UART.NS16550 @ sysbus 0x481AA000
-    IRQ -> gic@46
+uart5: UART.NS16550 @ sysbus <0x481AA000, +0x100>
+    wideRegisters: true
+    IRQ -> intc@46
 
-// ---- Ethernet (CPSW) ----
-ethernet: Network.CadenceGEM @ sysbus 0x4A100000
-    IRQ -> gic@40
+dmtimer0: Timers.OMAP_Timer @ sysbus 0x44E05000
+    frequency: 32768
+    IRQ -> intc@66
 
-phy: Network.EthernetPhysicalLayer @ ethernet 0
-    Id1: 0x0007
-    Id2: 0xC0F1
-    AutoNegotiationAdvertisement: 0x00A1
-    AutoNegotiationLinkPartnerBasePageAbility: 0x0001
+dmtimer2: Timers.OMAP_Timer @ sysbus 0x48040000
+    frequency: 24000000
+    IRQ -> intc@68
+
+dmtimer3: Timers.OMAP_Timer @ sysbus 0x48042000
+    frequency: 24000000
+    IRQ -> intc@69
+
+dmtimer4: Timers.OMAP_Timer @ sysbus 0x48044000
+    frequency: 24000000
+    IRQ -> intc@92
+
+dmtimer5: Timers.OMAP_Timer @ sysbus 0x48046000
+    frequency: 24000000
+    IRQ -> intc@93
+
+dmtimer6: Timers.OMAP_Timer @ sysbus 0x48048000
+    frequency: 24000000
+    IRQ -> intc@94
+
+dmtimer7: Timers.OMAP_Timer @ sysbus 0x4804A000
+    frequency: 24000000
+    IRQ -> intc@95
 
 sysbus:
     init:
-        Tag <0x44E00000 0x4000> "CM_PER — Clock Module Per"
-        Tag <0x44E04000 0x4000> "CM_WKUP — Clock Module Wakeup"
+        Tag <0x44E00000 0x4000> "PRCM"
+        Tag <0x44E07000 0x1000> "GPIO0"
+        Tag <0x44E0B000 0x1000> "I2C0"
         Tag <0x44E10000 0x2000> "Control Module"
-        Tag <0x44C00000 0x400> "EDMA3CC"
-        Tag <0x44E05000 0x1000> "GPIO0"
+        Tag <0x44E31000 0x1000> "DMTIMER1 (1 ms)"
+        Tag <0x44E35000 0x1000> "WDT1"
+        Tag <0x44E3E000 0x1000> "RTCSS"
+        Tag <0x4802A000 0x1000> "I2C1"
+        Tag <0x48030000 0x1000> "McSPI0"
         Tag <0x4804C000 0x1000> "GPIO1"
+        Tag <0x48060000 0x1000> "MMCHS0"
+        Tag <0x4819C000 0x1000> "I2C2"
+        Tag <0x481A0000 0x1000> "McSPI1"
         Tag <0x481AC000 0x1000> "GPIO2"
         Tag <0x481AE000 0x1000> "GPIO3"
-        Tag <0x48040000 0x1000> "DMTIMER2"
-        Tag <0x48042000 0x1000> "DMTIMER3"
-        Tag <0x48044000 0x1000> "DMTIMER4"
-        Tag <0x48046000 0x1000> "DMTIMER5"
-        Tag <0x48048000 0x1000> "DMTIMER6"
-        Tag <0x4804A000 0x1000> "DMTIMER7"
-        Tag <0x48030000 0x1000> "SPI0 (McSPI0)"
-        Tag <0x481A0000 0x1000> "SPI1 (McSPI1)"
-        Tag <0x4802A000 0x1000> "I2C0"
-        Tag <0x4802A000 0x1000> "I2C1"
-        Tag <0x4819C000 0x1000> "I2C2"
-        Tag <0x481D8000 0x1000> "CAN0 (DCAN0)"
-        Tag <0x481CC000 0x1000> "CAN1 (DCAN1)"
-        Tag <0x47400000 0x8000> "USB0"
-        Tag <0x47401C00 0x400> "USB1"
-        Tag <0x48060000 0x2000> "MMC (MMCHS0)"
-        Tag <0x481D8000 0x2000> "MMC (MMCHS1)"
-        Tag <0x47810000 0x10000> "LCDC — LCD Controller"
-        Tag <0x44E31000 0x1000> "RTC"
-        Tag <0x44E35000 0x1000> "WDT1"
-        Tag <0x4830A000 0x2000> "McASP0"
-        Tag <0x4830C000 0x2000> "McASP1"
-        Tag <0x44E07000 0x2000> "PRU-ICSS"
+        Tag <0x481CC000 0x2000> "DCAN0"
+        Tag <0x481D0000 0x2000> "DCAN1"
+        Tag <0x481D8000 0x1000> "MMC1"
+        Tag <0x49000000 0x100000> "EDMA3CC"
+        Tag <0x4A100000 0x8000> "CPSW"
+        Tag <0x4A300000 0x80000> "PRU-ICSS"

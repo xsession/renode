@@ -3,7 +3,7 @@
 
 using "platforms/cpus/raspberrypi/rp2350.repl"
 
-gpio0:
+io_bank0:
     25 -> led@0
 
-led: Miscellaneous.LED @ gpio0 25
+led: Miscellaneous.LED @ io_bank0 25

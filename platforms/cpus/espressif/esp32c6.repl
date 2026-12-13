@@ -1,21 +1,20 @@
-// Espressif ESP32-C6 — Single RISC-V (RV32IMAC), 160 MHz
-// 512 KB SRAM, WiFi 6 (802.11ax) + Bluetooth 5.3 LE + 802.15.4
-// Reference: ESP32-C6 Technical Reference Manual (Espressif)
-//
-// Memory map (similar to C3 but larger SRAM, different peripheral base):
-//   0x40000000  Internal ROM (320 KB)
-//   0x40800000  SRAM (512 KB, HP)
-//   0x42000000  Flash (instruction cache)
-//   0x42800000  Flash (data cache)
-//   0x60000000  Peripheral base
+// Espressif ESP32-C6: RISC-V RV32IMAC at 160 MHz, 512 KB RAM, 320 KB ROM, 30 pins, Wi-Fi 6, Bluetooth, 802.15.4.
+// Reference: ESP32-C6 Technical Reference Manual.
+// Programs run from memory (an ELF or a raw image at its load address), not through the boot ROM and the flash cache, whose
+// address translation is not modelled. The interrupt matrix is not modelled either: the UARTs and GPIO are polled.
+// So bare programs run; ESP-IDF and Arduino images do not start. Not modelled: timers, SPI, I2C, ADC, radio. Nor is the low-power core.
 
 cpu: CPU.RiscV32 @ sysbus
-    cpuType: "rv32imac"
-    timeProvider: clint
-
-clint: IRQControllers.CoreLevelInterruptor @ sysbus 0x600C0000
-    frequency: 160000000
-    [0, 1] -> cpu@[3, 7]
+    cpuType: "rv32imac_zicsr_zifencei"
+    timeProvider: empty
+    hartId: 0
+    init:
+        RegisterCustomCSR "gpio_oen_user" 0x803 User
+        RegisterCustomCSR "gpio_in_user" 0x804 User
+        RegisterCustomCSR "gpio_out_user" 0x805 User
+        RegisterCustomCSR "mpcer" 0x7E0 Machine
+        RegisterCustomCSR "mpcmr" 0x7E1 Machine
+        RegisterCustomCSR "mpccr" 0x7E2 Machine
 
 rom: Memory.MappedMemory @ sysbus 0x40000000
     size: 0x50000
@@ -23,34 +22,31 @@ rom: Memory.MappedMemory @ sysbus 0x40000000
 sram: Memory.MappedMemory @ sysbus 0x40800000
     size: 0x80000
 
-flash_inst: Memory.MappedMemory @ sysbus 0x42000000
+lp_sram: Memory.MappedMemory @ sysbus 0x50000000
+    size: 0x4000
+
+flash: Memory.MappedMemory @ sysbus 0x42000000
     size: 0x400000
 
-flash_data: Memory.MappedMemory @ sysbus 0x42800000
-    size: 0x400000
+uart0: UART.ESP32_UART @ sysbus 0x60000000
 
-uart0: UART.ESP32C3_UART @ sysbus 0x60000000
-    -> cpu@21
+uart1: UART.ESP32_UART @ sysbus 0x60001000
 
-uart1: UART.ESP32C3_UART @ sysbus 0x60001000
-    -> cpu@22
+usb_serial: UART.ESP32_USBSerialJTAG @ sysbus 0x6000F000
 
-gpio: GPIOPort.ESP32_GPIO @ sysbus 0x60091000
-    -> cpu@19
+gpio: GPIOPort.ESP32C3_GPIO @ sysbus 0x60091000
+    numberOfPins: 30
 
-timerGroup0: Timers.ESP32_Timer @ sysbus 0x60008000
-    frequency: 80000000
-    -> cpu@14
-
-timerGroup1: Timers.ESP32_Timer @ sysbus 0x60009000
-    frequency: 80000000
-    -> cpu@15
-
-spi2: SPI.ESP32_SPI @ sysbus 0x60081000
-    -> cpu@17
-
-i2c0: I2C.ESP32_I2C @ sysbus 0x60004000
-    -> cpu@20
-
-i2c1: I2C.ESP32_I2C @ sysbus 0x60005000
-    -> cpu@50
+sysbus:
+    init:
+        Tag <0x60002000 0x2000> "SPI memory"
+        Tag <0x60004000 0x1000> "I2C0"
+        Tag <0x60008000 0x1000> "TIMG0"
+        Tag <0x60009000 0x1000> "TIMG1"
+        Tag <0x6000A000 0x1000> "SYSTIMER"
+        Tag <0x6000E000 0x1000> "APB_SARADC"
+        Tag <0x60010000 0x1000> "INTERRUPT_CORE0"
+        Tag <0x60081000 0x1000> "SPI2"
+        Tag <0x60090000 0x1000> "IO_MUX"
+        Tag <0x60095000 0x2000> "HP_SYSREG, PCR"
+        Tag <0x600B0000 0x3000> "low-power peripherals"

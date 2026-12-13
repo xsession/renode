@@ -1,0 +1,193 @@
+// Microchip PIC18F4420: 16 KB of flash, 768 bytes of RAM, 256 bytes of EEPROM, 36 pins. Data sheet: DS39631.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
+//
+// Program memory is at 0, data address a at 0xA00000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: porta 0 is RA0; input n sets its level, output n shows it.
+// Not modelled: comparators, low-voltage detection, parallel slave port, the bridge modes of ECCP1, SPI and I2C slave modes, synchronous USART.
+
+cpu: CPU.PIC18 @ sysbus
+    cpuType: "pic18f4420"
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x4000
+
+userid: PIC.PIC_Memory @ sysbus 0x200000
+    size: 0x8
+
+config: PIC.PIC_Memory @ sysbus 0x300000
+    size: 0xE
+
+deviceid: PIC.PIC_Memory @ sysbus 0x3FFFFE
+    size: 0x2
+    factory: "0:10C0"
+
+eeprom: PIC.PIC_Memory @ sysbus 0xF00000
+    size: 0x100
+    erased: 0xFFFF
+
+dataspace: PIC.PIC_DataSpace @ sysbus 0xA00000
+    cpu: cpu
+    flash: flash
+    frequency: 8000000
+    oscillator: "18f4520"
+    watchdog: "pic18"
+    config: 0x300000
+    ram: "0-2FF"
+    registers: '''
+PORTA F80 00 FF 00 RA:0:8
+PORTB F81 00 FF 00 RB:0:8
+PORTC F82 00 FF 00 RC:0:8
+PORTD F83 00 FF 00 RD:0:8
+PORTE F84 00 0F 00 RE:0:4
+LATA F89 00 FF 00 LATA:0:8
+LATB F8A 00 FF 00 LATB:0:8
+LATC F8B 00 FF 00 LATC:0:8
+LATD F8C 00 FF 00 LATD:0:8
+LATE F8D 00 07 00 LATE:0:3
+TRISA F92 FF FF 00 TRISA:0:8
+TRISB F93 FF FF 00 TRISB:0:8
+TRISC F94 FF FF 00 TRISC:0:8
+TRISD F95 FF FF 00 TRISD:0:8
+TRISE F96 07 F7 00 TRISE:0:3 PSPMODE:4 IBOV:5 OBF:6 IBF:7
+OSCTUNE F9B 00 DF 00 TUN:0:5 PLLEN:6 INTSRC:7
+PIE1 F9D 00 FF 00 TMR1IE:0 TMR2IE:1 CCP1IE:2 SSPIE:3 TXIE:4 RCIE:5 ADIE:6 PSPIE:7
+PIR1 F9E 00 FF 30 TMR1IF:0 TMR2IF:1 CCP1IF:2 SSPIF:3 TXIF:4 RCIF:5 ADIF:6 PSPIF:7
+IPR1 F9F FF FF 00 TMR1IP:0 TMR2IP:1 CCP1IP:2 SSPIP:3 TXIP:4 RCIP:5 ADIP:6 PSPIP:7
+PIE2 FA0 00 DF 00 CCP2IE:0 TMR3IE:1 HLVDIE:2 BCLIE:3 EEIE:4 CMIE:6 OSCFIE:7
+PIR2 FA1 00 DF 00 CCP2IF:0 TMR3IF:1 HLVDIF:2 BCLIF:3 EEIF:4 CMIF:6 OSCFIF:7
+IPR2 FA2 DF DF 00 CCP2IP:0 TMR3IP:1 HLVDIP:2 BCLIP:3 EEIP:4 CMIP:6 OSCFIP:7
+EECON1 FA6 00 DF 00 03 00 RD:0 WR:1 WREN:2 WRERR:3 FREE:4 CFGS:6 EEPGD:7
+EECON2 FA7 00 FF 00 EECON2:0:8
+EEDATA FA8 00 FF 00 EEDATA:0:8
+EEADR FA9 00 FF 00 EEADR:0:8
+RCSTA FAB 00 FF 07 RX9D:0 OERR:1 FERR:2 ADDEN:3 CREN:4 SREN:5 RX9:6 SPEN:7
+TXSTA FAC 02 FF 02 TX9D:0 TRMT:1 BRGH:2 SENDB:3 SYNC:4 TXEN:5 TX9:6 CSRC:7
+TXREG FAD 00 FF 00 TXREG:0:8
+RCREG FAE 00 FF FF RCREG:0:8
+SPBRG FAF 00 FF 00 SPBRG:0:8
+SPBRGH FB0 00 FF 00 SPBRGH:0:8
+T3CON FB1 00 FF 00 TMR3ON:0 TMR3CS:1 nT3SYNC:2 T3CCP1:3 T3CKPS:4:2 T3CCP2:6 RD16:7
+TMR3L FB2 00 FF 00 TMR3L:0:8
+TMR3H FB3 00 FF 00 TMR3H:0:8
+CMCON FB4 07 FF C0 CM:0:3 CIS:3 C1INV:4 C2INV:5 C1OUT:6 C2OUT:7
+CVRCON FB5 00 FF 00 CVR:0:4 CVRSS:4 CVRR:5 CVROE:6 CVREN:7
+ECCP1AS FB6 00 FF 00 PSSBD:0:2 PSSAC:2:2 ECCPAS:4:3 ECCPASE:7
+PWM1CON FB7 00 FF 00 PDC:0:7 PRSEN:7
+BAUDCON FB8 40 FB 40 00 80 ABDEN:0 WUE:1 BRG16:3 TXCKP:4 RXDTP:5 RCIDL:6 ABDOVF:7
+CCP2CON FBA 00 3F 00 CCP2M:0:4 DC2B:4:2
+CCPR2L FBB 00 FF 00 CCPR2L:0:8
+CCPR2H FBC 00 FF 00 CCPR2H:0:8
+CCP1CON FBD 00 FF 00 CCP1M:0:4 DC1B:4:2 P1M:6:2
+CCPR1L FBE 00 FF 00 CCPR1L:0:8
+CCPR1H FBF 00 FF 00 CCPR1H:0:8
+ADCON2 FC0 00 BF 00 ADCS:0:3 ACQT:3:3 ADFM:7
+ADCON1 FC1 00 3F 00 PCFG:0:4 VCFG:4:2
+ADCON0 FC2 00 3F 00 ADON:0 GO_nDONE:1 CHS:2:4
+ADRESL FC3 00 FF 00 ADRESL:0:8
+ADRESH FC4 00 FF 00 ADRESH:0:8
+SSPCON2 FC5 00 FF 00 SEN:0 RSEN:1 PEN:2 RCEN:3 ACKEN:4 ACKDT:5 ACKSTAT:6 GCEN:7
+SSPCON1 FC6 00 FF 00 SSPM:0:4 CKP:4 SSPEN:5 SSPOV:6 WCOL:7
+SSPSTAT FC7 00 FF 00 BF:0 UA:1 R_nW:2 S:3 P:4 D_nA:5 CKE:6 SMP:7
+SSPADD FC8 00 FF 00 SSPADD:0:8
+SSPBUF FC9 00 FF 00 SSPBUF:0:8
+T2CON FCA 00 7F 00 T2CKPS:0:2 TMR2ON:2 T2OUTPS:3:4
+PR2 FCB FF FF 00 PR2:0:8
+TMR2 FCC 00 FF 00 TMR2:0:8
+T1CON FCD 00 FF 40 TMR1ON:0 TMR1CS:1 nT1SYNC:2 T1OSCEN:3 T1CKPS:4:2 T1RUN:6 RD16:7
+TMR1L FCE 00 FF 00 TMR1L:0:8
+TMR1H FCF 00 FF 00 TMR1H:0:8
+RCON FD0 5C DF 00 nBOR:0 nPOR:1 nPD:2 nTO:3 nRI:4 SBOREN:6 IPEN:7
+WDTCON FD1 00 01 00 SWDTEN:0
+HLVDCON FD2 05 BF 20 HLVDL:0:4 HLVDEN:4 IVRST:5 VDIRMAG:7
+OSCCON FD3 40 FF 08 SCS:0:2 IOFS:2 OSTS:3 IRCF:4:3 IDLEN:7
+T0CON FD5 FF FF 00 T0PS:0:3 PSA:3 T0SE:4 T0CS:5 T08BIT:6 TMR0ON:7
+TMR0L FD6 00 FF 00 TMR0L:0:8
+TMR0H FD7 00 FF 00 TMR0H:0:8
+INTCON3 FF0 C0 DB 00 INT1IF:0 INT2IF:1 INT1IE:3 INT2IE:4 INT1IP:6 INT2IP:7
+INTCON2 FF1 F5 F5 00 RBIP:0 TMR0IP:2 INTEDG2:4 INTEDG1:5 INTEDG0:6 nRBPU:7
+INTCON FF2 00 FF 00 RBIF:0 INT0IF:1 TMR0IF:2 RBIE:3 INT0IE:4 TMR0IE:5 PEIE_GIEL:6 GIE_GIEH:7
+'''
+
+porta: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "A"
+    analog: "0:0 1:1 2:2 3:3 5:4"
+
+portb: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "B"
+    analog: "2:8 3:9 1:10 4:11 0:12"
+    interrupts: "0:INT0 1:INT1 2:INT2"
+    changeMask: 0xF0
+
+portc: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "C"
+
+portd: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "D"
+
+porte: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "E"
+    width: 4
+    inputOnly: 0x8
+    analog: "0:5 1:6 2:7"
+
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "A4"
+
+timer1: PIC.PIC_Timer1 @ sysbus
+    dataspace: dataspace
+    number: 1
+    pin: "C0"
+
+timer3: PIC.PIC_Timer1 @ sysbus
+    dataspace: dataspace
+    number: 3
+    pin: "C0"
+
+timer2: PIC.PIC_Timer2 @ sysbus
+    dataspace: dataspace
+
+ccp1: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 1
+    timer1: timer1
+    timer3: timer3
+    pin: "C2"
+
+ccp2: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 2
+    timer1: timer1
+    timer3: timer3
+    pin: "C1"
+
+uart: PIC.PIC_USART @ sysbus
+    dataspace: dataspace
+
+spi: PIC.PIC_SPI @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+
+i2c: PIC.PIC_I2C @ sysbus
+    dataspace: dataspace
+
+adc: PIC.PIC_ADC @ sysbus
+    dataspace: dataspace
+    family: "pcfg4"
+    ports: "A B E"
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 16384
+    eeprom: 0xF00000
+    eepromSize: 256
+    row: 32
+    erase: 64

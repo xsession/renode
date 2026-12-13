@@ -7,10 +7,10 @@ using "platforms/cpus/microchip/atsame51j20a.repl"
 
 // Adafruit Feather M4 uses SAMD51J19A (512 KB flash) vs SAME51J20A (1 MB)
 // Override flash to match actual chip
-flash: Memory.MappedMemory @ sysbus 0x00000000
+flash:
     size: 0x80000           // 512 KB
 
-sram: Memory.MappedMemory @ sysbus 0x20000000
+sram:
     size: 0x30000           // 192 KB
 
 // External QSPI flash (GD25Q16C or similar)
