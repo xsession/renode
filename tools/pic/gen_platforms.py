@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 embeddyn contributors
+# This file is licensed under the MIT License.
+"""Writes platforms/cpus/microchip/pic*.repl from Microchip's device packs (the EDC files edc/<PART>.PIC).
+
+    python3 tools/pic/gen_platforms.py --packs <folder with unpacked PIC10-12Fxxx_DFP, PIC16Fxxx_DFP, ...> [part ...]
+
+Register names, addresses, power-on values, writable bits and memory sizes come from the packs; which pins the peripherals
+use is in CHIPS below, from the data sheets.
+"""
+import argparse
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+NS = "{http://crownking/edc}"
+ROOT = Path(__file__).resolve().parents[2]
+
+MID40 = dict(
+    sheet="DS39582", core="midrange", watchdog="option-bit2", oscillator="fixed", frequency=20000000,
+    ports={"A": dict(width=6, openDrain=0x10, analog="0:0 1:1 2:2 3:3 5:4"), "B": dict(interrupts="0:INT", changeMask=0xF0), "C": {}, "D": {},
+           "E": dict(width=3, analog="0:5 1:6 2:7")},
+    timer0="A4", timer1=dict(pin="C0"), timer2={}, ccp={1: "C2", 2: "C1"}, uart=1, mssp=1, adc=dict(family="pcfg8", ports="A E"), nvm=dict(row=4),
+    missing="parallel slave port, comparators, SPI and I2C slave modes, synchronous USART")
+MID28 = dict(MID40, ports={"A": MID40["ports"]["A"], "B": MID40["ports"]["B"], "C": {}}, adc=dict(family="pcfg8", ports="A"),
+             missing="comparators, SPI and I2C slave modes, synchronous USART")
+SMALL = dict(
+    sheet="DS41190", core="midrange", watchdog="option-bit3", oscillator="12f675", frequency=4000000,
+    ports={"GPIO": dict(width=6, inputOnly=8, analog="0:0 1:1 2:2 4:3", interrupts="2:INT", changeMask=0x3F)},
+    timer0="GPIO2", timer1=dict(pin="GPIO5", gatePin="GPIO4"), adc=dict(family="ansel", ports="GPIO"), nvm={}, missing="the comparator")
+PIC18X = dict(
+    sheet="DS39631", core="pic18", watchdog="pic18", oscillator="18f4520", frequency=8000000,
+    ports={"A": dict(analog="0:0 1:1 2:2 3:3 5:4"), "B": dict(analog="2:8 3:9 1:10 4:11 0:12", interrupts="0:INT0 1:INT1 2:INT2", changeMask=0xF0), "C": {}, "D": {},
+           "E": dict(width=4, inputOnly=8, analog="0:5 1:6 2:7")},
+    timer0="A4", timer1=dict(pin="C0"), timer2={}, timer3=dict(pin="C0"), ccp={1: "C2", 2: "C1"}, uart=1, mssp=1,
+    adc=dict(family="pcfg4", ports="A B E"), nvm=dict(row=32, erase=64),
+    missing="comparators, low-voltage detection, parallel slave port, the bridge modes of ECCP1, SPI and I2C slave modes, synchronous USART")
+PIC18X28 = dict(PIC18X, ports={"A": PIC18X["ports"]["A"], "B": PIC18X["ports"]["B"], "C": {}, "E": dict(width=4, inputOnly=8)}, adc=dict(family="pcfg4", ports="A B"))
+F1822 = dict(
+    sheet="DS41413", core="enhanced", watchdog="wdtcon", oscillator="12f1822", frequency=32000000,
+    ports={"A": dict(width=6, inputOnly=8, analog="0:0 1:1 2:2 4:3", interrupts="2:INT", changeMask=0x3F)},
+    timer0="A2", timer1=dict(pin="A5", gatePin="A4"), timer2=dict(lastPrescale=64), ccp={1: "A2 CCP1SEL:A5"}, uart=1, mssp=1,
+    adc=dict(inputs="29:temperature 30:dac 31:reference"), nvm=dict(row=16, erase=16),
+    missing="comparator, DAC output, touch sensing, SR latch, modulator, the bridge modes of ECCP1, SPI and I2C slave modes, synchronous USART")
+F1823 = dict(F1822, ports={**F1822["ports"], "C": dict(width=6, analog="0:4 1:5 2:6 3:7")}, ccp={1: "C5"})
+F322 = dict(
+    sheet="DS40001585", core="midrange", watchdog="wdtcon", oscillator="10f322", frequency=16000000,
+    ports={"A": dict(width=4, inputOnly=8, analog="0:0 1:1 2:2", interrupts="2:INT", changeMask=0xF)},
+    timer0="A2", timer2=dict(lastPrescale=64), pwm={1: "A0", 2: "A1"}, adc=dict(inputs="6:temperature 7:reference"), nvm=dict(row=16, erase=16),
+    missing="the configurable logic cell, the numerically controlled oscillator and the complementary waveform generator")
+BASE = dict(
+    sheet="DS40001239", core="baseline", watchdog="option-bit2", oscillator="fixed", frequency=4000000,
+    ports={"GPIO": dict(width=4, inputOnly=8, changeMask=0xB)}, timer0="GPIO2", missing="nothing but analog effects")
+
+CHIPS = {
+    "PIC10F200": BASE, "PIC10F202": BASE, "PIC10F320": F322, "PIC10F322": F322, "PIC12F629": dict(SMALL, adc=None), "PIC12F675": SMALL,
+    "PIC16F873A": MID28, "PIC16F874A": MID40, "PIC16F876A": MID28, "PIC16F877A": MID40, "PIC12F1822": F1822, "PIC16F1823": F1823,
+    "PIC18F2420": PIC18X28, "PIC18F2520": PIC18X28, "PIC18F4420": PIC18X, "PIC18F4520": PIC18X,
+}
+CORE16 = {"INDF", "INDF0", "INDF1", "PCL", "STATUS", "FSR", "FSR0L", "FSR0H", "FSR1L", "FSR1H", "BSR", "WREG", "PCLATH", "STKPTR", "TOSL", "TOSH"}
+
+
+class Raw(str):
+    """Written without quotes."""
+
+
+def num(text, default=0):
+    return int(text, 0) if text else default
+
+
+def bits(text):
+    """(power-on value, masks) of an EDC string such as "--0x0000", most significant bit first."""
+    return text.rjust(8, "-")[-8:]
+
+
+def mask(text, letters):
+    return sum(1 << 7 - i for i, c in enumerate(bits(text)) if c in letters)
+
+
+def fields(sfr):
+    """[(name, bit, width)]; runs of one-bit fields CHS0, CHS1, ... become CHS."""
+    out = []
+    mode = next(iter(sfr.iter(NS + "SFRMode")), None)
+    bit = 0
+    for item in mode if mode is not None else ():
+        if item.tag == NS + "AdjustPoint":
+            bit += num(item.get(NS + "offset"))
+        elif item.tag == NS + "SFRFieldDef":
+            width = num(item.get(NS + "nzwidth"), 1)
+            out.append([item.get(NS + "cname") or item.get(NS + "name"), bit, width])
+            bit += width
+    merged = []
+    i = 0
+    while i < len(out):
+        name, at, width = out[i]
+        m = re.match(r"^(.*?)(\d+)$", name)
+        j = i + 1
+        if m and width == 1:
+            while j < len(out) and out[j][2] == 1 and out[j][0] == m[1] + str(int(m[2]) + j - i) and out[j][1] == at + j - i:
+                j += 1
+        if j - i > 1 and m[2] == "0":
+            merged.append([m[1], at, j - i])
+        else:
+            merged += out[i:j]
+        i = j
+    return merged
+
+
+def ranges(pairs):
+    """Consecutive (address, target) pairs as "20-7F" or "F0-FF:70"."""
+    out = []
+    for a, to in sorted(pairs):
+        if out and a == out[-1][1] + 1 and (to is None or to - out[-1][2] == a - out[-1][0]):
+            out[-1][1] = a
+        else:
+            out.append([a, a, to])
+    return " ".join(f"{a:X}-{b:X}" + ("" if to is None else f":{to:X}") for a, b, to in out)
+
+
+def generate(part, path, s):
+    root = ET.parse(path).getroot()
+    is18 = s["core"] == "pic18"
+    base = s["core"] == "baseline"
+
+    def sectors(tag):
+        return [(num(e.get(NS + "beginaddr")), num(e.get(NS + "endaddr")), e) for e in root.iter(NS + tag)]
+
+    words = max(b for _, b, _ in sectors("CodeSector"))
+    data = next(root.iter(NS + "DataSpace"))
+    ram, mirrors, regions = set(), {}, {}
+    for e in data.iter():
+        if e.tag in (NS + "SFRDataSector", NS + "GPRDataSector", NS + "DPRDataSector") and e.get(NS + "regionid"):
+            regions[e.get(NS + "regionid")] = num(e.get(NS + "beginaddr"))
+    for e in data.iter(NS + "GPRDataSector"):
+        a, b, shadow = num(e.get(NS + "beginaddr")), num(e.get(NS + "endaddr")), e.get(NS + "shadowidref")
+        for x in range(a, b):
+            if shadow:
+                mirrors[x] = regions[shadow] + x - a
+            else:
+                ram.add(x)
+    lines, known = [], set()
+    for e in root.iter(NS + "SFRDef"):
+        name, a = e.get(NS + "cname"), num(e.get(NS + "_addr"), None)
+        if base and name in ("OPTION_REG", "TRISIO"):
+            a = 0x1F00 if name == "OPTION_REG" else 0x1F06
+        if a is None or a in known or (a >= 0x1000 and not base) or (name in CORE16 and not is18) or name.endswith("_SHAD") \
+                or (is18 and (0xFD8 <= a <= 0xFEF or a >= 0xFF3)):
+            continue
+        known.add(a)
+        access, por = e.get(NS + "access"), e.get(NS + "por")
+        ro, so, co = mask(access, "r"), mask(access, "s"), mask(access, "c")
+        extra = f" {so:02X} {co:02X}" if so or co else ""
+        impl = mask(access, "nrsc" + ("w" if name.startswith(("TXREG", "EECON2", "PMCON2")) else ""))
+        if name.startswith(("PORT", "GPIO")):
+            ro = 0                      # reads come from the pins; bits of input-only pins have no driver
+        lines.append(f"{name} {a:X} {mask(por, '1'):02X} {impl:02X} {ro:02X}{extra} " + " ".join(f"{n}:{b}" + (f":{w}" if w > 1 else "") for n, b, w in fields(e)))
+    if not is18 and not base:
+        for e in data.iter(NS + "Mirror"):
+            a, n = num(e.get(NS + "_addr")), num(e.get(NS + "nzsize"))
+            for x in range(a, a + n):
+                to = (regions[e.get(NS + "regionidref")] & ~0x7F) | (x & 0x7F)
+                if to in known and x not in known:
+                    mirrors[x] = to
+        if s["core"] == "enhanced":
+            for bank in range(1, 32):
+                mirrors[0x80 * bank + 0xB] = 0xB
+                for x in range(0x70, 0x80):
+                    mirrors[0x80 * bank + x] = x
+        ram -= set(mirrors)
+    config = sectors("ConfigFuseSector")[0][0]
+    ee = sectors("EEDataSector")
+    device = sectors("DeviceIDSector")
+    calibration = sectors("CalDataZone")
+    kb = f"{words // 1024} KB" if is18 else f"{words} words"
+    ram_bytes = len(ram)
+    pins = sum(p.get("width", 8) for p in s["ports"].values())
+    o = [f"// Microchip {part}: {kb} of flash, {ram_bytes} bytes of RAM" + (f", {ee[0][1] - ee[0][0]} bytes of EEPROM" if ee else "") + f", {pins} pins. Data sheet: {s['sheet']}.",
+         "// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.",
+         "//",
+         ("// Program memory is at 0, data address a at 0xA00000 + a." if is18 else "// Program word w is at 2 * w, data address a at 0x200000 + a.")
+         + " Load the .hex file of the compiler (sysbus LoadHEX): it has the",
+         "// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is",
+         "// the crystal." + (" Pins: porta 0 is RA0; input n sets its level, output n shows it." if "A" in s["ports"] else " Pins: gpio 0 is GP0; input n sets its level, output n shows it."),
+         f"// Not modelled: {s['missing']}.", ""]
+
+    def add(name, kind, where="sysbus", **values):
+        o.append(f"{name}: {kind} @ {where}")
+        for k, v in values.items():
+            if v is None or v == "":
+                continue
+            o.append(f"    {k}: " + (f'"{v}"' if isinstance(v, str) and not isinstance(v, Raw) and k not in REFERENCES else str(v)))
+        o.append("")
+
+    def hexa(x):
+        return Raw(f"0x{x:X}")
+
+    if is18:
+        add("cpu", "CPU.PIC18", cpuType=part.lower())
+        add("flash", "Memory.MappedMemory", "sysbus 0x000000", size=hexa(words))
+        add("userid", "PIC.PIC_Memory", "sysbus 0x200000", size=Raw("0x8"))
+        add("config", "PIC.PIC_Memory", "sysbus 0x300000", size=Raw("0xE"))
+        add("deviceid", "PIC.PIC_Memory", "sysbus 0x3FFFFE", size=Raw("0x2"), factory=f"0:{num(device[0][2].get(NS + 'value')):04X}")
+        config_bus, data_bus, data_size = 0x300000, 0xA00000, 0x1002
+        eeprom_bus, unit = 0xF00000, 1
+    else:
+        erased = 0xFFF if base else 0x3FFF
+        add("cpu", "CPU.PIC12" if part.startswith("PIC12") else "CPU.PIC16", cpuType=part.lower(), core=s["core"], words=words)
+        if base:
+            add("flash", "Memory.MappedMemory", "sysbus 0x000000", size=hexa(2 * words))
+            add("config", "PIC.PIC_Memory", "sysbus 0x1FFE", size=Raw("0x2"), erased=hexa(erased))
+        else:
+            first = config & ~0xF
+            factory_id = f"6:{num(device[0][2].get(NS + 'value')):04X}" if device else ""
+            add("flash", "Memory.MappedMemory", "sysbus 0x000000", size=hexa(2 * words))
+            add("config", "PIC.PIC_Memory", f"sysbus {hexa(2 * first)}", size=Raw("0x20"), erased=hexa(erased), factory=factory_id)
+        config_bus, data_bus, data_size, unit = 2 * config, 0x200000, 0x2000, 2
+        eeprom_bus = 2 * ee[0][0] if ee else 0
+    if ee:
+        size = ee[0][1] - ee[0][0]
+        add("eeprom", "PIC.PIC_Memory", f"sysbus {hexa(eeprom_bus)}", size=hexa(size * unit), erased=Raw("0xFFFF" if unit == 1 else "0xFF"))
+    o += [f"dataspace: PIC.PIC_DataSpace @ sysbus {hexa(data_bus)}", "    cpu: cpu", "    flash: flash", *([f"    calibration: {hexa(0xC00 if base else 0x3480)}"] if calibration else []), f"    frequency: {s['frequency']}", f'    oscillator: "{s["oscillator"]}"',
+          f'    watchdog: "{s["watchdog"]}"', f"    config: {hexa(config_bus)}", f'    ram: "{ranges((a, None) for a in ram)}"']
+    if mirrors:
+        o.append(f'    mirrors: "{ranges(mirrors.items())}"')
+    o += ["    registers: '''"] + lines + ["'''", ""]
+    ds = dict(dataspace="dataspace")
+    for letter, p in s["ports"].items():
+        add("gpio" if letter == "GPIO" else "port" + letter.lower(), "PIC.PIC_Port", **ds, letter=letter,
+            **{k: hexa(v) if k in ("inputOnly", "openDrain", "changeMask") else v for k, v in p.items()})
+    if s.get("timer0"):
+        add("timer0", "PIC.PIC_Timer0", **ds, pin=s["timer0"])
+    for n in (1, 3):
+        if f"timer{n}" in s:
+            add(f"timer{n}", "PIC.PIC_Timer1", **ds, number=n, **s[f"timer{n}"])
+    if "timer2" in s:
+        add("timer2", "PIC.PIC_Timer2", **ds, **s["timer2"])
+    for kind in ("ccp", "pwm"):
+        for n, pin in s.get(kind, {}).items():
+            add(f"{kind}{n}", "PIC.PIC_CCP", **ds, timer2="timer2", number=n, **({"timer1": "timer1"} if "timer1" in s else {}), **({"timer3": "timer3"} if "timer3" in s else {}), pin=pin)
+    if s.get("uart"):
+        add("uart", "PIC.PIC_USART", **ds)
+    if s.get("mssp"):
+        add("spi", "PIC.PIC_SPI", **ds, timer2="timer2")
+        add("i2c", "PIC.PIC_I2C", **ds)
+    if s.get("adc"):
+        add("adc", "PIC.PIC_ADC", **ds, **s["adc"])
+    if "nvm" in s:
+        add("nvm", "PIC.PIC_NVM", **ds, words=words, **({"eeprom": hexa(eeprom_bus), "eepromSize": ee[0][1] - ee[0][0]} if ee else {}), **s["nvm"])
+    return "\n".join(o).rstrip() + "\n"
+
+
+REFERENCES = ("dataspace", "timer1", "timer2", "timer3", "cpu")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--packs", required=True, type=Path)
+    p.add_argument("parts", nargs="*")
+    a = p.parse_args()
+    for part in [x.upper() for x in a.parts] or CHIPS:
+        found = sorted(a.packs.rglob(f"{part}.PIC"))
+        if not found:
+            raise SystemExit(f"{part}: no edc file below {a.packs}")
+        text = generate(part, found[-1], CHIPS[part])
+        (ROOT / "platforms/cpus/microchip" / f"{part.lower()}.repl").write_text(text)
+        print(part, len(text.splitlines()), "lines")
+
+
+if __name__ == "__main__":
+    main()

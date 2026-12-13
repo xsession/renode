@@ -1,8 +1,47 @@
-// UNFINISHED: there is no processor core for the 12-bit instructions of the baseline PICs.
-// The file loads, and is left out of embeddyn's chip list.
+// Microchip PIC10F200: 256 words of flash, 16 bytes of RAM, 4 pins. Data sheet: DS40001239.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
 //
-// Microchip PIC10F200: 256 words of flash, 16 bytes of RAM, 4 pins. Reference: DS40001239.
-// Only its memory is here.
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: gpio 0 is GP0; input n sets its level, output n shows it.
+// Not modelled: nothing but analog effects.
+
+cpu: CPU.PIC16 @ sysbus
+    cpuType: "pic10f200"
+    core: "baseline"
+    words: 256
 
 flash: Memory.MappedMemory @ sysbus 0x000000
-    size: 0x400
+    size: 0x200
+
+config: PIC.PIC_Memory @ sysbus 0x1FFE
+    size: 0x2
+    erased: 0xFFF
+
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    calibration: 0xC00
+    frequency: 4000000
+    oscillator: "fixed"
+    watchdog: "option-bit2"
+    config: 0x1FFE
+    ram: "10-1F"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+OSCCAL 5 FE FF 00 FOSC4:0 CAL:1:7
+GPIO 6 00 0F 00 GP:0:4
+TRISIO 1F06 0F 0F 00 TRISIO:0:4
+OPTION_REG 1F00 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 nGPPU:6 nGPWU:7
+'''
+
+gpio: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "GPIO"
+    width: 4
+    inputOnly: 0x8
+    changeMask: 0xB
+
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "GPIO2"

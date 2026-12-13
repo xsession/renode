@@ -1,0 +1,58 @@
+// Motorola/Freescale MCF5206e: ColdFire V2 processor (instruction set ISA_A, MAC, hardware divide), 54 MHz. User's manual MCF5206EUM.
+//
+// The chip has 8 KB of RAM and no other memory. This platform adds, as chip selects and the DRAM controller would on a board, 1 MB of flash at
+// 0 (vectors, program) and 4 MB of DRAM at 0x00400000: change them for yours. The register block is at 0x10000000 and the internal RAM
+// at 0x20000000; a program that puts them elsewhere (MOVEC to MBAR, RAMBAR) gets a warning with the address to write here.
+// sim: GPIO inputs 1, 4 and 7 (1 to 7 with encoded levels) are external interrupt requests, active when true.
+// Not modelled: cache, bus errors, break and multidrop mode of the UARTs, M-Bus as slave, single address DMA, the debug module.
+
+sysbus:
+    Endianess: Endianess.BigEndian
+
+cpu: CPU.CPU32 @ sysbus
+    cpuType: "mcf5206e"
+    PerformanceInMips: 50
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x100000
+
+dram: Memory.MappedMemory @ sysbus 0x00400000
+    size: 0x400000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x2000
+
+sim: ColdFire.MCF5206E_SIM @ sysbus 0x10000000
+    cpu: cpu
+    frequency: 54000000
+    sram: sram
+
+timer1: ColdFire.MCF5206E_Timer @ sysbus
+    sim: sim
+    number: 1
+
+timer2: ColdFire.MCF5206E_Timer @ sysbus
+    sim: sim
+    number: 2
+
+uart1: ColdFire.MCF5206E_UART @ sysbus
+    sim: sim
+    number: 1
+
+uart2: ColdFire.MCF5206E_UART @ sysbus
+    sim: sim
+    number: 2
+
+i2c: ColdFire.MCF5206E_I2C @ sysbus
+    sim: sim
+
+portp: ColdFire.MCF5206E_Port @ sysbus
+    sim: sim
+
+dma0: ColdFire.MCF5206E_DMA @ sysbus
+    sim: sim
+    number: 0
+
+dma1: ColdFire.MCF5206E_DMA @ sysbus
+    sim: sim
+    number: 1

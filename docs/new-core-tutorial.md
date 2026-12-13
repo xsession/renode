@@ -4,6 +4,12 @@ This tutorial documents the exact procedure used to add new CPU architecture cor
 (dsPIC33, C2000, AVR, STM8, PIC16, PIC18) to this Renode fork.  Follow every step in
 the order presented; each step builds on the previous one.
 
+There is a second way, used by the cores that came later or were rewritten (PIC10/12/16, PIC18, 8051, STM8, CPU32 and ColdFire,
+RL78, DSP56300): the instruction set is one plain C interpreter (`arch/<arch>/<arch>_core.c`) that knows nothing of tlib and can be
+compared with another simulator on random programs outside of Renode; a translation block only calls it. The 8-bit ones share
+their connection to tlib and C# (`tlib/include/interp8`, `Cores/Interp8/Interp8CPU.cs`). It is slower than generated code and
+much less work to get right.
+
 ---
 
 ## Overview of the Architecture
@@ -503,7 +509,7 @@ Rules:
 - `<start, +size>` declares a peripheral region.
 - `-> cpu@N` wires the peripheral's `IRQ` GPIO to CPU interrupt input `N`.
 - For Harvard, place program memory at `0x000000` and data at the biased base
-  (`PIC16_DATA_BASE`, `AVR_DATA_BASE`, etc.).
+  (`AVR_DATA_BASE` etc.).
 
 ---
 

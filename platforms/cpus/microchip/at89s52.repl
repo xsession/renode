@@ -1,22 +1,42 @@
-// UNFINISHED: none of its ports, timers or the serial port has a model here, so a program runs but reaches
-// nothing outside the chip.
-// The file loads, and is left out of embeddyn's chip list.
+// Microchip (Atmel) AT89S52: an 8051 with 8 KB of flash and 256 bytes of RAM. Data sheet: Atmel 1919.
 //
-// Atmel AT89S52 (8051): 8 KB of flash, 256 bytes of RAM. Reference: Atmel 1919.
-// Program at 0, internal RAM at 0x100000, external data at 0x200000, special function registers at 0x300000 + address
-// (plain memory).
+// Program memory is at 0, external data memory would be at 0x200000: add it there if the board has some
+// ("xram: Memory.MappedMemory @ sysbus 0x200000 { size: 0x8000 }"). `frequency` of the system is the crystal.
+// port1 3 is P1.3: output n shows the pin, output 8+n only whether the chip pulls it low, input n pulls it low or high.
+// Not modelled: timer 2 counting down (DCEN), mode 0 of the serial port on the pins, the bus cycles of MOVX on ports 0 and 2.
 
 cpu: CPU.MCS51 @ sysbus
     cpuType: "at89s52"
+    dualDataPointer: true
 
 flash: Memory.MappedMemory @ sysbus 0x000000
     size: 0x2000
 
-iram: Memory.ArrayMemory @ sysbus 0x100000
-    size: 0x100
+ram: MCS51.MCS51_RAM @ sysbus 0x100000
+    cpu: cpu
+    size: 256
 
-xdata: Memory.MappedMemory @ sysbus 0x200000
-    size: 0x10000
+system: MCS51.MCS51_System @ sysbus 0x300000
+    cpu: cpu
+    frequency: 11059200
+    timer2: true
+    watchdog: true
 
-sfr: Memory.ArrayMemory @ sysbus 0x300000
-    size: 0x100
+port0: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 0
+
+port1: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 1
+
+port2: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 2
+
+port3: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 3
+
+uart: MCS51.MCS51_UART @ sysbus
+    system: system
