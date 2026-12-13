@@ -1,0 +1,59 @@
+// Motorola/Freescale DSP56367 (DSP56300 core, a member of the DSP56362 audio family): the bus layout of
+// CPU.DSP56300 (P:a at a * 4, X:a at 0x04000000 + a * 4, Y:a at 0x08000000 + a * 4).
+//
+// Memory: 64K words of P/X/Y RAM from address 0 (on-chip RAM and the low external area), one external RAM at
+// $040000-$07FFFF that P, X and Y all see, as address attribute register AAR0 = $040639 selects it (BAC $040,
+// six compared bits, P/X/Y enabled), and a second shared one at $080000-$0FFFFF (AAR1 = $000439). Firmware
+// loaded through the host port often runs from there.
+//
+// Peripherals: the DSP56362 set at the same X:$FFFF80-$FFFFFF addresses: interrupt controller, HDI08, ESAI and
+// the timer/event counter. Not modelled yet: ESAI_1, SHI, DAX, DMA, PLL (PCTL writes are accepted by nothing).
+
+cpu: CPU.DSP56300 @ sysbus
+    cpuType: "dsp56367"
+
+pram: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+
+xram: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x40000
+
+yram: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x40000
+
+// $040000-$07FFFF in P, X and Y: one memory (256K words)
+extram: Memory.MappedMemory @ {
+        sysbus 0x00100000;
+        sysbus 0x04100000;
+        sysbus 0x08100000
+    }
+    size: 0x100000
+
+// $080000-$0FFFFF in P, X and Y: the area of AAR1 = $000439 (P/X/Y, four compared bits) above the AAR0 window;
+// boot loaders run from P:$80000 and firmware keeps stacks/buffers at its top (512K words)
+extram1: Memory.MappedMemory @ {
+        sysbus 0x00200000;
+        sysbus 0x04200000;
+        sysbus 0x08200000
+    }
+    size: 0x200000
+
+// IPR-P X:$FFFFFE, IPR-C X:$FFFFFF
+intc: DSP56300.DSP56300_InterruptController @ sysbus 0x07FFFFF8
+    cpu: cpu
+    model: "dsp56362"
+
+// X:$FFFF80-$FFFF8F, vectors VBA + $54-$5E
+timer: DSP56300.DSP56303_TripleTimer @ sysbus 0x07FFFE00
+    controller: intc
+    frequency: 50000000
+    vectorBase: 0x54
+
+// HDI08: X:$FFFFC2-$FFFFC9, the host side is the region "host"
+hdi08: DSP56300.DSP56300_HI08 @ sysbus 0x07FFFF08
+    controller: intc
+
+// ESAI: X:$FFFFA0-$FFFFBF
+esai: DSP56300.DSP56362_ESAI @ sysbus 0x07FFFE80
+    controller: intc
+    frequency: 100000000
