@@ -97,7 +97,7 @@ int main(void)
     IER |= M_INT1 | M_INT3;
     EINT;
 
-    for(t = 0; t < 250000; t++) {                 /* about 20 ms of busy loop */
+    for(t = 0; t < 250000; t++) {                 /* about 50 ms of busy loop */
         if(done == 0x1234) {
             break;
         }

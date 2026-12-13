@@ -40,7 +40,7 @@ def ti_disassemble(cgt, tmp, pairs, amode=False):
         for w1, w2 in pairs:
             f.write(' .word 0x%04x,0x%04x,0x7700,0x7700\n' % (w1, w2))
     subprocess.check_call([os.path.join(cgt, 'bin', 'cl2000'), '-v28', '--float_support=fpu32',
-                           '--vcu_support=vcu0', '--abi=eabi', '-q', '--obj_directory=' + tmp, asm],
+                           '--vcu_support=vcu0', '--tmu_support=tmu0', '--abi=eabi', '-q', '--obj_directory=' + tmp, asm],
                           cwd=tmp)
     args = [os.path.join(cgt, 'bin', 'dis2000'), '-qq', '-i']
     if amode:
@@ -78,7 +78,7 @@ NOT_F28069 = re.compile(r'^(\S*F64\b|\S*F64 |MOV64|F32TOF64|F64TO|UI32TOF64|I32T
                         r'MPY2PIF32|DIV2PIF32|LOG2F32|IEXP2F32|DIVF32|SQRTF32|SINPUF32|COSPUF32|ATANPUF32|QUADF32|'
                         r'ABSI|NEGI|ENEGI|MNEGI|SUBC\dUI|SUBC3F64|PREDIVF64|POSTDIVF64|'
                         r'VCFLIP|VCCON|VBITFLIP|VCFFT|VGF|VINC|VPACK4|VCCMPY|VCCMAC|VCLRDIVE|VSETCPACK|VCLRCPACK|'
-                        r'VSETOPACK|VCLROPACK|VITSTAGE|VNOP|VSETCRCMSGFLIP|VCLRCRCMSGFLIP|VSWAPCRC|VMOD32|VCSHL16|'
+                        r'VSETOPACK|VCLROPACK|VITSTAGE|VSETCRCMSGFLIP|VCLRCRCMSGFLIP|VSWAPCRC|VMOD32|VCSHL16|'
                         r'VTRACE @|VMOV32 \S+, VSM|VSETCRCSIZE|VCRC24|VCRC32P2|VCRCL|VCRCH|VCMAC VR7, VR6, VR5, VR4, VR3|'
                         r'VMOVZI VCRCPOLY|VMOVIX VCRCPOLY|VMOV32 VSM|VDEC|VMOV16 VCRC|VMOV32 VCRC(POLY|SIZE)|VMOV32 \\S+, VCRC(POLY|SIZE))')
 

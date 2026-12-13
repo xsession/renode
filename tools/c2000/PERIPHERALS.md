@@ -116,5 +116,5 @@ These follow the manuals but were not compared with a real device:
   compare filter and blanking windows are not modelled.
 * DEVICECNF/PARTID/CLASSID values and the PCLKCR3 reset value (0x2700, timers and GPIO input
   clock on).
-* Cycle timing: the CPU runs at SYSCLKOUT MIPS (one instruction per cycle on average); wait
+* Cycle timing: one cycle per instruction, program-flow instructions with the cycles of SPRU430; wait
   states, pipeline stalls and the flash prefetch are not modelled.

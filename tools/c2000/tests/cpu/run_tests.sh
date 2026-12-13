@@ -7,7 +7,7 @@ OUT=$HERE/out
 cc -O2 -I"$CORE" -o "$OUT/c28run" "$HERE/../../run/c28run.c" "$CORE/c28x_decode.c" "$CORE/c28x_core.c" \
    "$CORE/c28x_fpu.c" "$CORE/c28x_vcu.c" -lm || exit 1
 fail=0
-for t in ${*:-cpu_int cpu_float cpu_vcu}; do
+for t in ${*:-cpu_int cpu_float cpu_vcu cpu_tmu}; do
   n=$("$OUT/${t}_host" 2>/dev/null | wc -l)
   got=$("$OUT/c28run" -d results:$((n * 2)) "$OUT/$t.out" | tail -1 | cut -d: -f2)
   i=0

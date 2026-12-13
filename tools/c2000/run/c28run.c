@@ -133,7 +133,7 @@ int main(int argc, char **argv)
     uint32_t entry = load_elf(path);
     c28_state s;
     memset(&s, 0, sizeof(s));
-    s.has_fpu = s.has_vcu = 1;
+    s.has_fpu = s.has_vcu = s.has_tmu = 1;
     c28_reset(&s);
     s.pc = entry;
     s.st1 &= ~0x0008;   /* VMAP irrelevant here */

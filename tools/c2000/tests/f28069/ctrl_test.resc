@@ -5,7 +5,7 @@ cpu LoadTIProgram $ORIGIN/out/ctrl_test.out
 adc SetVoltage 2000000 2
 gpio OnGPIO 12 true
 gpio OnGPIO 24 false
-emulation RunFor "0.002"
+emulation RunFor "0.01"
 gpio OnGPIO 24 true
 emulation RunFor "0.00005"
 gpio OnGPIO 24 false
@@ -19,7 +19,7 @@ emulation RunFor "0.00005"
 gpio OnGPIO 24 false
 eqep1 Move 100
 gpio OnGPIO 12 false
-emulation RunFor "0.03"
+emulation RunFor "0.12"
 echo "epwm1 duty, frequency"
 epwm1 DutyCycleA
 epwm1 Frequency

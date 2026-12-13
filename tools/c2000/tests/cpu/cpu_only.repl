@@ -1,6 +1,6 @@
-// C28x core with the F2806x RAM (bus address = 2 x word address); used by the CPU tests.
+// C28x core with all its extensions (FPU, VCU, TMU) and the F2806x RAM (bus address = 2 x word address); used by the CPU tests.
 cpu: CPU.C2000 @ sysbus
-    cpuType: "tms320f28069"
+    cpuType: "tms320f280049"
 
 m0m1: Memory.MappedMemory @ sysbus 0x0
     size: 0x1000

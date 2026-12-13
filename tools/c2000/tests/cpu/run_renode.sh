@@ -4,7 +4,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../../.." && pwd)
 OUT=$HERE/out
-for t in ${*:-cpu_int cpu_float cpu_vcu}; do
+for t in ${*:-cpu_int cpu_float cpu_vcu cpu_tmu}; do
   base=$(awk '$NF == "results" {print $1; exit}' "$OUT/$t.map")
   n=$("$OUT/${t}_host" 2>/dev/null | wc -l)
   cmds="\$prog=@$OUT/$t.out; include @$HERE/cpu_renode.resc"

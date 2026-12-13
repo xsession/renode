@@ -1,15 +1,18 @@
 # TI C2000 (C28x) support
 
 The C28x core (`CPU.C2000`, tlib `arch/c2000`) with the FPU32 and VCU-I extensions, the CLA
-co-processor and the TMS320F28069 platform. Peripheral reference: [PERIPHERALS.md](PERIPHERALS.md).
+co-processor and the TMS320F28069 and TMS320F280049 platforms. Peripheral reference:
+[PERIPHERALS.md](PERIPHERALS.md) (F28069), [F280049.md](F280049.md).
 
 ## Core
 
 * Word-addressed CPU on a byte bus: word address *a* is bus address 2*a*; tlib's PC is the bus
   address (register 18), 32-bit accesses use the even word first (low half).
-* Every C28x, FPU32 (`c28x-fpu`) and VCU-I instruction, one helper call per instruction; RPT
-  repeats inside one step, RPTB through the RB register. `cpuType`: `tms320f28069` (all
-  extensions), `c28x-fpu` (no VCU), `c28x` (fixed point only).
+* Every C28x, FPU32 (`c28x-fpu`), VCU-I and TMU0 instruction, one helper call per instruction; RPT
+  repeats inside one step, RPTB through the RB register. `cpuType`: `tms320f28069` (FPU and VCU),
+  `tms320f280049` or `c28x-tmu` (TMU too), `c28x-fpu` (no VCU), `c28x` (fixed point only).
+* Branches, calls, returns and traps take the cycles of SPRU430, every other instruction one: TI's delay loops
+  (`SysCtl_delay`, `DSP28x_usDelay`) last as long as on the chip.
 * Interrupts: CPU inputs 0-13 INT1-INT14, 14 DLOGINT, 15 RTOSINT, 16 NMI; vectors from the PIE
   (`VectorProvider`) or the table at 0x3FFFC0 / 0x000000 (VMAP). Context save in TRAP order.
 * `LoadTIProgram path [setPc] [minWord] [maxWord]` loads a TI EABI ELF (`.out`). After a reset
@@ -35,9 +38,10 @@ mismatches are instructions of other C2000 variants, not of the F28069.
 
 ## Tests
 
-* `tests/cpu`: self-checking C28x, FPU32 and VCU programs (`cpu_int`, `cpu_float`,
-  `cpu_vcu`), compared with a host-compiled reference (`run_tests.sh` natively, `run_renode.sh`
+* `tests/cpu`: self-checking C28x, FPU32, VCU and TMU programs (`cpu_int`, `cpu_float`,
+  `cpu_vcu`, `cpu_tmu`), compared with a host-compiled reference (`run_tests.sh` natively, `run_renode.sh`
   in Renode). TI's RTS float division is not correctly rounded, hence a 1-ulp tolerance there.
+* `tests/f280049`: TI's own F28004x examples, see [F280049.md](F280049.md).
 * `tests/f28069`: peripheral firmware for the F28069 platform, built with
   `C2000_CGT=... C2000WARE=... ./build.sh`, run with `renode tests/f28069/<test>.resc` (each
   script prints the expected values next to the results):

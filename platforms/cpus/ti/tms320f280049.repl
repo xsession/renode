@@ -1,0 +1,731 @@
+// TMS320F280049 (F28004x: C28x + FPU32 + TMU0 + VCU0 + CLA type 2), 100 MHz. All packages (PZ 100 pins, PM 64, RSH 56).
+// The C28x is word addressed: every address here is the BUS address = 2 x the word address
+// of the datasheet (e.g. SCIA at word 0x7200 is at 0xE400). Sizes are in bytes.
+// References: SPRS945 (datasheet), SPRUI33 (technical reference manual), driverlib of C2000Ware.
+
+cpu: CPU.C2000 @ sysbus
+    cpuType: "tms320f280049"
+
+// ---- memory (word ranges in comments) ----
+m0m1: Memory.MappedMemory @ sysbus 0x0           // M0/M1 0x0000-0x07FF
+    size: 0x1000
+clamsg: Memory.ArrayMemory @ sysbus 0x2900       // CLA message RAMs 0x1480-0x157F
+    size: 0x200
+lsram: Memory.MappedMemory @ sysbus 0x10000      // LS0-LS7 0x8000-0xBFFF
+    size: 0x8000
+gsram: Memory.MappedMemory @ sysbus 0x18000      // GS0-GS3 0xC000-0x13FFF
+    size: 0x10000
+tiotp: Memory.MappedMemory @ sysbus 0xE0000      // TI OTP 0x70000-0x707FF
+    size: 0x1000
+    ResetByte: 0xFF
+userotp: Memory.MappedMemory @ sysbus 0xF0000    // user OTP (DCSM) 0x78000-0x787FF, erased
+    size: 0x1000
+    ResetByte: 0xFF
+flash: Memory.MappedMemory @ sysbus 0x100000     // flash banks 0 and 1, 0x80000-0x9FFFF (256 KB, erased)
+    size: 0x40000
+    ResetByte: 0xFF
+bootrom: Memory.MappedMemory @ sysbus 0x7E0000   // boot ROM 0x3F0000-0x3FFFFF
+    size: 0x20000
+bootimage: TIC2000.C2000_F28004x_BootROM @ none  // generated start-up code and vectors (boot mode: flash, flash1, ram, wait)
+    memory: bootrom
+    kind: "bootrom"
+    bootMode: "flash"
+tiotpimage: TIC2000.C2000_F28004x_BootROM @ none
+    memory: tiotp
+    kind: "tiotp"
+
+// ---- system ----
+sysctrl: TIC2000.C2000_F28004x_SysCtrl @ sysbus 0xBA000       // 0x5D000 DEVCFG, 0x5D200 CLKCFG, 0x5D300 CPUSYS
+    cpu: cpu
+    WakeInterrupt -> pie@7                                    // WAKEINT 1.8
+watchdog: TIC2000.C2000_Watchdog @ sysbus 0xE000              // 0x7000
+    sysctrl: sysctrl
+    WakeInterrupt -> pie@7
+pievect: TIC2000.C2000_PIEVectors @ sysbus 0x1A00             // 0x0D00
+    words: 0x200
+pie: TIC2000.C2000_PIE @ sysbus 0x19C0                        // 0x0CE0; input = (group - 1) x 16 + channel - 1
+    cpu: cpu
+    vectors: pievect
+    channels: 16
+    [0-11] -> cpu@[0-11] | erad@[12-23]
+nmiwd: TIC2000.C2000_NMIWatchdog @ sysbus 0xE0C0              // 0x7060
+    sysctrl: sysctrl
+    extended: true
+    System: sysctrl
+    NMI -> cpu@16
+memcfg: TIC2000.C2000_F28004x_MemCfg @ sysbus 0xBE800         // 0x5F400
+flashregs: TIC2000.C2000_F28004x_Flash @ sysbus 0xBF000       // 0x5F800, ECC 0x5FB00
+dcc0: TIC2000.C2000_DCC @ sysbus 0xBCE00                      // 0x5E700
+    sysctrl: sysctrl
+    System: sysctrl
+    ClockRegister: 21
+    ClockBit: 0
+    INT -> pie@111
+periphac: TIC2000.C2000_Registers @ sysbus 0xBAA00            // 0x5D500 peripheral access control: storage only
+    words: 0x200
+dcsm: TIC2000.C2000_Registers @ sysbus 0xBE000                // 0x5F000 code security: storage, both zones unsecured
+    words: 0x180
+    resetValues: "19=0060,59=0060,72=0000,119=0060,159=0060"
+
+timer0: TIC2000.C2000_CpuTimer @ sysbus 0x1800                // 0x0C00
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 3
+    IRQ -> pie@6 | adca@1 | adcb@1 | adcc@1 | xbar@580
+timer1: TIC2000.C2000_CpuTimer @ sysbus 0x1810                // 0x0C08
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 4
+    IRQ -> cpu@12 | adca@2 | adcb@2 | adcc@2 | xbar@581 | erad@24
+timer2: TIC2000.C2000_CpuTimer @ sysbus 0x1820                // 0x0C10
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 5
+    IRQ -> cpu@13 | adca@3 | adcb@3 | adcc@3 | xbar@582 | erad@25
+
+gpio: TIC2000.C2000_F28004x_GPIO @ sysbus 0xF800              // 0x7C00 control, 0x7F00 data; pins 0-59, analog inputs 224-247
+    sysctrl: sysctrl
+    System: sysctrl
+xbar: TIC2000.C2000_F28004x_XBAR @ sysbus 0xF200              // 0x7900 input, 0x7920 flags, 0x7A00 ePWM, 0x7A40 CLB, 0x7A80 output X-BAR
+    gpio: gpio
+    System: sysctrl
+    8 -> gpio@297
+    9 -> gpio@298
+    10 -> gpio@299
+    11 -> gpio@300
+    12 -> gpio@301
+    13 -> gpio@302
+    14 -> gpio@303
+    15 -> gpio@304
+    20 -> adca@4 | adcb@4 | adcc@4                            // INPUT5: ADCEXTSOC
+    32 -> epwm1@0
+    33 -> epwm4@0
+    34 -> epwm7@0
+    35 -> ecap1@1
+    36 -> ecap4@1
+    37 -> ecap6@1
+    40 -> cla@32
+    41 -> cla@33
+    42 -> cla@34
+    43 -> cla@35
+    44 -> cla@36
+    45 -> cla@37
+    46 -> cla@38
+    47 -> cla@39
+    48 -> dma@1
+    49 -> dma@2
+    50 -> dma@3
+    51 -> dma@4
+    52 -> dma@5
+    53 -> dma@6
+    70 -> dma@32
+    71 -> dma@33
+    72 -> dma@34
+    73 -> dma@35
+    74 -> dma@36
+    75 -> dma@37
+    54 -> gpio@329
+    55 -> gpio@256
+    56 -> gpio@257
+    60 -> clb@64
+    61 -> clb@65
+    62 -> clb@66
+    63 -> clb@67
+    64 -> clb@68
+    65 -> clb@69
+    66 -> clb@70
+    67 -> clb@71
+xint: TIC2000.C2000_XINT @ sysbus 0xE0E0                      // 0x7070
+    gpio: xbar
+    count: 5
+    System: sysctrl
+    XINT1 -> pie@3 | xbar@541
+    XINT2 -> pie@4 | xbar@542
+    XINT3 -> pie@176 | xbar@543
+    XINT4 -> pie@177 | xbar@544
+    XINT5 -> pie@178 | xbar@545
+
+cla: TIC2000.C2000_CLA @ sysbus 0x2800                        // 0x1400, CLA1_1-8 11.1-11.8
+    type2: true
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 0
+    INT1 -> pie@160 | erad@26
+    INT2 -> pie@161 | erad@27
+    INT3 -> pie@162 | erad@28
+    INT4 -> pie@163 | erad@29
+    INT5 -> pie@164 | erad@30
+    INT6 -> pie@165
+    INT7 -> pie@166
+    INT8 -> pie@167 | erad@31
+    LVF -> pie@190
+    LUF -> pie@191
+dma: TIC2000.C2000_DMA @ sysbus 0x2000                        // 0x1000, DMA_CH1-6 7.1-7.6; trigger = channel number
+    WrapSizeAfterReset: 0xFFFF
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 2
+    CH1 -> pie@96
+    CH2 -> pie@97
+    CH3 -> pie@98
+    CH4 -> pie@99
+    CH5 -> pie@100
+    CH6 -> pie@101
+
+// ---- serial ----
+scia: TIC2000.C2000_SCI @ sysbus 0xE400                       // 0x7200, 9.1, 9.2
+    fifoDepth: 16
+    System: sysctrl
+    ClockRegister: 7
+    ClockBit: 0
+    RXINT -> pie@128
+    TXINT -> pie@129
+scib: TIC2000.C2000_SCI @ sysbus 0xE420                       // 0x7210, 9.3, 9.4
+    fifoDepth: 16
+    System: sysctrl
+    ClockRegister: 7
+    ClockBit: 1
+    RXINT -> pie@130
+    TXINT -> pie@131
+spia: TIC2000.C2000_SPI @ sysbus 0xC200                       // 0x6100, 6.1, 6.2
+    fifoDepth: 16
+    System: sysctrl
+    ClockRegister: 8
+    ClockBit: 0
+    RXINT -> pie@80 | xbar@878
+    RXDMA -> xbar@1390
+    TXINT -> pie@81 | xbar@877
+    TXDMA -> xbar@1389
+    CLK -> gpio@321
+    SIMO -> gpio@322
+    SOMI -> gpio@323
+    STE -> gpio@324
+    DriveMaster -> gpio@1000
+    DriveSlave -> gpio@1001
+spib: TIC2000.C2000_SPI @ sysbus 0xC220                       // 0x6110, 6.3, 6.4
+    fifoDepth: 16
+    System: sysctrl
+    ClockRegister: 8
+    ClockBit: 1
+    RXINT -> pie@82 | xbar@880
+    RXDMA -> xbar@1392
+    TXINT -> pie@83 | xbar@879
+    TXDMA -> xbar@1391
+    CLK -> gpio@325
+    SIMO -> gpio@326
+    SOMI -> gpio@327
+    STE -> gpio@328
+    DriveMaster -> gpio@1002
+    DriveSlave -> gpio@1003
+i2ca: TIC2000.C2000_I2C @ sysbus 0xE600                       // 0x7300, 8.1, 8.2
+    fifoDepth: 16
+    System: sysctrl
+    ClockRegister: 9
+    ClockBit: 0
+    INT1 -> pie@112
+    INT2 -> pie@113
+cana: TIC2000.C2000_DCAN @ sysbus 0x90000                     // 0x48000, 9.5, 9.6
+    System: sysctrl
+    ClockRegister: 10
+    ClockBit: 0
+    INT0 -> pie@132
+    INT1 -> pie@133
+    IF1 -> xbar@679
+    IF2 -> xbar@680
+    IF3 -> xbar@681
+canb: TIC2000.C2000_DCAN @ sysbus 0x94000                     // 0x4A000, 9.7, 9.8
+    System: sysctrl
+    ClockRegister: 10
+    ClockBit: 1
+    INT0 -> pie@134
+    INT1 -> pie@135
+    IF1 -> xbar@682
+    IF2 -> xbar@683
+    IF3 -> xbar@684
+lina: TIC2000.C2000_LIN @ sysbus 0xD400                       // 0x6A00, 8.9, 8.10
+    System: sysctrl
+    ClockRegister: 19
+    ClockBit: 0
+    INT0 -> pie@120
+    INT1 -> pie@121
+    TXDMA -> xbar@629
+    RXDMA -> xbar@630
+
+// ---- analog ----
+// input voltages: analog channel 0-15 ADCINA0-15, 16-31 ADCINB0-15, 32-47 ADCINC0-15, 48-54 PGA1_IN-PGA7_IN (microvolts)
+analog: TIC2000.C2000_F28004x_Analog @ sysbus 0xBAE00         // 0x5D700
+    System: sysctrl
+adca: TIC2000.C2000_ADC4 @ sysbus 0xE800                      // 0x7400, INT1 1.1, EVT 10.1, INT2-4 10.2-4
+    analog: analog
+    index: 0
+    System: sysctrl
+    ClockRegister: 13
+    ClockBit: 0
+    INT1 -> pie@0 | xbar@513
+    INT2 -> pie@145 | xbar@514
+    INT3 -> pie@146 | xbar@515
+    INT4 -> pie@147 | xbar@516
+    EVT -> pie@144 | xbar@517
+    EVT1 -> xbar@141
+    EVT2 -> xbar@142
+    EVT3 -> xbar@143
+    EVT4 -> xbar@144
+adcaresults: TIC2000.C2000_ADC4Results @ sysbus 0x1600        // 0x0B00
+    adc: adca
+adcb: TIC2000.C2000_ADC4 @ sysbus 0xE900                      // 0x7480, INT1 1.2, EVT 10.5, INT2-4 10.6-8
+    analog: analog
+    index: 1
+    System: sysctrl
+    ClockRegister: 13
+    ClockBit: 1
+    INT1 -> pie@1 | xbar@518
+    INT2 -> pie@149 | xbar@519
+    INT3 -> pie@150 | xbar@520
+    INT4 -> pie@151 | xbar@521
+    EVT -> pie@148 | xbar@522
+    EVT1 -> xbar@145
+    EVT2 -> xbar@146
+    EVT3 -> xbar@147
+    EVT4 -> xbar@148
+adcbresults: TIC2000.C2000_ADC4Results @ sysbus 0x1640        // 0x0B20
+    adc: adcb
+adcc: TIC2000.C2000_ADC4 @ sysbus 0xEA00                      // 0x7500, INT1 1.3, EVT 10.9, INT2-4 10.10-12
+    analog: analog
+    index: 2
+    System: sysctrl
+    ClockRegister: 13
+    ClockBit: 2
+    INT1 -> pie@2 | xbar@523
+    INT2 -> pie@153 | xbar@524
+    INT3 -> pie@154 | xbar@525
+    INT4 -> pie@155 | xbar@526
+    EVT -> pie@152 | xbar@527
+    EVT1 -> xbar@149
+    EVT2 -> xbar@150
+    EVT3 -> xbar@151
+    EVT4 -> xbar@152
+adccresults: TIC2000.C2000_ADC4Results @ sysbus 0x1680        // 0x0B40
+    adc: adcc
+pga1: TIC2000.C2000_PGA @ sysbus 0xB600                       // 0x5B00
+    analog: analog
+    index: 1
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 0
+pga2: TIC2000.C2000_PGA @ sysbus 0xB620                       // 0x5B10
+    analog: analog
+    index: 2
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 1
+pga3: TIC2000.C2000_PGA @ sysbus 0xB640                       // 0x5B20
+    analog: analog
+    index: 3
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 2
+pga4: TIC2000.C2000_PGA @ sysbus 0xB660                       // 0x5B30
+    analog: analog
+    index: 4
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 3
+pga5: TIC2000.C2000_PGA @ sysbus 0xB680                       // 0x5B40
+    analog: analog
+    index: 5
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 4
+pga6: TIC2000.C2000_PGA @ sysbus 0xB6A0                       // 0x5B50
+    analog: analog
+    index: 6
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 5
+pga7: TIC2000.C2000_PGA @ sysbus 0xB6C0                       // 0x5B60
+    analog: analog
+    index: 7
+    System: sysctrl
+    ClockRegister: 15
+    ClockBit: 6
+daca: TIC2000.C2000_BufferedDAC @ sysbus 0xB800               // 0x5C00
+    analog: analog
+    index: 0
+    System: sysctrl
+    ClockRegister: 16
+    ClockBit: 16
+dacb: TIC2000.C2000_BufferedDAC @ sysbus 0xB820               // 0x5C10
+    analog: analog
+    index: 1
+    System: sysctrl
+    ClockRegister: 16
+    ClockBit: 17
+cmpss1: TIC2000.C2000_CMPSS @ sysbus 0xB900                   // 0x5C80
+    analog: analog
+    index: 1
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 0
+    CTRIPH -> xbar@101
+    CTRIPL -> xbar@111
+    CTRIPOUTH -> xbar@121
+    CTRIPOUTL -> xbar@131
+cmpss2: TIC2000.C2000_CMPSS @ sysbus 0xB940                   // 0x5CA0
+    analog: analog
+    index: 2
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 1
+    CTRIPH -> xbar@102
+    CTRIPL -> xbar@112
+    CTRIPOUTH -> xbar@122
+    CTRIPOUTL -> xbar@132
+cmpss3: TIC2000.C2000_CMPSS @ sysbus 0xB980                   // 0x5CC0
+    analog: analog
+    index: 3
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 2
+    CTRIPH -> xbar@103
+    CTRIPL -> xbar@113
+    CTRIPOUTH -> xbar@123
+    CTRIPOUTL -> xbar@133
+cmpss4: TIC2000.C2000_CMPSS @ sysbus 0xB9C0                   // 0x5CE0
+    analog: analog
+    index: 4
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 3
+    CTRIPH -> xbar@104
+    CTRIPL -> xbar@114
+    CTRIPOUTH -> xbar@124
+    CTRIPOUTL -> xbar@134
+cmpss5: TIC2000.C2000_CMPSS @ sysbus 0xBA00                   // 0x5D00
+    analog: analog
+    index: 5
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 4
+    CTRIPH -> xbar@105
+    CTRIPL -> xbar@115
+    CTRIPOUTH -> xbar@125
+    CTRIPOUTL -> xbar@135
+cmpss6: TIC2000.C2000_CMPSS @ sysbus 0xBA40                   // 0x5D20
+    analog: analog
+    index: 6
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 5
+    CTRIPH -> xbar@106
+    CTRIPL -> xbar@116
+    CTRIPOUTH -> xbar@126
+    CTRIPOUTL -> xbar@136
+cmpss7: TIC2000.C2000_CMPSS @ sysbus 0xBA80                   // 0x5D40
+    analog: analog
+    index: 7
+    System: sysctrl
+    ClockRegister: 14
+    ClockBit: 6
+    CTRIPH -> xbar@107
+    CTRIPL -> xbar@117
+    CTRIPOUTH -> xbar@127
+    CTRIPOUTL -> xbar@137
+
+// ---- control peripherals ----
+epwm1: TIC2000.C2000_EPWM4 @ sysbus 0x8000                    // 0x4000, INT 3.1, TZINT 2.1
+    xbar: xbar
+    index: 1
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 0
+    A -> gpio@262
+    B -> gpio@263
+    INT -> pie@32 | xbar@804
+    TZINT -> pie@16
+    SOCA -> adca@5 | adcb@5 | adcc@5 | xbar@221 | xbar@1060 | fsitxa@8 | sdfm1@16
+    SOCB -> adca@6 | adcb@6 | adcc@6 | xbar@231 | xbar@1061 | fsitxa@9 | sdfm1@17
+    SYNCO -> epwm2@0 | xbar@200
+    SYNCPER -> cmpss1@1 | cmpss2@1 | cmpss3@1 | cmpss4@1 | cmpss5@1 | cmpss6@1 | cmpss7@1 | daca@1 | dacb@1
+epwm2: TIC2000.C2000_EPWM4 @ sysbus 0x8200                    // 0x4100, INT 3.2, TZINT 2.2
+    xbar: xbar
+    index: 2
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 1
+    A -> gpio@264
+    B -> gpio@265
+    INT -> pie@33 | xbar@805
+    TZINT -> pie@17
+    SOCA -> adca@7 | adcb@7 | adcc@7 | xbar@222 | xbar@1062 | fsitxa@10 | sdfm1@20
+    SOCB -> adca@8 | adcb@8 | adcc@8 | xbar@232 | xbar@1063 | fsitxa@11 | sdfm1@21
+    SYNCO -> epwm3@0
+    SYNCPER -> cmpss1@2 | cmpss2@2 | cmpss3@2 | cmpss4@2 | cmpss5@2 | cmpss6@2 | cmpss7@2 | daca@2 | dacb@2
+epwm3: TIC2000.C2000_EPWM4 @ sysbus 0x8400                    // 0x4200, INT 3.3, TZINT 2.3
+    xbar: xbar
+    index: 3
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 2
+    A -> gpio@266
+    B -> gpio@267
+    INT -> pie@34 | xbar@806
+    TZINT -> pie@18
+    SOCA -> adca@9 | adcb@9 | adcc@9 | xbar@223 | xbar@1064 | fsitxa@12 | sdfm1@24
+    SOCB -> adca@10 | adcb@10 | adcc@10 | xbar@233 | xbar@1065 | fsitxa@13 | sdfm1@25
+    SYNCPER -> cmpss1@3 | cmpss2@3 | cmpss3@3 | cmpss4@3 | cmpss5@3 | cmpss6@3 | cmpss7@3 | daca@3 | dacb@3
+epwm4: TIC2000.C2000_EPWM4 @ sysbus 0x8600                    // 0x4300, INT 3.4, TZINT 2.4
+    xbar: xbar
+    index: 4
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 3
+    A -> gpio@268
+    B -> gpio@269
+    INT -> pie@35 | xbar@807
+    TZINT -> pie@19
+    SOCA -> adca@11 | adcb@11 | adcc@11 | xbar@224 | xbar@1066 | fsitxa@14 | sdfm1@28
+    SOCB -> adca@12 | adcb@12 | adcc@12 | xbar@234 | xbar@1067 | fsitxa@15 | sdfm1@29
+    SYNCO -> epwm5@0 | xbar@201
+    SYNCPER -> cmpss1@4 | cmpss2@4 | cmpss3@4 | cmpss4@4 | cmpss5@4 | cmpss6@4 | cmpss7@4 | daca@4 | dacb@4
+epwm5: TIC2000.C2000_EPWM4 @ sysbus 0x8800                    // 0x4400, INT 3.5, TZINT 2.5
+    xbar: xbar
+    index: 5
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 4
+    A -> gpio@270
+    B -> gpio@271
+    INT -> pie@36 | xbar@808
+    TZINT -> pie@20
+    SOCA -> adca@13 | adcb@13 | adcc@13 | xbar@225 | xbar@1068 | fsitxa@16 | sdfm1@32
+    SOCB -> adca@14 | adcb@14 | adcc@14 | xbar@235 | xbar@1069 | fsitxa@17 | sdfm1@33
+    SYNCO -> epwm6@0
+    SYNCPER -> cmpss1@5 | cmpss2@5 | cmpss3@5 | cmpss4@5 | cmpss5@5 | cmpss6@5 | cmpss7@5 | daca@5 | dacb@5
+epwm6: TIC2000.C2000_EPWM4 @ sysbus 0x8A00                    // 0x4500, INT 3.6, TZINT 2.6
+    xbar: xbar
+    index: 6
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 5
+    A -> gpio@272
+    B -> gpio@273
+    INT -> pie@37 | xbar@809
+    TZINT -> pie@21
+    SOCA -> adca@15 | adcb@15 | adcc@15 | xbar@226 | xbar@1070 | fsitxa@18 | sdfm1@36
+    SOCB -> adca@16 | adcb@16 | adcc@16 | xbar@236 | xbar@1071 | fsitxa@19 | sdfm1@37
+    SYNCPER -> cmpss1@6 | cmpss2@6 | cmpss3@6 | cmpss4@6 | cmpss5@6 | cmpss6@6 | cmpss7@6 | daca@6 | dacb@6
+epwm7: TIC2000.C2000_EPWM4 @ sysbus 0x8C00                    // 0x4600, INT 3.7, TZINT 2.7
+    xbar: xbar
+    index: 7
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 6
+    A -> gpio@274
+    B -> gpio@275
+    INT -> pie@38 | xbar@810
+    TZINT -> pie@22
+    SOCA -> adca@17 | adcb@17 | adcc@17 | xbar@227 | xbar@1072 | fsitxa@20 | sdfm1@40
+    SOCB -> adca@18 | adcb@18 | adcc@18 | xbar@237 | xbar@1073 | fsitxa@21 | sdfm1@41
+    SYNCO -> epwm8@0 | xbar@202
+    SYNCPER -> cmpss1@7 | cmpss2@7 | cmpss3@7 | cmpss4@7 | cmpss5@7 | cmpss6@7 | cmpss7@7 | daca@7 | dacb@7
+epwm8: TIC2000.C2000_EPWM4 @ sysbus 0x8E00                    // 0x4700, INT 3.8, TZINT 2.8
+    xbar: xbar
+    index: 8
+    System: sysctrl
+    ClockRegister: 2
+    ClockBit: 7
+    A -> gpio@276
+    B -> gpio@277
+    INT -> pie@39 | xbar@811
+    TZINT -> pie@23
+    SOCA -> adca@19 | adcb@19 | adcc@19 | xbar@228 | xbar@1074 | fsitxa@22 | sdfm1@44
+    SOCB -> adca@20 | adcb@20 | adcc@20 | xbar@238 | xbar@1075 | fsitxa@23 | sdfm1@45
+    SYNCPER -> cmpss1@8 | cmpss2@8 | cmpss3@8 | cmpss4@8 | cmpss5@8 | cmpss6@8 | cmpss7@8 | daca@8 | dacb@8
+ecap1: TIC2000.C2000_ECAP @ sysbus 0xA400                     // 0x5200, 4.1
+    xbar: xbar
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 0
+    INT -> pie@48 | xbar@843
+    APWM -> xbar@161
+    DMA -> xbar@1099
+    SYNCO -> ecap2@1 | xbar@204
+ecap2: TIC2000.C2000_ECAP @ sysbus 0xA480                     // 0x5240, 4.2
+    xbar: xbar
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 1
+    INT -> pie@49 | xbar@844
+    APWM -> xbar@162
+    DMA -> xbar@1100
+    SYNCO -> ecap3@1
+ecap3: TIC2000.C2000_ECAP @ sysbus 0xA500                     // 0x5280, 4.3
+    xbar: xbar
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 2
+    INT -> pie@50 | xbar@845
+    APWM -> xbar@163
+    DMA -> xbar@1101
+ecap4: TIC2000.C2000_ECAP @ sysbus 0xA580                     // 0x52C0, 4.4
+    xbar: xbar
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 3
+    INT -> pie@51 | xbar@846
+    APWM -> xbar@164
+    DMA -> xbar@1102
+    SYNCO -> ecap5@1
+ecap5: TIC2000.C2000_ECAP @ sysbus 0xA600                     // 0x5300, 4.5
+    xbar: xbar
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 4
+    INT -> pie@52 | xbar@847
+    APWM -> xbar@165
+    DMA -> xbar@1103
+ecap6: TIC2000.C2000_ECAP @ sysbus 0xA680                     // 0x5340, 4.6, calibration 4.14
+    xbar: xbar
+    highResolution: true
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 5
+    INT -> pie@53 | xbar@848
+    APWM -> xbar@166
+    DMA -> xbar@1104
+    SYNCO -> ecap7@1
+    HRINT -> pie@61
+ecap7: TIC2000.C2000_ECAP @ sysbus 0xA700                     // 0x5380, 4.7, calibration 4.15
+    xbar: xbar
+    highResolution: true
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 6
+    INT -> pie@54 | xbar@849
+    APWM -> xbar@167
+    DMA -> xbar@1105
+    HRINT -> pie@62
+eqep1: TIC2000.C2000_EQEP @ sysbus 0xA200                     // 0x5100, 5.1
+    System: sysctrl
+    ClockRegister: 4
+    ClockBit: 0
+    INT -> pie@64 | xbar@595
+eqep1ext: TIC2000.C2000_Registers @ sysbus 0xA260        // REV, QEPSTROBESEL, QMACTRL: storage only
+    words: 0x10
+eqep2: TIC2000.C2000_EQEP @ sysbus 0xA280                     // 0x5140, 5.2
+    System: sysctrl
+    ClockRegister: 4
+    ClockBit: 1
+    INT -> pie@65 | xbar@596
+eqep2ext: TIC2000.C2000_Registers @ sysbus 0xA2E0        // REV, QEPSTROBESEL, QMACTRL: storage only
+    words: 0x10
+clb: TIC2000.C2000_CLB @ sysbus 0x6000                        // 0x3000, tiles 1-4; output 8 (n - 1) + k
+    epwm1: epwm1
+    epwm2: epwm2
+    epwm3: epwm3
+    epwm4: epwm4
+    System: sysctrl
+    NMI -> nmiwd@8
+    INT1 -> pie@68 | xbar@639
+    4 -> xbar@191
+    5 -> xbar@196
+    INT2 -> pie@69 | xbar@640
+    12 -> xbar@192
+    13 -> xbar@197
+    INT3 -> pie@70 | xbar@641
+    20 -> xbar@193
+    21 -> xbar@198
+    INT4 -> pie@71 | xbar@642
+    28 -> xbar@194
+    29 -> xbar@199
+sdfm1: TIC2000.C2000_SDFM @ sysbus 0xBC00                     // 0x5E00, error 5.9, data ready 5.13-5.16
+    System: sysctrl
+    ClockRegister: 6
+    ClockBit: 0
+    INT -> pie@72 | xbar@863
+    DRINT1 -> pie@76 | xbar@608
+    DRINT2 -> pie@77 | xbar@609
+    DRINT3 -> pie@78 | xbar@610
+    DRINT4 -> pie@79 | xbar@611
+    COMPH1 -> xbar@181
+    COMPH2 -> xbar@182
+    COMPH3 -> xbar@183
+    COMPH4 -> xbar@184
+    COMPL1 -> xbar@185
+    COMPL2 -> xbar@186
+    COMPL3 -> xbar@187
+    COMPL4 -> xbar@188
+
+// ---- fast serial, PMBus, diagnostics ----
+fsitxa: TIC2000.C2000_FSITX @ sysbus 0xCC00                   // 0x6600, 7.11, 7.12
+    System: sysctrl
+    ClockRegister: 18
+    ClockBit: 0
+    INT1 -> pie@106 | xbar@891
+    INT2 -> pie@107 | xbar@892
+    DMA -> xbar@1147
+    CLK -> gpio@290
+    D0 -> gpio@291
+    D1 -> gpio@292
+fsirxa: TIC2000.C2000_FSIRX @ sysbus 0xCD00                   // 0x6680, 7.13, 7.14
+    transmitter: fsitxa
+    System: sysctrl
+    ClockRegister: 18
+    ClockBit: 1
+    INT1 -> pie@108 | xbar@893
+    INT2 -> pie@109 | xbar@894
+    DMA -> xbar@1149
+pmbusa: TIC2000.C2000_PMBus @ sysbus 0xC800                   // 0x6400, 8.13
+    System: sysctrl
+    ClockRegister: 20
+    ClockBit: 0
+    INT -> pie@124
+erad: TIC2000.C2000_ERAD @ sysbus 0xBD000                     // 0x5E800, RTOSINT
+    cpu: cpu
+    System: sysctrl
+    RTOSINT -> cpu@15
+    [0-7] -> clb@[104-111]
+clapromcrc: TIC2000.C2000_CLAPromCrc @ sysbus 0xC380          // 0x61C0, 7.15
+    System: sysctrl
+    INT -> pie@110
+xbar:
+    0 -> fsitxa@0
+    1 -> fsitxa@1
+    2 -> fsitxa@2
+    3 -> fsitxa@3
+    4 -> fsitxa@4
+    5 -> fsitxa@5
+    6 -> fsitxa@6
+    7 -> fsitxa@7
+
+// pin signals -> peripheral inputs (GPIO connection 256 + signal index; names in C2000_F28004x_GPIO.Signals)
+gpio:
+    278 -> eqep1@0 | clb@218
+    279 -> eqep1@1 | clb@219
+    280 -> eqep1@2 | clb@220
+    281 -> eqep1@3 | clb@221
+    282 -> eqep2@0 | clb@250
+    283 -> eqep2@1 | clb@251
+    284 -> eqep2@2 | clb@252
+    285 -> eqep2@3 | clb@253
+    317 -> sdfm1@0
+    313 -> sdfm1@4
+    318 -> sdfm1@1
+    314 -> sdfm1@5
+    319 -> sdfm1@2
+    315 -> sdfm1@6
+    320 -> sdfm1@3
+    316 -> sdfm1@7
+    287 -> fsirxa@0
+    288 -> fsirxa@1
+    289 -> fsirxa@2
+    305 -> pmbusa@0
+    306 -> pmbusa@1
+    321 -> spia@0
+    322 -> spia@1
+    323 -> spia@3
+    324 -> spia@2
+    325 -> spib@0
+    326 -> spib@1
+    327 -> spib@3
+    328 -> spib@2
