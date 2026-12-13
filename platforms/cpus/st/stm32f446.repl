@@ -18,4 +18,5 @@ usart6: UART.STM32_UART @ sysbus <0x40011400, +0x100>
     -> nvic@71
 
 spi4: SPI.STM32SPI @ sysbus 0x40013400
+    series: STM32Series.F4
     IRQ -> nvic@84
