@@ -224,6 +224,19 @@ instruction. The simulator is only run, never copied (GPL). `tests/isa_c.c` matc
 ATmega328P (-Os, -O2) and the ATmega2560 (about a minute each; GDB's scripted stepping slows down on much longer
 runs, so compare windows with `--start <function>`).
 
+**Against a real chip.** `tools/avr/hardware/compare.c` is one program for the board and for Renode. It measures
+instruction cycles and flags, every waveform mode of the three timers, the prescaler, interrupt latency, wake-up from idle,
+which register bits exist, and SPI, ADC, EEPROM and watchdog times. `compare.py` builds it, runs it in Renode and compares
+the lines with `board-atmega328p.txt`, the output of an ATmega328P on an Arduino Nano (or with your own board, `--serial`):
+
+```bash
+AVR_GCC=<bin>/avr-gcc RENODE_BIN=... python3 tools/avr/hardware/compare.py --build /tmp/compare.elf
+```
+
+All lines agree except those that cannot be exact, which are only shown: the chip's RC oscillator (EEPROM, watchdog), its
+bandgap voltage, the phase of a prescaler that was not reset, and interrupt latency. At 16 MHz a cycle is 62.5 ns and
+Renode's time has whole nanoseconds, so a timer interrupt can come a cycle or two earlier than on the chip.
+
 ## Parts (sensors, actuators, displays)
 
 `Peripherals/Parts/` holds MCU-independent models. Pin-level parts take the MCU pin's push-pull view or

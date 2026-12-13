@@ -1,0 +1,162 @@
+BEGIN
+cycles nothing 0;nop 1;add 1;adiw 2;mul 2;fmuls 2;movw 1;ldX 2;ldX+ 2;ld-X 2;ldY+ 2;lddZ 2;ld-Z 2;stX 2;st-X 2;stdY 2;ldIO 2;lds 2;sts 2;in 1;out 1;sbi 2;cbi 2;push 2;pop 2;lpm 3;lpm+ 3;lpm0 3;rjmp 2;jmp 3;ijmp 2;rcall 3;call 4;icall 3;rcall+ret 9;rcall+reti 9;brTaken 2;brNot 1;cpseSkip1 2;cpseSkip2 3;cpseNot 2;sbrsSkip 2;sbrsSkip2 3;sbrcNot 2;sbisSkip 2;sbicNot 2;wdr 1;sleepOff 1;swap 1;bst 1;
+~latency 12/ 193 11/ 193 12/ 193 11/ 193 11/ 193 12/ 193 11/ 193 12/ 193 11/ 193 14/ 193 13/ 193 12/ 193
+~wake 17/ 231 17/ 232 17/ 233 17/ 234 17/ 235 17/ 236
+priorities 2bo0se
+timer0 mode 0 clock 1 2e:04 5e:07 25:07 cc:07 3f:07
+timer2 mode 0 clock 1 2e:04 5e:07 25:07 cc:07 3f:07
+timer0 mode 0 clock 2 05:00 2b:04 64:06 79:07 c7:07
+timer2 mode 0 clock 2 05:00 2b:04 64:06 79:07 c7:07
+timer0 mode 0 clock 3 00:00 05:00 0c:00 2f:04 38:07
+timer2 mode 0 clock 3 01:00 0a:00 19:00 5e:04 71:07
+timer0 mode 1 clock 1 2e:05 a0:07 d7:07 28:07 8d:07
+timer2 mode 1 clock 1 2e:05 a0:07 d7:07 28:07 8d:07
+timer0 mode 1 clock 2 05:01 2b:05 64:07 85:07 2f:07
+timer2 mode 1 clock 2 05:01 2b:05 64:07 85:07 2f:07
+timer0 mode 1 clock 3 00:00 05:01 0c:01 2f:05 c6:07
+timer2 mode 1 clock 3 01:01 0a:01 19:01 5e:05 73:07
+timer0 mode 2 clock 1 2e:04 2f:06 62:06 5b:06 21:06
+timer2 mode 2 clock 1 2e:04 2f:06 62:06 5b:06 21:06
+timer0 mode 2 clock 2 05:00 2b:04 64:06 4a:06 4f:06
+timer2 mode 2 clock 2 05:00 2b:04 64:06 4a:06 4f:06
+timer0 mode 2 clock 3 00:00 05:00 0c:00 2f:04 09:06
+timer2 mode 2 clock 3 01:00 0a:00 19:00 5e:04 13:06
+timer0 mode 3 clock 1 2e:04 5e:07 25:07 cc:07 3f:07
+timer2 mode 3 clock 1 2e:04 5e:07 25:07 cc:07 3f:07
+timer0 mode 3 clock 2 05:00 2b:04 64:06 79:07 c7:07
+timer2 mode 3 clock 2 05:00 2b:04 64:06 79:07 c7:07
+timer0 mode 3 clock 3 00:00 05:00 0c:00 2f:04 38:07
+timer2 mode 3 clock 3 01:00 0a:00 19:00 5e:04 71:07
+timer0 mode 5 clock 1 2e:05 32:07 05:07 14:07 1f:07
+timer2 mode 5 clock 1 2e:05 32:07 05:07 14:07 1f:07
+timer0 mode 5 clock 2 05:01 2b:05 64:07 17:07 61:07
+timer2 mode 5 clock 2 05:01 2b:05 64:07 17:07 61:07
+timer0 mode 5 clock 3 00:00 05:01 0c:01 2f:05 58:07
+timer2 mode 5 clock 3 01:01 0a:01 19:01 5e:05 19:07
+timer0 mode 7 clock 1 2e:04 2f:07 62:07 5b:07 21:07
+timer2 mode 7 clock 1 2e:04 2f:07 62:07 5b:07 21:07
+timer0 mode 7 clock 2 05:00 2b:04 64:07 4a:07 4f:07
+timer2 mode 7 clock 2 05:00 2b:04 64:07 4a:07 4f:07
+timer0 mode 7 clock 3 00:00 05:00 0c:00 2f:04 09:07
+timer2 mode 7 clock 3 01:00 0a:00 19:00 5e:04 13:07
+timer1 mode  0 002d:00 015e:04 03c3:06 0bc9:06 ea7c:06
+timer1 mode  1 002d:01 00a0:07 0039:07 002b:07 0098:07
+timer1 mode  2 002d:05 015e:05 003b:07 0031:07 010e:07
+timer1 mode  3 002d:01 015e:05 03c3:07 03cb:07 02b6:07
+timer1 mode  4 002d:00 015e:04 003e:06 013a:06 0232:06
+timer1 mode  5 002d:00 005e:07 00c3:07 00c9:07 007c:07
+timer1 mode  6 002d:04 015e:04 01c3:07 01c9:07 007c:07
+timer1 mode  7 002d:00 015e:04 03c3:06 03c9:07 027c:07
+timer1 mode  8 002d:01 015e:05 01b5:25 00d9:25 00ac:25
+timer1 mode  9 002d:01 015e:05 0345:07 0247:07 0274:07
+timer1 mode  10 002d:01 015e:05 01b5:25 00d9:25 00ac:25
+timer1 mode  11 002d:01 015e:05 0345:07 0247:07 0274:07
+timer1 mode  12 002d:00 015e:04 0106:24 00d5:24 01bb:24
+timer1 mode  14 002d:00 015e:04 0106:25 00d5:25 01bb:25
+timer1 mode  15 002d:00 015e:04 003e:07 013a:07 0232:07
+prescaler 0 130 23456789abcdef0123456789abcdef0123456789abcdef01
+prescaler 0 230 000000111111112222222233333333444444445555555566
+prescaler 3 230 000000111111112222222233333333444444445555555566
+~prescaler 0 200 111011111111122223232333344333444554455556656666
+~prescaler 3 200 100111111112222222233233334344444444555555566666
+prescaler 0 231 000001111111122222222333333334444444455555555666
+prescaler 3 231 001111111122222222333333334444444455555555666666
+prescaler 0 232 000001111111122222222333333334444444455555555666
+prescaler 3 232 001111111122222222333333334444444455555555666666
+~prescaler 0 202 000011111211122222233333433344444454455655556666
+~prescaler 3 202 001111122222222323333333444444445555555565666667
+register 25 ff 00
+register 28 7f 00
+register 2b ff 00
+register 35 00 00
+register 36 00 00
+register 37 00 00
+register 3b 00 00
+register 3c 00 00
+register 3d 03 00
+register 3e ff 00
+register 41 ff 00
+register 42 03 00
+register 43 83 00
+register 44 f3 00
+register 45 0f 00
+register 47 ff 00
+register 48 ff 00
+register 4a ff 00
+register 4b ff 00
+register 50 cf 00
+register 53 0f 00
+register 55 31 00
+register 64 ff 00
+register 68 07 00
+register 69 0f 00
+register 6b ff 00
+register 6c 7f 00
+register 6d ff 00
+register 6e 07 00
+register 6f 27 00
+register 70 07 00
+register 7b 47 00
+register 7c ef 00
+register 7e 3f 00
+register 7f 03 00
+register 80 f3 00
+register 81 df 00
+register 82 00 00
+register 86 ff 00
+register 87 ff 00
+register 88 ff 00
+register 8a ff 00
+register b0 f3 00
+register b1 0f 00
+register b3 ff 00
+register b4 ff 00
+register b8 ff 00
+register ba ff 00
+register bd fe 00
+
+ usart 10
+spi 42 again4000
+spi 138 again4000
+spi 522 again4000
+spi 1032 again4000
+spi 24 again4001
+spi 72 again4001
+spi 264 again4001
+spi 522 again4001
+adc 115 183 092
+adc 220 348 093
+adc 425 663 094
+adc 815 1263 095
+adc 1630 2528 096
+adc 3265 5053 097
+~bandgap 232
+~eeprom us 3392
+eeprom 3c
+~eeprom us 1764
+eeprom ff
+~eeprom us 1760
+eeprom 3c
+eeprom locked 00
+~watchdog us 32516
+watchdog 40
+words 1608
+op add 258c 70e5
+op adc 258c 513d
+op sub be03 eb6a
+op sbc 4304 f54b
+op and 6fec bf30
+op or 7b1c abc0
+op eor d20c 02d0
+op cp 9bce cea7
+op cpc 66c9 04b9
+op mul a68f ddec
+op muls 13d3 68b0
+op mulsu 1835 6356
+op fmul 1449 6f2a
+op fmuls b184 cae7
+op fmulsu 5b3e 205d
+op one c4b0 91d9
+op two b6bf 4172
+op three 0e9b b4f3
+END
