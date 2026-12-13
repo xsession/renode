@@ -1,3 +1,6 @@
+// UNFINISHED: its processor core here (tlib pic16) has no register banks, so a program that sets
+// TRISIO, OPTION_REG or anything else above address 0x7F changes the wrong register.
+// The file loads, and is left out of embeddyn's chip list.
 //
 // PIC12F629 platform description.
 // Microchip PIC12F629 — classic mid-range 8-bit MCU (14-bit instruction set)
@@ -30,4 +33,3 @@ flash: Memory.MappedMemory @ sysbus 0x000000
 // OPTION_REG=0x81, TRISIO=0x85, PIE1=0x8C, PCON=0x8E,
 // OSCCAL=0x90, WPU=0x95, GPR 0x06-0x1F / 0x20-0x5F / 0x88-0x9F
 dataspace: PIC12.PIC12_DataSpace @ sysbus 0x200000
-    size: 0xA0

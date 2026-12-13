@@ -1,6 +1,8 @@
-// Infineon XMC4500 — Cortex-M4F, 120 MHz, 1 MB Flash, 160 KB SRAM
-// XMC4000 family — industrial, EtherCAT, CAN, HRPWM
-// Reference: XMC4500 Reference Manual
+// Infineon XMC4500: Cortex-M4F at 120 MHz, 1 MB flash, 160 KB RAM (XMC4500 Relax Kit). Reference: XMC4500 Reference Manual.
+// The serial channels (USIC) work as UARTs; which of a module's six
+// service requests a channel uses is set by software on the chip and fixed here: channel 0 sends 0 (transmit) and 1
+// (receive), channel 1 sends 2 and 3.
+// Not modelled: SPI and I2C modes of the USIC, ports, CCU4/CCU8 timers, ADC, DAC, CAN, USB, DMA, RTC.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
@@ -9,84 +11,66 @@ cpu: CPU.CortexM @ sysbus
 nvic: IRQControllers.NVIC @ sysbus 0xE000E000
     priorityMask: 0xFC
     systickFrequency: 120000000
-    -> cpu@0
+    IRQ -> cpu@0
 
-// ---- Memory ----
-// Program Flash (PFLASH)
-pflash0: Memory.MappedMemory @ sysbus 0x08000000
-    size: 0x80000           // 512 KB (Bank 0)
+// cached at 0x08000000, uncached at 0x0C000000
+pflash: Memory.MappedMemory @ {
+        sysbus 0x08000000;
+        sysbus 0x0C000000
+    }
+    size: 0x100000
 
-pflash1: Memory.MappedMemory @ sysbus 0x08080000
-    size: 0x80000           // 512 KB (Bank 1)
-
-// Cached Flash alias
-pflashCached0: Memory.MappedMemory @ sysbus 0x0C000000
-    size: 0x80000
-
-pflashCached1: Memory.MappedMemory @ sysbus 0x0C080000
-    size: 0x80000
-
-// DSRAM
-dsram1: Memory.MappedMemory @ sysbus 0x20000000
-    size: 0x10000           // 64 KB
-
-dsram2: Memory.MappedMemory @ sysbus 0x20010000
-    size: 0x08000           // 32 KB
-
-// PSRAM (Program SRAM)
-psram: Memory.MappedMemory @ sysbus 0x10000000
-    size: 0x10000           // 64 KB
-
-// Boot ROM
 rom: Memory.MappedMemory @ sysbus 0x00000000
     size: 0x8000
 
-// ---- USIC (Universal Serial Interface Channel) — UART mode ----
-usic0ch0: UART.PL011 @ sysbus 0x40030000
-    -> nvic@84
+psram: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x10000
 
-usic0ch1: UART.PL011 @ sysbus 0x40030200
-    -> nvic@85
+dsram1: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x10000
 
-usic1ch0: UART.PL011 @ sysbus 0x48020000
-    -> nvic@90
+dsram2: Memory.MappedMemory @ sysbus 0x30000000
+    size: 0x8000
 
-usic1ch1: UART.PL011 @ sysbus 0x48020200
-    -> nvic@91
+usic0ch0: UART.XMC4XXX_UART @ sysbus 0x40030000
+    TxInterrupt -> nvic@84
+    RxInterrupt -> nvic@85
 
-usic2ch0: UART.PL011 @ sysbus 0x48024000
-    -> nvic@96
+usic0ch1: UART.XMC4XXX_UART @ sysbus 0x40030200
+    TxInterrupt -> nvic@86
+    RxInterrupt -> nvic@87
 
-usic2ch1: UART.PL011 @ sysbus 0x48024200
-    -> nvic@97
+usic1ch0: UART.XMC4XXX_UART @ sysbus 0x48020000
+    TxInterrupt -> nvic@90
+    RxInterrupt -> nvic@91
 
-// ---- Ethernet ----
-ethernet: Network.CadenceGEM @ sysbus 0x5000C000
+usic1ch1: UART.XMC4XXX_UART @ sysbus 0x48020200
+    TxInterrupt -> nvic@92
+    RxInterrupt -> nvic@93
+
+usic2ch0: UART.XMC4XXX_UART @ sysbus 0x48024000
+    TxInterrupt -> nvic@96
+    RxInterrupt -> nvic@97
+
+usic2ch1: UART.XMC4XXX_UART @ sysbus 0x48024200
+    TxInterrupt -> nvic@98
+    RxInterrupt -> nvic@99
+
+ethernet: Network.SynopsysEthernetMAC @ sysbus 0x5000C000
     IRQ -> nvic@108
-
-phy: Network.EthernetPhysicalLayer @ ethernet 0
-    Id1: 0x0007
-    Id2: 0xC0F1
-    AutoNegotiationAdvertisement: 0x00A1
-    AutoNegotiationLinkPartnerBasePageAbility: 0x0001
 
 sysbus:
     init:
-        Tag <0x40004000 0x100> "SCU_CLK"
-        Tag <0x40004400 0x100> "SCU_OSC"
-        Tag <0x40004800 0x100> "SCU_PLL"
-        Tag <0x40004C00 0x100> "SCU_GENERAL"
-        Tag <0x40010000 0x4000> "CCU40 — Capture/Compare Unit 4"
-        Tag <0x40014000 0x4000> "CCU41"
-        Tag <0x40040000 0x4000> "CCU80 — Capture/Compare Unit 8"
-        Tag <0x40044000 0x4000> "CCU81"
-        Tag <0x40000000 0x100> "VADC — Versatile ADC"
-        Tag <0x40008000 0x200> "DAC"
-        Tag <0x50014000 0x400> "CAN Node 0"
-        Tag <0x50014200 0x200> "CAN Node 1"
-        Tag <0x50014400 0x200> "CAN Node 2"
-        Tag <0x48028000 0x4000> "EtherCAT"
-        Tag <0x48000000 0x4000> "DMA0 — GPDMA0"
-        Tag <0x48004000 0x4000> "DMA1 — GPDMA1"
-        Tag <0x48028000 0x4000> "SDMMC"
-        Tag <0x50008000 0x4000> "USB0"
+        Tag <0x50004200 0x4> "SCU POWER PWRSTAT" 0x1
+        Tag <0x50004418 0x4> "SCU RESET PRSTAT1" 0x0
+        Tag <0x50004710 0x4> "SCU PLL PLLSTAT" 0xFFFFFFBE
+        Tag <0x50004714 0x4> "SCU PLL CON0"
+        Tag <0x48028000 0x900> "PORT0-PORT15"
+        Tag <0x4000C000 0xC000> "CCU40-CCU42"
+        Tag <0x40020000 0x8000> "CCU80, CCU81"
+        Tag <0x40004000 0x4000> "VADC"
+        Tag <0x48018000 0x1000> "DAC"
+        Tag <0x48014000 0x4000> "CAN"
+        Tag <0x50014000 0x4000> "GPDMA0"
+        Tag <0x50040000 0x40000> "USB0"
+        Tag <0x58000000 0x4000> "flash configuration"

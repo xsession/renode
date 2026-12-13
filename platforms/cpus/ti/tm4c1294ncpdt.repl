@@ -1,10 +1,7 @@
-// TI TM4C1294NCPDT — Cortex-M4F, 120 MHz, 1 MB Flash, 256 KB SRAM
-// Reference: SPMS433, TM4C1294NCPDT Data Sheet
-// Connected LaunchPad MCU with Ethernet MAC+PHY
-//
-// Memory map:
-//   0x00000000  Flash (1 MB)
-//   0x20000000  SRAM (256 KB)
+// Texas Instruments TM4C1294NCPDT: Cortex-M4F at 120 MHz, 1 MB flash, 256 KB RAM (EK-TM4C1294XL LaunchPad)
+// Reference: SPMS433. The peripherals the Stellaris LM3S parts already had use their models.
+// Not modelled: Ethernet, general purpose timers, PWM, QEI, ADC, comparators, uDMA, USB, EEPROM, I2C4-I2C9, flash programming; the ports P and Q have one interrupt for each pin, only the first is connected.
+// The system control block answers "ready" (PLL, peripheral ready registers); everything else there reads back.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
@@ -21,49 +18,146 @@ flash: Memory.MappedMemory @ sysbus 0x00000000
 sram: Memory.MappedMemory @ sysbus 0x20000000
     size: 0x40000
 
-uart0: UART.PL011 @ sysbus <0x4000C000, +0x1000>
-    -> nvic@5
+bitbandSram: Miscellaneous.BitBanding @ sysbus <0x22000000, +0x2000000>
+    peripheralBase: 0x20000000
 
-uart1: UART.PL011 @ sysbus <0x4000D000, +0x1000>
-    -> nvic@6
+bitbandPeripherals: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
+    peripheralBase: 0x40000000
 
-uart2: UART.PL011 @ sysbus <0x4000E000, +0x1000>
-    -> nvic@33
+sysctl: Python.PythonPeripheral @ sysbus 0x400FE000
+    size: 0x1000
+    initable: true
+    script: '''
+if request.IsInit:
+    regs = {}
+elif request.IsWrite:
+    regs[request.Offset] = request.Value
+elif 0xA00 <= request.Offset < 0xB00:
+    request.Value = 0xFFFFFFFF
+elif request.Offset == 0x50:
+    request.Value = 0x140
+elif request.Offset == 0x168:
+    request.Value = 0x1
+else:
+    request.Value = regs.get(request.Offset, 0)
+'''
 
-uart3: UART.PL011 @ sysbus <0x4000F000, +0x1000>
-    -> nvic@59
+gpioPortA: GPIOPort.Stellaris_GPIO @ sysbus 0x40058000
+    IRQ -> nvic@0
 
-uart4: UART.PL011 @ sysbus <0x40010000, +0x1000>
-    -> nvic@60
+gpioPortB: GPIOPort.Stellaris_GPIO @ sysbus 0x40059000
+    IRQ -> nvic@1
 
-uart5: UART.PL011 @ sysbus <0x40011000, +0x1000>
-    -> nvic@61
+gpioPortC: GPIOPort.Stellaris_GPIO @ sysbus 0x4005A000
+    committedPins: 0x0F
+    IRQ -> nvic@2
 
-uart6: UART.PL011 @ sysbus <0x40012000, +0x1000>
-    -> nvic@62
+gpioPortD: GPIOPort.Stellaris_GPIO @ sysbus 0x4005B000
+    committedPins: 0x80
+    IRQ -> nvic@3
 
-uart7: UART.PL011 @ sysbus <0x40013000, +0x1000>
-    -> nvic@63
+gpioPortE: GPIOPort.Stellaris_GPIO @ sysbus 0x4005C000
+    committedPins: 0x80
+    IRQ -> nvic@4
 
-ssi0: SPI.Kinetis_SPI @ sysbus 0x40008000
-    -> nvic@7
+gpioPortF: GPIOPort.Stellaris_GPIO @ sysbus 0x4005D000
+    IRQ -> nvic@30
 
-ssi1: SPI.Kinetis_SPI @ sysbus 0x40009000
-    -> nvic@34
+gpioPortG: GPIOPort.Stellaris_GPIO @ sysbus 0x4005E000
+    IRQ -> nvic@31
 
-ssi2: SPI.Kinetis_SPI @ sysbus 0x4000A000
-    -> nvic@57
+gpioPortH: GPIOPort.Stellaris_GPIO @ sysbus 0x4005F000
+    IRQ -> nvic@32
 
-ssi3: SPI.Kinetis_SPI @ sysbus 0x4000B000
-    -> nvic@58
+gpioPortJ: GPIOPort.Stellaris_GPIO @ sysbus 0x40060000
+    IRQ -> nvic@51
 
-i2c0: I2C.STM32F1_I2C @ sysbus 0x40020000
-    EventInterrupt -> nvic@8
-    ErrorInterrupt -> nvic@8
+gpioPortK: GPIOPort.Stellaris_GPIO @ sysbus 0x40061000
+    IRQ -> nvic@52
 
-i2c1: I2C.STM32F1_I2C @ sysbus 0x40021000
-    EventInterrupt -> nvic@37
-    ErrorInterrupt -> nvic@37
+gpioPortL: GPIOPort.Stellaris_GPIO @ sysbus 0x40062000
+    IRQ -> nvic@53
 
-ethernet: Network.SynopsysEthernetMAC @ sysbus 0x400EC000
-    -> nvic@40
+gpioPortM: GPIOPort.Stellaris_GPIO @ sysbus 0x40063000
+    IRQ -> nvic@72
+
+gpioPortN: GPIOPort.Stellaris_GPIO @ sysbus 0x40064000
+    IRQ -> nvic@73
+
+gpioPortP: GPIOPort.Stellaris_GPIO @ sysbus 0x40065000
+    IRQ -> nvic@76
+
+gpioPortQ: GPIOPort.Stellaris_GPIO @ sysbus 0x40066000
+    IRQ -> nvic@84
+
+uart0: UART.PL011 @ sysbus 0x4000C000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@5
+
+uart1: UART.PL011 @ sysbus 0x4000D000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@6
+
+uart2: UART.PL011 @ sysbus 0x4000E000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@33
+
+uart3: UART.PL011 @ sysbus 0x4000F000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@56
+
+uart4: UART.PL011 @ sysbus 0x40010000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@57
+
+uart5: UART.PL011 @ sysbus 0x40011000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@58
+
+uart6: UART.PL011 @ sysbus 0x40012000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@59
+
+uart7: UART.PL011 @ sysbus 0x40013000
+    fifoSize: 16
+    frequency: 120000000
+    IRQ -> nvic@60
+
+ssi0: SPI.Stellaris_SSI @ sysbus 0x40008000
+    IRQ -> nvic@7
+
+ssi1: SPI.Stellaris_SSI @ sysbus 0x40009000
+    IRQ -> nvic@34
+
+ssi2: SPI.Stellaris_SSI @ sysbus 0x4000A000
+    IRQ -> nvic@54
+
+ssi3: SPI.Stellaris_SSI @ sysbus 0x4000B000
+    IRQ -> nvic@55
+
+i2c0: I2C.Stellaris_I2C @ sysbus 0x40020000
+    IRQ -> nvic@8
+
+i2c1: I2C.Stellaris_I2C @ sysbus 0x40021000
+    IRQ -> nvic@37
+
+i2c2: I2C.Stellaris_I2C @ sysbus 0x40022000
+    IRQ -> nvic@61
+
+i2c3: I2C.Stellaris_I2C @ sysbus 0x40023000
+    IRQ -> nvic@62
+
+can0: CAN.Stellaris_CAN @ sysbus 0x40040000
+    clock: 120000000
+    IRQ -> nvic@38
+
+can1: CAN.Stellaris_CAN @ sysbus 0x40041000
+    clock: 120000000
+    IRQ -> nvic@39

@@ -1,48 +1,141 @@
-// NXP Kinetis KL25Z128 (MKL25Z128VLK4) — Cortex-M0+, 48 MHz
-// 128 KB Flash, 16 KB SRAM
-// Reference: KL25 Sub-Family Reference Manual (KL25P80M48SF0RM)
-// FRDM-KL25Z freedom board MCU
-//
-// Memory map:
-//   0x00000000  Flash (128 KB)
-//   0x1FFFF000  SRAM_L (4 KB, lower)
-//   0x20000000  SRAM_U (12 KB, upper)
-//   0x40000000  Peripheral bridge (AIPS-Lite)
+// NXP MKL25Z128 (Kinetis KL25): Cortex-M0+ at 48 MHz, 128 KB flash, 16 KB RAM (FRDM-KL25Z).
+// Same peripherals as the KL05 platform, with ports A-E, a second SPI, I2C and TPM. Reference: KL25P80M48SF0RM.
+// Not modelled: UART1 and UART2 (an older UART than UART0; interrupts 13 and 14), USB, TSI.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m0+"
     nvic: nvic
 
 nvic: IRQControllers.NVIC @ sysbus 0xE000E000
-    systickFrequency: 48000000
+    priorityMask: 0xC0
+    systickFrequency: 20971520
     IRQ -> cpu@0
 
 flash: Memory.MappedMemory @ sysbus 0x00000000
     size: 0x20000
 
-sram_l: Memory.MappedMemory @ sysbus 0x1FFFF000
+sram: Memory.MappedMemory @ sysbus 0x1FFFF000
+    size: 0x4000
+
+mcg: Miscellaneous.KinetisL_MCG @ sysbus 0x40064000
+    externalReferenceFrequency: 8000000
+
+sim: Miscellaneous.KinetisL_SIM @ sysbus 0x40047000
+    mcg: mcg
+    systick: nvic
+    deviceId: 0x25152486
+
+ftfa: MTD.KinetisL_FTFA @ sysbus 0x40020000
+    flash: flash
+    IRQ -> nvic@5
+
+smc: Miscellaneous.KinetisL_SMC @ sysbus 0x4007E000
+
+pmc: Miscellaneous.KinetisL_PMC @ sysbus 0x4007D000
+
+rcm: Miscellaneous.KinetisL_RCM @ sysbus 0x4007F000
+
+llwu: Miscellaneous.KinetisL_LLWU @ sysbus 0x4007C000
+    smc: smc
+    IRQ -> nvic@7
+
+porta: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x40049000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF000; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF000; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@30
+
+portb: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004A000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF040; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF040; size: 0x40; region: "gpio" }
+    }
+
+portc: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004B000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF080; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF080; size: 0x40; region: "gpio" }
+    }
+
+portd: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004C000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF0C0; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF0C0; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@31
+
+porte: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004D000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF100; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF100; size: 0x40; region: "gpio" }
+    }
+
+uart0: UART.KinetisL_UART0 @ sysbus 0x4006A000
+    sim: sim
+    IRQ -> nvic@12
+
+spi0: SPI.KinetisL_SPI @ sysbus 0x40076000
+    IRQ -> nvic@10
+
+spi1: SPI.KinetisL_SPI @ sysbus 0x40077000
+    IRQ -> nvic@11
+
+i2c0: I2C.KinetisL_I2C @ sysbus 0x40066000
+    IRQ -> nvic@8
+
+i2c1: I2C.KinetisL_I2C @ sysbus 0x40067000
+    IRQ -> nvic@9
+
+tpm0: Timers.KinetisL_TPM @ sysbus 0x40038000
+    sim: sim
+    numberOfChannels: 6
+    IRQ -> nvic@17
+
+tpm1: Timers.KinetisL_TPM @ sysbus 0x40039000
+    sim: sim
+    numberOfChannels: 2
+    IRQ -> nvic@18
+
+tpm2: Timers.KinetisL_TPM @ sysbus 0x4003A000
+    sim: sim
+    numberOfChannels: 2
+    IRQ -> nvic@19
+
+pit: Timers.KinetisL_PIT @ sysbus 0x40037000
+    sim: sim
+    IRQ -> nvic@22
+
+lptmr0: Timers.KinetisL_LPTMR @ sysbus 0x40040000
+    mcg: mcg
+    sim: sim
+    IRQ -> nvic@28 | llwu@8
+
+rtc: Timers.KinetisL_RTC @ sysbus 0x4003D000
+    IRQ -> nvic@20 | llwu@13
+    SecondsIRQ -> nvic@21 | llwu@15
+
+dac0: Analog.KinetisL_DAC @ sysbus 0x4003F000
+    referenceVoltage: 3.3
+    IRQ -> nvic@25
+
+adc0: Analog.KinetisL_ADC @ sysbus 0x4003B000
+    referenceVoltage: 3.3
+    dac: dac0
+    IRQ -> nvic@15
+
+cmp0: Analog.KinetisL_CMP @ sysbus 0x40073000
+    dac: dac0
+    IRQ -> nvic@16 | llwu@9
+
+dma: DMA.KinetisL_DMA @ sysbus 0x40008000
+    [0-3] -> nvic@[0-3]
+
+dmamux: DMA.KinetisL_DMAMUX @ sysbus 0x40021000
+    dma: dma
+
+osc0: Memory.MappedMemory @ sysbus 0x40065000
     size: 0x1000
 
-sram_u: Memory.MappedMemory @ sysbus 0x20000000
-    size: 0x3000
-
-uart0: UART.Kinetis_UART @ sysbus 0x4006A000
-    -> nvic@12
-
-uart1: UART.Kinetis_UART @ sysbus 0x4006B000
-    -> nvic@13
-
-uart2: UART.Kinetis_UART @ sysbus 0x4006C000
-    -> nvic@14
-
-spi0: SPI.Kinetis_SPI @ sysbus 0x40076000
-    -> nvic@10
-
-spi1: SPI.Kinetis_SPI @ sysbus 0x40077000
-    -> nvic@11
-
-i2c0: I2C.Kinetis_I2C @ sysbus 0x40066000
-    -> nvic@8
-
-i2c1: I2C.Kinetis_I2C @ sysbus 0x40067000
-    -> nvic@9
+mcm: Memory.MappedMemory @ sysbus 0xF0003000
+    size: 0x1000

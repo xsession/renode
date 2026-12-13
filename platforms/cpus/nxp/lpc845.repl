@@ -1,16 +1,15 @@
-// NXP LPC845 — Cortex-M0+, 30 MHz, 64 KB Flash, 16 KB SRAM
-// Reference: UM11029, LPC84x User Manual
-// Low-cost with capacitive touch, I2C-bus, DAC
-//
-// Memory map:
-//   0x00000000  Flash (64 KB)
-//   0x10000000  SRAM (16 KB)
+// NXP LPC845: Cortex-M0+ at 30 MHz, 64 KB flash, 16 KB RAM. Reference: UM11029.
+// The LPC8xx models of the LPC812 platform at the LPC845's addresses. Interrupts 30 and 31 are shared by USART3/PININT6
+// and USART4/PININT7.
+// Not modelled: switch matrix and GPIO of the LPC84x (its GPIO has two ports), ADC, DAC, capacitive touch, DMA.
+// Its system controller differs from the LPC812's in the clock selection registers: they read back what was written.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m0+"
     nvic: nvic
 
 nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
     systickFrequency: 30000000
     IRQ -> cpu@0
 
@@ -20,35 +19,62 @@ flash: Memory.MappedMemory @ sysbus 0x00000000
 sram: Memory.MappedMemory @ sysbus 0x10000000
     size: 0x4000
 
-usart0: UART.LPC_UART @ sysbus <0x40064000, +0x1000>
-    -> nvic@8
+syscon: Memory.MappedMemory @ sysbus 0x40048000
+    size: 0x1000
 
-usart1: UART.LPC_UART @ sysbus <0x40068000, +0x1000>
-    -> nvic@9
+usart0: UART.LPC8xx_USART @ sysbus 0x40064000
+    IRQ -> nvic@3
 
-usart2: UART.LPC_UART @ sysbus <0x4006C000, +0x1000>
-    -> nvic@10
+usart1: UART.LPC8xx_USART @ sysbus 0x40068000
+    IRQ -> nvic@4
 
-usart3: UART.LPC_UART @ sysbus <0x40070000, +0x1000>
-    -> nvic@11
+usart2: UART.LPC8xx_USART @ sysbus 0x4006C000
+    IRQ -> nvic@5
 
-usart4: UART.LPC_UART @ sysbus <0x40074000, +0x1000>
-    -> nvic@12
+usart3: UART.LPC8xx_USART @ sysbus 0x40070000
+    IRQ -> nvic@30
 
-spi0: SPI.LPC_SPI @ sysbus 0x40058000
-    -> nvic@0
+usart4: UART.LPC8xx_USART @ sysbus 0x40074000
+    IRQ -> nvic@31
 
-spi1: SPI.LPC_SPI @ sysbus 0x4005C000
-    -> nvic@1
+spi0: SPI.LPC8xx_SPI @ sysbus 0x40058000
+    IRQ -> nvic@0
 
-i2c0: I2C.LPC_I2C @ sysbus 0x40050000
-    -> nvic@4
+spi1: SPI.LPC8xx_SPI @ sysbus 0x4005C000
+    IRQ -> nvic@1
 
-i2c1: I2C.LPC_I2C @ sysbus 0x40054000
-    -> nvic@7
+i2c0: I2C.LPC8xx_I2C @ sysbus 0x40050000
+    IRQ -> nvic@8
 
-i2c2: I2C.LPC_I2C @ sysbus 0x40030000
-    -> nvic@21
+i2c1: I2C.LPC8xx_I2C @ sysbus 0x40054000
+    IRQ -> nvic@7
 
-i2c3: I2C.LPC_I2C @ sysbus 0x40034000
-    -> nvic@22
+i2c2: I2C.LPC8xx_I2C @ sysbus 0x40030000
+    IRQ -> nvic@21
+
+i2c3: I2C.LPC8xx_I2C @ sysbus 0x40034000
+    IRQ -> nvic@22
+
+mrt: Timers.LPC8xx_MRT @ sysbus 0x40004000
+    frequency: 30000000
+    IRQ -> nvic@10
+
+wkt: Miscellaneous.LPC8xx_WKT @ sysbus 0x40008000
+    IRQ -> nvic@15
+
+ctimer0: Timers.LPC_CTimer @ sysbus 0x40038000
+    frequency: 30000000
+    IRQ -> nvic@23
+
+crc: Miscellaneous.LPC8xx_CRC @ sysbus 0x50000000
+
+swm: Memory.MappedMemory @ sysbus 0x4000C000
+    size: 0x1000
+
+iocon: Memory.MappedMemory @ sysbus 0x40044000
+    size: 0x1000
+
+// the PLL is locked
+syscon:
+    init:
+        WriteDoubleWord 0x0C 0x1

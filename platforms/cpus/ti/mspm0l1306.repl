@@ -1,67 +1,162 @@
-// MSPM0L1306 platform description
-// Texas Instruments MSPM0L1306 — Cortex-M0+ @ 32 MHz
-// 64 KB Flash, 4 KB SRAM, 12-bit ADC, low-power
-// MSPM0L series — entry-level / value-line M0+
-// Reference: SLAU869, MSPM0 L-Series Technical Reference Manual
+// Texas Instruments MSPM0L1306: Cortex-M0+ at 32 MHz, 64 KB flash, 4 KB RAM (LP-MSPM0L1306 LaunchPad).
+// References: SLASEX0 (data sheet), SLAU847 (MSPM0 L-series technical reference manual), mspm0l130x.h of the MSPM0 SDK.
+// The models are those of the MSPM0G3507; the L series lacks its high-frequency oscillator and PLL (SYSCTL still offers them).
+// NVIC 0 = INT_GROUP0 (WWDT0 0, DEBUGSS 2, FLASHCTL 3, WUC 4-5, SYSCTL 6), 1 = INT_GROUP1 (GPIOA 0, COMP0 2).
+// Pins: iomux GPIO 0-31 = PA0-PA31.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m0+"
     nvic: nvic
-    init:
-        PerformanceInMips 32
 
 nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
     systickFrequency: 32000000
-    -> cpu@0
+    IRQ -> cpu@0
 
-// ---- Memory ----
 flash: Memory.MappedMemory @ sysbus 0x00000000
-    size: 0x10000           // 64 KB
+    size: 0x10000
+    ResetByte: 0xFF
 
 sram: Memory.MappedMemory @ sysbus 0x20000000
-    size: 0x1000            // 4 KB
+    size: 0x1000
 
-// ---- UART (2 instances) ----
-uart0: UART.PL011 @ sysbus 0x40108000
-    -> nvic@15
+nonmain: Memory.MappedMemory @ sysbus 0x41C00000
+    size: 0x400
+    ResetByte: 0xFF
 
-uart1: UART.PL011 @ sysbus 0x40100000
-    -> nvic@16
+factory: MSPM0.MSPM0_FactoryRegion @ sysbus 0x41C40000
+    partNumber: 0xBB82
+    flashKB: 64
+    sramKB: 4
 
-// ---- SPI (1 instance) ----
-spi0: SPI.STM32SPI @ sysbus 0x40468000
-    IRQ -> nvic@1
+cpuss: MSPM0.MSPM0_CPUSS @ sysbus 0x40400000
+    GROUP0 -> nvic@0
+    GROUP1 -> nvic@1
 
-// ---- I2C (2 instances) ----
-i2c0: I2C.STM32F7_I2C @ sysbus 0x400F0000
-    EventInterrupt -> nvic@0
+sysctl: MSPM0.MSPM0_SYSCTL @ sysbus 0x400AF000
+    family: "g"
+    cpu: cpu
+    nmi: nvic
+    IRQ -> cpuss@6
 
-i2c1: I2C.STM32F7_I2C @ sysbus 0x400F2000
-    EventInterrupt -> nvic@3
+flashctl: MSPM0.MSPM0_FLASHCTL @ sysbus 0x400CD000
+    flash: flash
+    nonmain: nonmain
+    sysctl: sysctl
+    IRQ -> cpuss@3
 
-// ---- Timers ----
-timer0: Timers.STM32_Timer @ sysbus 0x40860000
-    frequency: 32000000
-    initialLimit: 0xFFFF
-    -> nvic@4
+flashUncorrected: MSPM0.MSPM0_FlashWindow @ sysbus 0x00400000
+    flashctl: flashctl
+    kind: "uncorrected"
+    size: 0x10000
 
-timer1: Timers.STM32_Timer @ sysbus 0x40862000
-    frequency: 32000000
-    initialLimit: 0xFFFF
-    -> nvic@5
+wuc: MSPM0.MSPM0_Simple @ sysbus 0x40424000
+    SUB0 -> cpuss@4
+    SUB1 -> cpuss@5
 
-// ---- GPIO ----
-gpioA: GPIOPort.STM32_GPIOPort @ sysbus <0x400A0000, +0x100>
-    numberOfAFs: 16
-    [0-31] -> nvic@8
+debugss: MSPM0.MSPM0_Simple @ sysbus 0x400C7000
+    IRQ -> cpuss@2
 
-sysbus:
-    init:
-        Tag <0x40420000 0x2000> "SYSCTL"
-        Tag <0x40440000 0x2000> "COMP0"
-        Tag <0x40500000 0x4000> "ADC0"
-        Tag <0x40504000 0x1000> "DAC0"
-        Tag <0x40800000 0x2000> "DMA"
-        Tag <0x40080000 0x2000> "WWDT0"
-        Tag <0x400C0000 0x2000> "CRC"
-        Tag <0x40880000 0x2000> "RTC"
+iomux: MSPM0.MSPM0_IOMUX @ sysbus 0x40428000
+    device: "mspm0l130x"
+
+gpioa: MSPM0.MSPM0_GPIO @ sysbus 0x400A0000
+    name: "GPIOA"
+    IRQ -> cpuss@8
+
+uart0: MSPM0.MSPM0_UART @ sysbus 0x40108000
+    Name: "UART0"
+    powerDomain: 0
+    DmaTriggerRx: 10
+    DmaTriggerTx: 11
+    EVENT1 -> dma@10
+    EVENT2 -> dma@11
+    IRQ -> nvic@15
+
+uart1: MSPM0.MSPM0_UART @ sysbus 0x40100000
+    Name: "UART1"
+    powerDomain: 0
+    DmaTriggerRx: 12
+    DmaTriggerTx: 13
+    EVENT1 -> dma@12
+    EVENT2 -> dma@13
+    IRQ -> nvic@13
+
+timg0: MSPM0.MSPM0_Timer @ sysbus 0x40084000
+    Name: "TIMG0"
+    powerDomain: 0
+    IRQ -> nvic@16
+
+timg1: MSPM0.MSPM0_Timer @ sysbus 0x40086000
+    Name: "TIMG1"
+    powerDomain: 0
+    IRQ -> nvic@2
+
+timg2: MSPM0.MSPM0_Timer @ sysbus 0x40088000
+    Name: "TIMG2"
+    powerDomain: 0
+    IRQ -> nvic@18
+
+timg4: MSPM0.MSPM0_Timer @ sysbus 0x4008C000
+    Name: "TIMG4"
+    powerDomain: 0
+    shadowLoad: true
+    shadowCompare: true
+    IRQ -> nvic@20
+
+spi0: MSPM0.MSPM0_SPI @ sysbus 0x40468000
+    Name: "SPI0"
+    DmaTriggerRx: 8
+    DmaTriggerTx: 9
+    EVENT1 -> dma@8
+    EVENT2 -> dma@9
+    IRQ -> nvic@9
+
+i2c0: MSPM0.MSPM0_I2C @ sysbus 0x400F0000
+    Name: "I2C0"
+    DmaTriggerRx: 5
+    DmaTriggerTx: 4
+    EVENT1 -> dma@5
+    EVENT2 -> dma@4
+    IRQ -> nvic@24
+
+i2c1: MSPM0.MSPM0_I2C @ sysbus 0x400F2000
+    Name: "I2C1"
+    DmaTriggerRx: 7
+    DmaTriggerTx: 6
+    EVENT1 -> dma@7
+    EVENT2 -> dma@6
+    IRQ -> nvic@25
+
+crc: MSPM0.MSPM0_CRC @ sysbus 0x40440000
+
+wwdt0: MSPM0.MSPM0_WWDT @ sysbus 0x40080000
+    instance: 0
+    IRQ -> cpuss@0
+
+vref: MSPM0.MSPM0_VREF @ sysbus 0x40030000
+
+comp0: MSPM0.MSPM0_COMP @ sysbus 0x40008000
+    Name: "COMP0"
+    instance: 0
+    IRQ -> cpuss@10
+
+dma: MSPM0.MSPM0_DMA @ sysbus 0x4042A000
+    channels: 3
+    IRQ -> nvic@31
+
+adc0: MSPM0.MSPM0_ADC @ sysbus 0x40004000
+    memories: 4
+    internalChannels: "11:TEMP,12:OPA0,13:OPA1,14:GPAMP,15:SUPPLY"
+    DmaTriggerTx: 3
+    IRQ -> nvic@4
+    EVENT2 -> dma@3
+
+adc0svt: MSPM0.MSPM0_ADCResults @ sysbus 0x4055A000
+    adc: adc0
+
+opa0: MSPM0.MSPM0_OPA @ sysbus 0x40020000
+    instance: 0
+
+opa1: MSPM0.MSPM0_OPA @ sysbus 0x40022000
+    instance: 1

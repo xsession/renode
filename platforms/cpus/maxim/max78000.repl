@@ -1,6 +1,7 @@
-// Analog Devices MAX78000 — Cortex-M4F + RISC-V, 100 MHz, 512 KB Flash, 128 KB SRAM
-// Ultra-low-power AI accelerator MCU — CNN engine for edge inference
-// Reference: MAX78000 User Guide (UG7370)
+// Analog Devices (Maxim) MAX78000: Cortex-M4F at 100 MHz, 512 KB flash, 128 KB RAM, neural network accelerator.
+// Addresses and interrupts: max78000.h of the MSDK. The models are those of the MAX32655 (UART) and MAX32650 (the rest), whose
+// blocks the chip shares; the timers of the MAX78000 have more modes, so only simple use of TMR0-TMR3 works.
+// Not modelled: the RISC-V core, the accelerator (its memory is there), UART3 and the other low-power blocks, flash programming.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
@@ -9,62 +10,82 @@ cpu: CPU.CortexM @ sysbus
 nvic: IRQControllers.NVIC @ sysbus 0xE000E000
     priorityMask: 0xE0
     systickFrequency: 100000000
-    -> cpu@0
+    IRQ -> cpu@0
 
-// ---- Memory ----
 flash: Memory.MappedMemory @ sysbus 0x10000000
-    size: 0x80000           // 512 KB
+    size: 0x80000
 
-sram: Memory.MappedMemory @ sysbus 0x20000000
-    size: 0x20000           // 128 KB
-
-// CNN accelerator weight memory
-cnnWeights: Memory.MappedMemory @ sysbus 0x50000000
-    size: 0x80000           // 512 KB
-
-// CNN data SRAM
-cnnData: Memory.MappedMemory @ sysbus 0x50400000
-    size: 0x40000           // 256 KB
-
-// Info block (ROM)
-infoblock: Memory.MappedMemory @ sysbus 0x10800000
+info: Memory.MappedMemory @ sysbus 0x10800000
     size: 0x4000
 
-// ---- UART ----
-uart0: UART.PL011 @ sysbus 0x40042000
-    -> nvic@14
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x20000
 
-uart1: UART.PL011 @ sysbus 0x40043000
-    -> nvic@15
+gcr: Miscellaneous.MAX32650_GCR @ sysbus 0x40000000
+    nvic: nvic
 
-uart2: UART.PL011 @ sysbus 0x40044000
-    -> nvic@34
+wdt0: Timers.MAX32650_WDT @ sysbus 0x40003000
+    gcr: gcr
+    IRQ -> nvic@1
 
-// ---- SPI ----
-spi0: SPI.STM32SPI @ sysbus 0x40046000
+timer0: Timers.MAX32650_Timer @ sysbus 0x40010000
+    gcr: gcr
+    IRQ -> nvic@5
+
+timer1: Timers.MAX32650_Timer @ sysbus 0x40011000
+    gcr: gcr
+    IRQ -> nvic@6
+
+timer2: Timers.MAX32650_Timer @ sysbus 0x40012000
+    gcr: gcr
+    IRQ -> nvic@7
+
+timer3: Timers.MAX32650_Timer @ sysbus 0x40013000
+    gcr: gcr
+    IRQ -> nvic@8
+
+i2c0: I2C.MAX32650_I2C @ sysbus 0x4001D000
+    IRQ -> nvic@13
+
+i2c1: I2C.MAX32650_I2C @ sysbus 0x4001E000
+    IRQ -> nvic@36
+
+i2c2: I2C.MAX32650_I2C @ sysbus 0x4001F000
+    IRQ -> nvic@62
+
+uart0: UART.MAX32655_UART @ sysbus 0x40042000
+    IRQ -> nvic@14
+
+uart1: UART.MAX32655_UART @ sysbus 0x40043000
+    IRQ -> nvic@15
+
+uart2: UART.MAX32655_UART @ sysbus 0x40044000
+    IRQ -> nvic@34
+
+spi0: SPI.MAX32650_SPI @ sysbus 0x400BE000
+    numberOfSlaves: 4
+    IRQ -> nvic@56
+
+spi1: SPI.MAX32650_SPI @ sysbus 0x40046000
+    numberOfSlaves: 4
     IRQ -> nvic@16
 
-spi1: SPI.STM32SPI @ sysbus 0x40047000
-    IRQ -> nvic@17
+gpio0: GPIOPort.MAX32650_GPIO @ sysbus 0x40008000
+    numberOfPins: 32
+    IRQ -> nvic@24
 
-// ---- I2C ----
-i2c0: I2C.STM32F7_I2C @ sysbus 0x4001D000
-    EventInterrupt -> nvic@13
-
-i2c1: I2C.STM32F7_I2C @ sysbus 0x4001E000
-    EventInterrupt -> nvic@36
+gpio1: GPIOPort.MAX32650_GPIO @ sysbus 0x40009000
+    numberOfPins: 32
+    IRQ -> nvic@25
 
 sysbus:
     init:
-        Tag <0x40000000 0x400> "GCR — Global Control"
-        Tag <0x40000400 0x400> "SIR — System Init"
-        Tag <0x40004000 0x1000> "WDT0"
-        Tag <0x40006000 0x3000> "TMR0-TMR3"
-        Tag <0x40010000 0x1000> "DMA"
-        Tag <0x40020000 0x8000> "GPIO0-GPIO3"
-        Tag <0x40080000 0x1000> "RTC"
-        Tag <0x40090000 0x1000> "PWRSEQ"
-        Tag <0x40100000 0x40000> "CNN — Convolutional Neural Network"
-        Tag <0x400B0000 0x1000> "CameraIF — Parallel Camera"
-        Tag <0x400C0000 0x1000> "I2S"
-        Tag <0x400F0000 0x1000> "USB"
+        Tag <0x40000400 0x400> "SIR"
+        Tag <0x40006000 0x400> "RTC"
+        Tag <0x40028000 0x1000> "DMA"
+        Tag <0x40029000 0x400> "FLC"
+        Tag <0x4002A100 0x4> "ICC0 CTRL" 0xFFFFFFFF
+        Tag <0x4004D000 0x1000> "TRNG"
+        Tag <0x40080400 0x400> "GPIO2"
+        Tag <0x40080600 0x200> "GPIO3"
+        Tag <0x40080800 0x2000> "low-power WDT1, TMR4, TMR5, UART3"

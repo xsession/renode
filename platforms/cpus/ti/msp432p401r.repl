@@ -1,13 +1,7 @@
-// TI MSP432P401R — Cortex-M4F, 48 MHz, 256 KB Flash, 64 KB SRAM
-// Reference: SLAU356, MSP432P401R Technical Reference Manual
-// Low-power MCU with 14-bit ADC
-//
-// Memory map:
-//   0x00000000  Flash (256 KB)
-//   0x00200000  Info Flash (16 KB)
-//   0x01000000  SRAM (64 KB)
-//   0x20000000  SRAM alias (bitband)
-//   0x40000000  Peripherals
+// Texas Instruments MSP432P401R: Cortex-M4F at 48 MHz, 256 KB flash, 64 KB RAM (MSP-EXP432P401R LaunchPad).
+// Reference: SLAS826, SLAU356. The eUSCI_A modules are those of the MSP430FRxx, 16 bits wide.
+// MSP432 DriverLib calls functions in the ROM at 0x02000000: link it into the program (no ROM_ or MAP_ calls), or load its image.
+// Not modelled: digital I/O (0x40004C00), SPI and I2C modes of the eUSCI, Timer_A, Timer32, ADC14, DMA, clock system.
 
 cpu: CPU.CortexM @ sysbus
     cpuType: "cortex-m4f"
@@ -15,7 +9,7 @@ cpu: CPU.CortexM @ sysbus
 
 nvic: IRQControllers.NVIC @ sysbus 0xE000E000
     priorityMask: 0xE0
-    systickFrequency: 48000000
+    systickFrequency: 3000000
     IRQ -> cpu@0
 
 flash: Memory.MappedMemory @ sysbus 0x00000000
@@ -27,26 +21,35 @@ info_flash: Memory.MappedMemory @ sysbus 0x00200000
 sram: Memory.MappedMemory @ sysbus 0x20000000
     size: 0x10000
 
-usart_a0: UART.PL011 @ sysbus <0x40001000, +0x100>
-    -> nvic@16
+rom: Memory.MappedMemory @ sysbus 0x02000000
+    size: 0x8000
 
-usart_a1: UART.PL011 @ sysbus <0x40001400, +0x100>
-    -> nvic@17
+bitbandSram: Miscellaneous.BitBanding @ sysbus <0x22000000, +0x2000000>
+    peripheralBase: 0x20000000
 
-usart_a2: UART.PL011 @ sysbus <0x40001800, +0x100>
-    -> nvic@18
+bitbandPeripherals: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
+    peripheralBase: 0x40000000
 
-usart_a3: UART.PL011 @ sysbus <0x40001C00, +0x100>
-    -> nvic@19
+usart_a0: UART.MSP430_eUSCI @ sysbus 0x40001000
+    IRQ -> nvic@16
 
-spi_b0: SPI.Kinetis_SPI @ sysbus 0x40002000
-    -> nvic@20
+usart_a1: UART.MSP430_eUSCI @ sysbus 0x40001400
+    IRQ -> nvic@17
 
-spi_b1: SPI.Kinetis_SPI @ sysbus 0x40002400
-    -> nvic@21
+usart_a2: UART.MSP430_eUSCI @ sysbus 0x40001800
+    IRQ -> nvic@18
 
-spi_b2: SPI.Kinetis_SPI @ sysbus 0x40002800
-    -> nvic@22
+usart_a3: UART.MSP430_eUSCI @ sysbus 0x40001C00
+    IRQ -> nvic@19
 
-spi_b3: SPI.Kinetis_SPI @ sysbus 0x40002C00
-    -> nvic@23
+sysbus:
+    init:
+        Tag <0x40000000 0x1000> "Timer_A0-A3"
+        Tag <0x40002000 0x1000> "eUSCI_B0-B3"
+        Tag <0x40004800 0x20> "WDT_A"
+        Tag <0x40004C00 0x140> "DIO"
+        Tag <0x40010000 0x2000> "PCM and CS"
+        Tag <0x40011000 0x1000> "FLCTL"
+        Tag <0x40012000 0x400> "ADC14"
+        Tag <0x4000C000 0x1000> "Timer32"
+        Tag <0xE0043000 0x1000> "SYSCTL"
