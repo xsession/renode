@@ -10,7 +10,7 @@ peripherals/uart_select   | 7.0 | input:x@1.0 uart:Received:~x uart:Timeout~has~
 peripherals/ledc          | 14.0 | uart:1.~LEDC~fade~up uart:2.~LEDC~fade~down uart:3.~LEDC~set~duty uart:4.~LEDC~set~duty~=~0 toggles:12>=100 nofault
 peripherals/pwm           | 3.0 | toggles:12>=100 toggles:13>=100 toggles:14>=100 toggles:15>=100 nofault
 peripherals/adc           | 2.5 | setup:sar~Voltage~0.5 uart:adc~read:~511 uart:adc~read~fast: nofault
-peripherals/i2c           | 2.5 | setup:machine~LoadPlatformDescriptionFromString~"i2c:~ESP8266.ESP8266_SoftI2C~@~gpio~{~gpio:~gpio;~scl:~2;~sda:~14~}" setup:machine~LoadPlatformDescriptionFromString~"mpu:~Sensors.MPU6050~@~i2c~0x68" uart:WHO_AM_I:~0x68 uart:TEMP:~25.0 uart:sensor_data[2]:~16384 uart:error_count:~0 nofault
+peripherals/i2c           | 2.5 | setup:machine~LoadPlatformDescriptionFromString~"i2c:~ESP8266.ESP8266_SoftI2C~@~gpio~{~gpio:~gpio;~scl:~2;~sda:~14~}" setup:machine~LoadPlatformDescriptionFromString~"mpu:~Parts.MPU6050~@~i2c~0x68" uart:WHO_AM_I:~0x68 uart:TEMP:~25.0 uart:sensor_data[2]:~16384 uart:error_count:~0 nofault
 peripherals/i2s           | 12.0 | uart:Test~bits=16 uart:Test~bits=24 nofault
 peripherals/spi_oled      | 2.0 | uart:init~hspi uart:init~oled toggles:12>=2 nofault
 storage/spiffs            | 2.0 | uart:File~written uart:Read~from~file:~'Hello~World!' uart:SPIFFS~unmounted nofault

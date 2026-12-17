@@ -12,3 +12,4 @@ hs3003: Sensors.HS3001 @ twi0 0x44
 lps22hb: Sensors.LPS22HB @ twi0 0x5C
 
 apds9960: Sensors.APDS9960 @ twi0 0x39
+    Interrupt -> gpio0@19       // INT_APDS, P0.19
