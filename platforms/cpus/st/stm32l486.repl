@@ -1,0 +1,7 @@
+// STM32L486xx: the STM32L476 with the AES coprocessor (RM0351, DS10198). Same memories (1 MB flash in two banks, 96 KB SRAM1,
+// 32 KB SRAM2), peripherals, interrupts and pins; FLASH_SIZE and the identity come from the STM32L476 file.
+using "platforms/cpus/st/stm32l476.repl"
+
+sysbus:
+    init add:
+        Tag <0x50060000, 0x500603FF> "AES"
