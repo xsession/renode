@@ -52,10 +52,59 @@ BASE = dict(
     sheet="DS40001239", core="baseline", watchdog="option-bit2", oscillator="fixed", frequency=4000000,
     ports={"GPIO": dict(width=4, inputOnly=8, changeMask=0xB)}, timer0="GPIO2", missing="nothing but analog effects")
 
+PIC18F4550 = dict(PIC18X, sheet="DS39632",
+    ports={"A": dict(width=7, analog="0:0 1:1 2:2 3:3 5:4"), "B": PIC18X["ports"]["B"],
+           "C": dict(inputOnly=0x30), "D": {}, "E": dict(width=4, inputOnly=8, analog="0:5 1:6 2:7")},
+    missing="USB (the SIE, its SFRs keep what is written; the 1 KB USB RAM at 0x400-0x7FF is plain RAM), the streaming parallel port, "
+            "comparators, low-voltage detection, the bridge modes of ECCP1, SPI and I2C slave modes, synchronous USART, the 96 MHz PLL "
+            "and CPUDIV (HSPLL/ECPLL modes: set `frequency` to the CPU clock, e.g. 48000000)",
+    post=lambda t: _access_bank(re.sub(r'    ram: "([^"]+)"', lambda m: f'    ram: "{m[1]} 400-7FF"' if "400-7FF" not in m[1] else m[0], t)
+                                .replace("1024 bytes of RAM", "2048 bytes of RAM (1 KB of it the USB RAM)")))
+PIC18F45K22 = dict(PIC18X, sheet="DS40001412", oscillator="fixed", frequency=16000000, watchdog="",
+    ports={"A": dict(analog="0:0 1:1 2:2 3:3 5:4"),
+           "B": dict(analog="0:12 1:10 2:8 3:9 4:11 5:13", interrupts="0:INT0 1:INT1 2:INT2", changeMask=0xF0),
+           "C": dict(analog="2:14 3:15 4:16 5:17 6:18 7:19"),
+           "D": dict(analog="0:20 1:21 2:22 3:23 4:24 5:25 6:26 7:27"),
+           "E": dict(width=4, inputOnly=8, analog="0:5 1:6 2:7")},
+    timer0="A4", timer1=dict(pin="C0"), timer3=dict(pin="C0"), ccp={1: "C2", 2: "C1"}, uart=1, mssp=1,
+    adc=dict(inputs="29:dac 30:reference"), nvm=dict(row=64, erase=64),
+    missing="the watchdog (CONFIG2H has WDTEN<1:0> and WDTPS at bits 5:2, the model's \"pic18\" reads the PIC18F4520 layout), the clock "
+            "tree (the core runs at `frequency`, 16 MHz = HFINTOSC; OSCCON/PLLEN are storage), CCPTMRS timer selection (the "
+            "CCPs use Timer 1/2), CTMU, comparators, DAC output, SR latch, HLVD, the bridge modes of the ECCPs, SPI and I2C slave modes, "
+            "synchronous EUSART",
+    post=lambda t: _access_bank(t.replace("uart: PIC.PIC_USART @ sysbus\n    dataspace: dataspace\n",
+                                          "uart: PIC.PIC_USART @ sysbus\n    dataspace: dataspace\n    number: 1\n")).rstrip() + "\n\n" + _k22_extra())
+
+
+def _access_bank(text):
+    """Access bank 0x00-0x5F and 0xF60-0xFFF (PIC18F4550, PIC18F45K22; the PIC18 default is the 4520's 0x80)."""
+    return re.sub(r'(cpu: CPU.PIC18 @ sysbus\n    cpuType: "[^"]+"\n)', lambda m: m[1] + "    accessSplit: 0x60\n", text)
+
+
+def _k22_extra():
+    """The PIC18F45K22's second set of timers, CCPs, EUSART and MSSP (DS40001412), which the table above cannot express."""
+    o = []
+
+    def add(name, kind, **values):
+        o.append(f"{name}: {kind} @ sysbus")
+        o.extend(f"    {k}: {v}" for k, v in values.items())
+        o.append("")
+    add("timer5", "PIC.PIC_Timer1", dataspace="dataspace", number=5, pin='"C2"')
+    for n in (4, 6):
+        add(f"timer{n}", "PIC.PIC_Timer2", dataspace="dataspace", number=n)
+    for n, pin in ((3, "B5"), (4, "D1"), (5, "E2")):
+        add(f"ccp{n}", "PIC.PIC_CCP", dataspace="dataspace", timer2="timer2", number=n, timer1="timer1", pin=f'"{pin}"')
+    add("uart2", "PIC.PIC_USART", dataspace="dataspace", number=2)
+    add("spi2", "PIC.PIC_SPI", dataspace="dataspace", timer2="timer2", number=2)
+    add("i2c2", "PIC.PIC_I2C", dataspace="dataspace", number=2)
+    return "\n".join(o)
+
+
 CHIPS = {
     "PIC10F200": BASE, "PIC10F202": BASE, "PIC10F320": F322, "PIC10F322": F322, "PIC12F629": dict(SMALL, adc=None), "PIC12F675": SMALL,
     "PIC16F873A": MID28, "PIC16F874A": MID40, "PIC16F876A": MID28, "PIC16F877A": MID40, "PIC12F1822": F1822, "PIC16F1823": F1823,
     "PIC18F2420": PIC18X28, "PIC18F2520": PIC18X28, "PIC18F4420": PIC18X, "PIC18F4520": PIC18X,
+    "PIC18F4550": PIC18F4550, "PIC18F45K22": PIC18F45K22,
 }
 CORE16 = {"INDF", "INDF0", "INDF1", "PCL", "STATUS", "FSR", "FSR0L", "FSR0H", "FSR1L", "FSR1H", "BSR", "WREG", "PCLATH", "STKPTR", "TOSL", "TOSH"}
 
@@ -246,7 +295,8 @@ def generate(part, path, s):
         add("adc", "PIC.PIC_ADC", **ds, **s["adc"])
     if "nvm" in s:
         add("nvm", "PIC.PIC_NVM", **ds, words=words, **({"eeprom": hexa(eeprom_bus), "eepromSize": ee[0][1] - ee[0][0]} if ee else {}), **s["nvm"])
-    return "\n".join(o).rstrip() + "\n"
+    text = "\n".join(o).rstrip() + "\n"
+    return s["post"](text) if s.get("post") else text
 
 
 REFERENCES = ("dataspace", "timer1", "timer2", "timer3", "cpu")

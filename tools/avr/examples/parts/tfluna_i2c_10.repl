@@ -1,0 +1,3 @@
+// TF-Luna in I2C mode (pin 5 grounded) at 0x10
+lidar: Parts.TFLuna @ twi 0x10
+    i2c: true

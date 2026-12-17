@@ -1,0 +1,23 @@
+// ATmega168 / 168A / 168P / 168PA: 16 KB flash, 1 KB SRAM (0x100-0x4FF), 512 B EEPROM, the ATmega328P's peripherals.
+// Data sheet DS40002061 (ATmega48A/PA/88A/PA/168A/PA/328/P) and avr-libc iom168.h / iom168pa.h: same I/O map, 26 interrupt
+// vectors of two words (JMP) as the 328P, boot section up to 1024 words (BOOTSZ=00: byte 0x3800).
+// Signature bytes: 1E 94 06 (ATmega168/168A), 1E 94 0B (ATmega168P/168PA); not readable from the model (the signature row
+// read through SPMCSR.SIGRD is not modelled for the classic megaAVR). The P/PA picoPower additions (BODS/BODSE in MCUCR)
+// are plain storage bits.
+
+using "platforms/cpus/microchip/atmega328p.repl"
+
+cpu:
+    cpuType: "atmega168"
+
+flash:
+    size: 0x4000
+
+sram:
+    size: 0x400
+
+syscon:
+    bootStart: 0x3800
+
+eeprom:
+    size: 512

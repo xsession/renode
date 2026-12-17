@@ -1,0 +1,8 @@
+// A bare ESP32 with a CST816S touch panel as in the CST816S library's examples: SDA 21 / SCL 22 (I2C0), RST GPIO5, IRQ GPIO4
+using "platforms/cpus/espressif/esp32.repl"
+
+touch: Parts.CST816S @ i2c0 0x15
+    -> gpio@4
+
+gpio:
+    5 -> touch@0

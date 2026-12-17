@@ -1,0 +1,58 @@
+// UNFINISHED: the tree's 8051 models lack the N76E003's own blocks (CKCON timer clocks, Timer 2/3, UART1, SFR page 1, TA, IAP, extended interrupts, DPS on DPL/DPH); see below.
+// Nuvoton N76E003 (TSSOP20/SOP20/QFN20): 1T 8051 at 16 MHz (HIRC), 18 KB flash (APROM, of which 0-4 KB may be LDROM),
+// 256 B RAM, 768 B XRAM at 0x000-0x2FF (MOVX). Data sheet DS_N76E003_EN Rev 1.10: sections 5 (memory), 6 (SFR map).
+//
+// What the tree's MCS51 models give: the standard 8051 instruction set, ports P0, P1, P3 (P2 is P2.0 only, an input),
+// Timer 0/1 in modes 0-3, UART0 with the Timer 1 baud rate, IE/IP interrupts, IDLE/power-down. `clocks: 1` makes a machine
+// cycle one FSYS clock; the core still counts the classic 1/2/4 machine cycles per instruction, not the N76E003's own
+// timing table (section 25).
+// Missing for this part:
+// - CKCON (0x8E) T0M/T1M: with them 0 (the reset value) Timer 0/1 count FSYS/12; here they always count FSYS.
+// - Timer 2 (T2CON/T2MOD/RCMP2 have other meanings than the 8052's), Timer 3 (T3CON 0xC4 page 0, RL3/RH3) and BRCK (UART0
+//   baud from Timer 3), UART1 (SCON_1 0xF8, SBUF_1 0x9A), EIE/EIE1/EIP interrupts (vectors 0x2B and up).
+// - SFR page 1 (SFRS 0x91) and timed access (TA 0xC7): page-1 registers alias page 0 here.
+// - IAP (IAPTRG 0xA4, IAPCN 0xAF, IAPFD 0xAE, IAPAL/IAPAH 0xA6/0xA7, IAPUEN 0xA5, CHPCON 0x9F): APROM/LDROM/CONFIG writes do nothing.
+// - DPS (AUXR1.0) selects DPTR1 through DPL/DPH (0x82/0x83); the core's dual pointer is the Atmel kind (DPTR1 at 0x84/0x85).
+// - P0M1/P0M2 ... pin modes, PWM, ADC, I2C, SPI, WKT, the Nuvoton watchdog (WDCON), BOD, pin interrupts.
+
+cpu: CPU.MCS51 @ sysbus
+    cpuType: "n76e003"
+    dualDataPointer: true
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x4800
+
+ram: MCS51.MCS51_RAM @ sysbus 0x100000
+    cpu: cpu
+    size: 256
+
+xram: Memory.MappedMemory @ sysbus 0x200000
+    size: 0x300
+
+system: MCS51.MCS51_System @ sysbus 0x300000
+    cpu: cpu
+    frequency: 16000000
+    clocks: 1
+    timer2: false
+    watchdog: false
+
+port0: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 0
+
+port1: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 1
+
+port2: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 2
+    width: 1
+
+port3: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 3
+    width: 1
+
+uart: MCS51.MCS51_UART @ sysbus
+    system: system

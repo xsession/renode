@@ -1,0 +1,3 @@
+// TFmini-S in UART mode on the Mega's Serial2 (USART2), as the TFMPlus example wires it
+lidar: Parts.TFminiS @ sysbus
+    uart: usart2

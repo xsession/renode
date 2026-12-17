@@ -1,0 +1,102 @@
+// UNFINISHED: bare programs run from RAM (UART0/1); Arduino/ESP-IDF images do not: the boot ROM, interrupt matrix, SYSTIMER and flash MMU are not modelled, and the core counts CCOUNT at a fixed 140 MHz (see the gap list in specs.txt).
+// Espressif ESP32-S2: one Xtensa LX7 core (240 MHz, no FPU), 128 KB ROM, 320 KB SRAM, 16 KB RTC memory, external
+// flash/PSRAM through the cache. Reference: ESP32-S2 Technical Reference Manual (System and Memory, Interrupt Matrix) and
+// the ESP-IDF soc headers (soc/esp32s2: soc.h, reg_base.h, interrupts.h).
+// Peripherals sit on PeriBus1 at 0x3F400000 (used by ESP-IDF) and again on PeriBus2 at 0x60000000.
+// Programs run from memory: load an ELF linked to IRAM (0x40020000-0x4006FFFF) / DRAM (0x3FFB0000-0x3FFFFFFF). The flash
+// windows (DROM 0x3F000000, IROM 0x40080000) are plain memories holding the first 4 MB of flash, not the MMU-mapped cache.
+// Interrupt sources (interrupt matrix, not modelled): TG0_T0 15, FROM_CPU_INTR0 28, UART0 37, UART1 38, USB 48,
+// SYSTIMER_TARGET0-2 71-73; 95 sources.
+
+cpu: CPU.Xtensa @ sysbus
+    cpuType: "esp32s2"
+    cpuId: 0
+    ProcessorId: 0xCDCD
+
+// ---- memories ----
+rom: Memory.MappedMemory @ sysbus 0x40000000
+    size: 0x20000
+
+drom_mask: Memory.MappedMemory @ sysbus 0x3FFA0000
+    size: 0x10000
+
+// internal SRAM (320 KB): data bus 0x3FFB0000-0x3FFFFFFF, the same RAM on the instruction bus at 0x40020000
+sram: Memory.MappedMemory @ {
+        sysbus 0x3FFB0000;
+        sysbus 0x40020000
+    }
+    size: 0x50000
+
+rtc_fast: Memory.MappedMemory @ {
+        sysbus 0x3FF9E000;
+        sysbus 0x40070000
+    }
+    size: 0x2000
+
+rtc_slow: Memory.MappedMemory @ sysbus 0x50000000
+    size: 0x2000
+
+flash: Memory.MappedMemory @ {
+        sysbus 0x3F000000;
+        sysbus 0x40080000
+    }
+    size: 0x400000
+
+// ---- peripherals ----
+uart0: UART.ESP32_UART @ {
+        sysbus 0x3F400000;
+        sysbus 0x60000000
+    }
+
+uart1: UART.ESP32_UART @ {
+        sysbus 0x3F410000;
+        sysbus 0x60010000
+    }
+
+rtc_cntl: Miscellaneous.ESP32_RTC_CNTL @ {
+        sysbus 0x3F408000;
+        sysbus 0x60008000
+    }
+    generation: ESP32Generation.ESP32S2
+
+timg0: Timers.ESP32_TIMG @ {
+        sysbus 0x3F41F000;
+        sysbus 0x6001F000
+    }
+    generation: ESP32Generation.ESP32S2
+
+timg1: Timers.ESP32_TIMG @ {
+        sysbus 0x3F420000;
+        sysbus 0x60020000
+    }
+    generation: ESP32Generation.ESP32S2
+
+spi2: SPI.ESP32_SPIController @ {
+        sysbus 0x3F424000;
+        sysbus 0x60024000
+    }
+    generation: ESP32Generation.ESP32S2
+
+spi3: SPI.ESP32_SPIController @ {
+        sysbus 0x3F425000;
+        sysbus 0x60025000
+    }
+    generation: ESP32Generation.ESP32S2
+
+sysbus:
+    init:
+        Tag <0x3F402000 0x1000> "SPI1 (flash controller)"
+        Tag <0x3F403000 0x1000> "SPI0 (cache flash/PSRAM controller)"
+        Tag <0x3F404000 0x1000> "GPIO"
+        Tag <0x3F409000 0x1000> "IO_MUX"
+        Tag <0x3F413000 0x1000> "I2C0"
+        Tag <0x3F41A000 0x1000> "EFUSE"
+        Tag <0x3F423000 0x1000> "SYSTIMER"
+        Tag <0x3F426000 0x1000> "SYSCON (APB_CTRL)"
+        Tag <0x3F427000 0x1000> "I2C1"
+        Tag <0x3F439000 0x1000> "USB_WRAP"
+        Tag <0x3F480000 0x40000> "USB OTG"
+        Tag <0x3F4C0000 0x1000> "SYSTEM"
+        Tag <0x3F4C1000 0x1000> "SENSITIVE"
+        Tag <0x3F4C2000 0x1000> "INTERRUPT (interrupt matrix)"
+        Tag <0x61800000 0x1000> "EXTMEM"

@@ -1,0 +1,9 @@
+// MAX6675 thermocouple module, bit-banged: CS -> D5 (PD5), SCK -> D6 (PD6), SO -> D7 (PD7)
+thermo: Sensors.MAX6675 @ portd 5
+
+portd:
+    5 -> thermo@0
+    6 -> thermo@1
+
+thermo:
+    SO -> portd@7

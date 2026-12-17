@@ -1,0 +1,39 @@
+// Silicon Labs EFR32MG24B220F1536 (IM48/IM40): Series 2 xG24, Cortex-M33 at 78 MHz with a Cortex-M0+ radio sequencer,
+// 1536 KB flash (the last 8 KB page holds the lock bits), 256 KB RAM, 2.4 GHz radio with the +20 dBm PA (the "20" of B220),
+// Secure Vault High ("B"). Sources: EFR32MG24 data sheet and the BRD4187C reference manual (the radio board with this part:
+// 1536 kB flash, 256 kB RAM, 20 dBm); DEVINFO DEVICENUM = (letter - 'A') * 1000 + number = 1220 for B220 (Gecko SDK em_system.c).
+//
+// efr32xg24.repl is the xG24 die without what differs between parts: the sizes of flash and RAM, the MSC's flash size and
+// page, the lock-bits page, DEVINFO's device number, the PA variants of the radio, the HFXO crystal and the SysTick clock. Board
+// files (brd4186c, brd4187c) used to give these; this file gives the part's own, so it loads alone and a board only adds
+// its LEDs, buttons and crystal.
+
+using "platforms/cpus/silabs/efr32s2/efr32xg24.repl"
+
+sram:
+    size: 0x40000
+
+flash:
+    size: 0x17E000
+
+lockbitsdata: Miscellaneous.SiLabs.SiLabs_LockbitsData @ sysbus 0x0817E000
+    size: 0x2000
+
+msc:
+    flashSize: 0x180000
+    flashPageSize: 0x2000
+
+deviceInformation:
+    deviceNumber: 1220
+
+radio:
+    pa0DbmSupport: true
+    pa10DbmSupport: false
+    pa20DbmSupport: true
+
+// The 39 MHz HFXO of Silicon Labs' reference designs (a board with another crystal overrides it).
+cmu:
+    hfxoFrequency: 39000000
+
+nvic:
+    systickFrequency: 39000000

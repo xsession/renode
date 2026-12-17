@@ -1,0 +1,3 @@
+// TF-Luna in UART mode on the Mega's Serial2 (USART2), as the TFMPlus example wires it
+lidar: Parts.TFLuna @ sysbus
+    uart: usart2

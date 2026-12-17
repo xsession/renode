@@ -1,0 +1,8 @@
+// PN532 NFC module in I2C mode on SDA/SCL (A4/A5): IRQ -> D2 (PD2), RSTPDN <- D3 (PD3); a MIFARE Classic 1K card in the field
+nfc: Parts.PN532 @ twi 0x24
+
+nfc:
+    IRQ -> portd@2
+
+portd:
+    3 -> nfc@0

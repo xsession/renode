@@ -1,0 +1,3 @@
+// PMS5003 on the Mega's Serial (USART0), as the PMS Library examples wire it (Serial1 prints)
+pms: Parts.PMS5003 @ sysbus
+    uart: usart0

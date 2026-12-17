@@ -1,0 +1,5 @@
+// PN532 NFC module in SPI mode on D11-D13, SS -> D4 (PD4, slave address 8 * 3 + 4), IRQ -> D2 (PD2); a MIFARE Classic 1K card
+nfc: Parts.PN532 @ spi 28
+
+nfc:
+    IRQ -> portd@2

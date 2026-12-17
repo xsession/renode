@@ -1,0 +1,5 @@
+// DRV2605L haptic driver at 0x5A (Adafruit breakout, ERM motor); IN/TRIG from D3 (PD3) for the trigger and PWM modes
+drv: Parts.DRV2605 @ twi 0x5A
+
+portd:
+    11 -> drv@0

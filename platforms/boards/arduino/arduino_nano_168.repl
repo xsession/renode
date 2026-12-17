@@ -1,0 +1,8 @@
+// Arduino Nano / Diecimila / Pro (16 MHz) with an ATmega168: the Nano's pin map, LED_BUILTIN (D13) on PB5, Serial on USART0.
+
+using "platforms/cpus/microchip/atmega168.repl"
+
+led: Miscellaneous.LED @ portb 5
+
+portb:
+    5 -> led@0

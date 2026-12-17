@@ -1,0 +1,7 @@
+// APA102 / DotStar strip of 8 LEDs, bit-banged: DI on D4 (PD4), CI on D5 (PD5)
+apa: Parts.APA102 @ portd 4
+    count: 8
+
+portd:
+    4 -> apa@0
+    5 -> apa@1

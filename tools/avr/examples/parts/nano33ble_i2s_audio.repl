@@ -1,0 +1,12 @@
+// MAX98357A amplifier on the nRF52840's I2S SDOUT and an INMP441 microphone on SDIN (SCK/LRCK shared).
+// The I2S pins are chosen by PSEL in firmware; the models attach to the controller, not to pins.
+// SD_MODE strap: 0.45 V = (L+R)/2 (set SdModeVoltage; or wire an MCU pin to amp@0); GAIN open = 9 dB.
+amp: Parts.MAX98357A @ sysbus
+    i2s: i2s
+    gain: 9
+
+// L/R low = left word; the receiver here is set to 2 x 32-bit slots, 15.625 kHz (as the firmware does)
+mic: Parts.INMP441 @ sysbus
+    i2s: i2s
+    sampleWidth: 32
+    sampleRate: 15625

@@ -241,3 +241,145 @@ r4wifi | local:ble_secure | 7.0 | setup:sysbus.ble_DhKeyCheckDelayMicroseconds_4
 giga | local:ble_secure | 7.0 | at:3.5:sysbus.ble_CentralConnect at:3.8:sysbus.ble_CentralRead_"2A3F" at:4.1:sysbus.ble_CentralPair at:5.5:sysbus.ble_CentralRead_"2A3F" uart:advertising uart:connected uart:confirm=yes propstr:sysbus.ble_Pairing=paired propstr:sysbus.ble_LastRead=5A propstr:sysbus.ble_CentralLog=error
 # two BLE connections at once (the sketch as central)
 iot33 | local:ble_multi | 6.0 | uart:sensor=connected uart:light=connected uart:write=ok uart:battery=100 uart:both=yes uart:MULTI_DONE propstr:sysbus.ble_PeerWrites=19B10001-E8F2-537E-4F6C-D104768A1214=01
+
+# ---- I/O expanders, DAC and haptic driver: MCP23017/MCP23008, PCF8574, MCP4725, DRV2605L ----
+# MCP23008 / MCP23017: the Adafruit MCP23017 Arduino Library examples (MCP23008 as shipped; local:mcp23x17_* are the
+# same sketches with the library's own "Adafruit_MCP23X17 mcp;" line enabled instead of the MCP23X08 one)
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_blink | 3.25 | parts:mcp23008_20 uart:Looping... prop:sysbus.twi.mcp_Toggles_0=7~0 prop:sysbus.twi.mcp_Level_0=1~0 propstr:sysbus.twi.mcp.mcpled_State=True
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_button | 2 | parts:mcp23008_20 uart:Looping... nouart:Button_Pressed!
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_button | 2 | parts:mcp23008_20 at:1.0:sysbus.mcpbutton_Press uart:Button_Pressed!
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_combo | 1.5 | parts:mcp23008_20 at:1.0:sysbus.mcpbutton_Press prop:sysbus.twi.mcp_Level_0=1~0 propstr:sysbus.twi.mcp.mcpled_State=True
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_combo | 1.5 | parts:mcp23008_20 prop:sysbus.twi.mcp_Level_0=0~0 propstr:sysbus.twi.mcp.mcpled_State=False
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_interrupt | 2 | parts:mcp23008_20 setup:sysbus.twi.mcp_FloatingLevel_true uart:Looping... nouart:0b11111101
+uno | lib:Adafruit_MCP23017_Arduino_Library/mcp23xxx_interrupt | 2 | parts:mcp23008_20 setup:sysbus.twi.mcp_FloatingLevel_true at:1.0:sysbus.mcpbutton_Press uart:Interrupt_detected_on_pin:_1 uart:Pin_states_at_time_of_interrupt:_0b11111101
+uno | local:mcp23x17_blink     | 3.25 | parts:mcp23017_20 uart:Looping... prop:sysbus.twi.mcp_Toggles_0=7~0 prop:sysbus.twi.mcp_Level_0=1~0 propstr:sysbus.twi.mcp.mcpled_State=True
+uno | local:mcp23x17_button    | 2 | parts:mcp23017_20 uart:Looping... nouart:Button_Pressed!
+uno | local:mcp23x17_button    | 2 | parts:mcp23017_20 at:1.0:sysbus.mcpbutton_Press uart:Button_Pressed!
+uno | local:mcp23x17_combo     | 1.5 | parts:mcp23017_20 at:1.0:sysbus.mcpbutton_Press prop:sysbus.twi.mcp_Level_0=1~0 propstr:sysbus.twi.mcp.mcpled_State=True
+uno | local:mcp23x17_interrupt | 2 | parts:mcp23017_20 setup:sysbus.twi.mcp_FloatingLevel_true uart:Looping... nouart:0b11111101
+uno | local:mcp23x17_interrupt | 2 | parts:mcp23017_20 setup:sysbus.twi.mcp_FloatingLevel_true at:1.0:sysbus.mcpbutton_Press uart:Interrupt_detected_on_pin:_1 uart:Pin_states_at_time_of_interrupt:_0b11111101
+uno | local:mcp23017_regs | 2 | parts:mcp23017_20 at:1.0:sysbus.twi.mcp_SetInput_15_false at:1.5:sysbus.twi.mcp_ReleaseInput_15 uart:REGS_PASS uart:INTB_1_INTFB_80_INTCAPB_3C uart:INTB_2_INTFB_80_INTCAPB_BC nouart:INTB_3 prop:sysbus.twi.mcp_Level_15=1~0 propstr:sysbus.twi.mcp_Pins=HHHHHHHH0011110H
+# PCF8574: the Adafruit PCF8574 examples (the library starts its write buffer at 0, so pinMode() drives the other pins low)
+uno | lib:Adafruit_PCF8574/pcf8574_blinkled     | 1.05 | parts:pcf8574_20 uart:Adafruit_PCF8574_LED_blink_test prop:sysbus.twi.pcf_Toggles_7=11~0 propstr:sysbus.twi.pcf_Pins=00000000 propstr:sysbus.twi.pcf.pcfled_State=True
+uno | lib:Adafruit_PCF8574/pcf8574_blink8leds    | 2.05 | parts:pcf8574_20 prop:sysbus.twi.pcf_Toggles_0=6~0 prop:sysbus.twi.pcf_Toggles_7=4~0 propstr:sysbus.twi.pcf_Pins=HHHH0HHH
+uno | lib:Adafruit_PCF8574/pcf8574_read8buttons  | 1.5 | parts:pcf8574_20 uart:button_read_test nouart:pressed!
+uno | lib:Adafruit_PCF8574/pcf8574_read8buttons  | 1.5 | parts:pcf8574_20 at:1.0:sysbus.pcfbutton3_Press uart:Button_on_GPIO uart:3_pressed! nouart:2_pressed! nouart:0_pressed!
+uno | lib:Adafruit_PCF8574/pcf8574_buttonledirq  | 1.5 | parts:pcf8574_20 prop:sysbus.twi.pcf_Interrupts=0~0 propstr:sysbus.twi.pcf_Pins=H0000000
+uno | lib:Adafruit_PCF8574/pcf8574_buttonledirq  | 1.5 | parts:pcf8574_20 at:1.0:sysbus.pcfbutton0_Press propstr:sysbus.twi.pcf_Pins=L0000000 propstr:sysbus.twi.pcf.pcfled_State=True prop:sysbus.twi.pcf_Interrupts=1~0 propstr:sysbus.twi.pcf_InterruptActive=False pin:2=1
+uno | lib:Adafruit_PCF8574/pcf8574_buttonledirq  | 2 | parts:pcf8574_20 at:1.0:sysbus.pcfbutton0_Press at:1.5:sysbus.pcfbutton0_Release propstr:sysbus.twi.pcf_Pins=H000000H propstr:sysbus.twi.pcf.pcfled_State=False prop:sysbus.twi.pcf_Interrupts=2~0
+# MCP4725: the Adafruit MCP4725 examples (codes written, 5 V reference) and an EEPROM / read-back / power-down sketch
+uno | lib:Adafruit_MCP4725/trianglewave | 4 | parts:mcp4725_62 uart:Generating_a_triangle_wave prop:sysbus.twi.dac_MinCode=0~0 prop:sysbus.twi.dac_MaxCode=4095~0 prop:sysbus.twi.dac_MaxStep=1~0 prop:sysbus.twi.dac_MaxVoltage=4.9988~0.0001
+uno | lib:Adafruit_MCP4725/sinewave     | 2 | parts:mcp4725_62 uart:Generating_a_sine_wave prop:sysbus.twi.dac_MinCode=0~0 prop:sysbus.twi.dac_MaxCode=4095~0 prop:sysbus.twi.dac_MaxStep=51~0 prop:sysbus.twi.dac_MaxVoltage=4.9988~0.0001
+uno | local:mcp4725_eeprom | 0.5 | parts:mcp4725_62 uart:START_RDY=1_PD=0_DAC=2048_EEPROM=2048_EEPD=0 uart:WRITING_RDY=0_PD=0_DAC=1000_EEPROM=1000 uart:WRITTEN_RDY=1_PD=0_DAC=1000_EEPROM=1000 uart:DACONLY_RDY=1_PD=0_DAC=3000_EEPROM=1000 uart:A0=750 uart:POWERDOWN_RDY=1_PD=1_DAC=3000_EEPROM=1000 uart:A0=0 uart:FAST_RDY=1_PD=0_DAC=2048_EEPROM=1000 uart:A0=512 uart:DONE prop:sysbus.twi.dac_Voltage=2.5~0.0001
+uno | local:mcp4725_eeprom | 1 | parts:mcp4725_62 at:0.5:machine_Reset uart:START_RDY=1_PD=0_DAC=1000_EEPROM=1000_EEPD=0 prop:sysbus.twi.dac_EepromCode=1000~0
+# DRV2605L (audio: the library's begin() sets ATH_MAX_INPUT 0x64 = 0.706 Vpp; 0.5 Vpp -> 25+0.611x230 of 255): the Adafruit DRV2605 examples and a sketch for GO / calibration / diagnostics / trigger / PWM / reset
+uno | lib:Adafruit_DRV2605_Library/basic    | 3 | parts:drv2605_5a uart:1_−_Strong_Click_-_100% uart:5_−_Sharp_Click_-_60% propstr:sysbus.twi.drv_PlayedEffects=1,2,3,4,5 prop:sysbus.twi.drv_Library=1~0 propstr:sysbus.twi.drv_ModeName=internal_trigger propstr:sysbus.twi.drv_Standby=False propstr:sysbus.twi.drv_MotorType=ERM prop:sysbus.twi.drv_MaxStrength=1~0
+uno | lib:Adafruit_DRV2605_Library/realtime | 2 | parts:drv2605_5a propstr:sysbus.twi.drv_RtpHistory=48,50,52,54,56,58,0,64,0,64,0,64,0 prop:sysbus.twi.drv_MaxStrength=0.5039~0.0001 propstr:sysbus.twi.drv_ModeName=real-time_playback
+uno | lib:Adafruit_DRV2605_Library/complex  | 2.5 | parts:drv2605_5a propstr:sysbus.twi.drv_PlayedEffects=84,1,84,1,84,1 prop:sysbus.twi.drv_SequencesCancelled=0~0
+uno | lib:Adafruit_DRV2605_Library/audio    | 1 | parts:drv2605_5a at:0.5:sysbus.twi.drv_AudioInputVpp_0.5 propstr:sysbus.twi.drv_ModeName=audio-to-vibe prop:sysbus.twi.drv_Strength=0.6493~0.001 prop:sysbus.twi.drv_RegisterValue_0x1B=32~0 prop:sysbus.twi.drv_RegisterValue_0x1D=163~0
+uno | local:drv2605_modes | 3.5 | parts:drv2605_5a setup:sysbus.twi.drv_CalibrationComp_11 setup:sysbus.twi.drv_CalibrationBemf_144 setup:sysbus.twi.drv_CalibrationBemfGain_1 uart:ID=7 uart:GO_playing=1 uart:GO_stopped=0 uart:SEQ_ms=80 uart:CAL_ms=100 uart:CAL_DIAG=0 uart:CAL_COMP=11 uart:CAL_BEMF=144 uart:BEMF_GAIN=1 uart:DIAGNOSTIC=0 uart:EDGE_GO=1 uart:EDGE_DONE=0 uart:MODE_after_reset=64 uart:LIB_after_reset=1 uart:DONE prop:sysbus.twi.drv_Strength=0.251~0.01 prop:sysbus.twi.drv_OutputVoltage=0.759~0.03
+uno | local:drv2605_modes | 3.5 | parts:drv2605_5a setup:sysbus.twi.drv_ActuatorConnected_false uart:CAL_DIAG=1 uart:CAL_COMP=12 uart:CAL_BEMF=108 uart:BEMF_GAIN=2 uart:DIAGNOSTIC=1
+
+# ---- MAX6675, PN532, Hall switch / UV / microphone / class-D amplifier modules ----
+# MAX6675 (Rob Tillaart's MAX6675 library): hardware SPI, then bit-banged on D5/D6/D7; an open thermocouple sets status 4
+uno  | lib:MAX6675/MAX6675_test_HWSPI | 2   | parts:max6675_spi_d5 setup:sysbus.spi.thermo_Temperature_310.5 uart:status:_0 uart:temp:_310.50
+uno  | lib:MAX6675/MAX6675_test       | 2   | parts:max6675_d5_d6_d7 setup:sysbus.portd.thermo_Temperature_842.7 uart:status:_0 uart:temp:_842.75 uart:raw:_6958
+uno  | lib:MAX6675/MAX6675_test       | 2   | parts:max6675_d5_d6_d7 setup:sysbus.portd.thermo_OpenCircuit_true uart:status:_4
+# PN532 (Adafruit PN532 library, the examples with the I2C or the hardware-SPI constructor): firmware 1.6, the card's UID,
+# a MIFARE Classic block read after AUTH with key A, a MIFARE Ultralight page; a card that comes later is found
+uno  | local:pn532_i2c_iso14443a_uid | 2   | parts:pn532_i2c uart:Found_chip_PN532 uart:Firmware_ver._1.6 uart:UID_Length:_4_bytes uart:UID_Value:__0xDE_0xAD_0xBE_0xEF setup:sysbus.twi.nfc_Uid_"DEADBEEF"
+uno  | local:pn532_spi_iso14443a_uid | 2   | parts:pn532_spi_d4 uart:Found_chip_PN532 uart:Firmware_ver._1.6 uart:UID_Length:_7_bytes uart:UID_Value:__0x4_0xA1_0xB2_0xC3_0xD4_0xE5_0xF6 setup:sysbus.spi.nfc_Uid_"04A1B2C3D4E5F6"
+uno  | local:pn532_i2c_iso14443a_uid | 2   | parts:pn532_i2c setup:sysbus.twi.nfc_CardPresent_false at:1.2:sysbus.twi.nfc_CardPresent_true nouart:Timed_out uart:UID_Value:__0x4_0x11_0x22_0x33
+uno  | local:pn532_i2c_readMifare    | 2.5 | parts:pn532_i2c setup:sysbus.twi.nfc_SetBlock_4_"48656C6C6F2C20504E35333221000000" uart:Sector_1_(Blocks_4..7)_has_been_authenticated uart:Hello,_PN532!
+uno  | local:pn532_spi_readMifare    | 2.5 | parts:pn532_spi_d4 setup:sysbus.spi.nfc_SetBlock_4_"48656C6C6F2C20504E35333221000000" uart:Sector_1_(Blocks_4..7)_has_been_authenticated uart:Hello,_PN532!
+uno  | local:pn532_i2c_readMifare    | 2.5 | parts:pn532_i2c setup:sysbus.twi.nfc_Uid_"04A1B2C3D4E5F6" uart:Mifare_Ultralight_tag uart:Reading_page_4 uart:FF_FF_FF_FF
+# Pin-level modules (local sketch): UV index 5 -> 0.5 V; microphone at VCC/2 in silence, then 20 mV at the capsule x25;
+# the Hall switch's hysteresis: 200 G on, 120 G stays on, 200 G, 90 G off -> levels 1, 0, 1 (no release at 120 G);
+# the PAM8403 sees the 1 kHz tone on D9
+uno  | local:modules4                | 2   | parts:modules4 at:0.5:sysbus.hall_FluxDensity_200 at:0.8:sysbus.hall_FluxDensity_120 at:1.1:sysbus.hall_FluxDensity_200 at:1.4:sysbus.hall_FluxDensity_90 at:1.0:sysbus.mic_Input_0.02 uart:uv=102_mic=512 uart:mic=614 uart:hist=101 nouart:hist=1010 prop:sysbus.amp_FrequencyLeft=1000~2 propstr:sysbus.hall_On=False
+# a sector trailer with another key A: AUTH of block 4 with FF..FF fails (status 0x14)
+uno  | local:pn532_i2c_readMifare    | 2.5 | parts:pn532_i2c setup:sysbus.twi.nfc_SetBlock_7_"A0A1A2A3A4A5FF078069FFFFFFFFFFFF" uart:authentication_failed nouart:Reading_Block_4
+
+# ---- serial sensor modules: PMS5003, MH-Z19B, SDS011, TF-Luna, TFmini-S ----
+# PMS5003 (Plantower): the PMS Library's own examples on a Mega (sensor on Serial, output on Serial1)
+mega | lib:PMS_Library/Basic    | 6  | parts:pms5003_mega_serial uart1:PM_1.0_(ug/m3):_8 uart1:PM_2.5_(ug/m3):_12 uart1:PM_10.0_(ug/m3):_15 prop:sysbus.pms_FramesSent=2~0.5
+mega | lib:PMS_Library/Advanced | 33 | parts:pms5003_mega_serial setup:sysbus.pms_Pm25_37 uart1:Send_read_request... uart1:PM_2.5_(ug/m3):_37 uart1:Going_to_sleep nouart1:No_data. propstr:sysbus.pms_Mode=sleep prop:sysbus.pms_FramesSent=1~0
+# every field of the frame (CF=1, atmospheric, particle counts) and the SET pin, on an Uno's SoftwareSerial
+uno  | local:pms5003_raw         | 12 | parts:pms5003_d2_d3 setup:sysbus.pms_Count25_123 uart:CF1_9_13_17 uart:ATM_8_12_15 uart:CNT_1500_450_80_123_3_1 uart:asleep_bytes:_0 uart:awake_frame_ok propstr:sysbus.pms_Mode=active
+# MH-Z19B (Winsen): the MH-Z19 library's examples on an Uno (SoftwareSerial 10/11, as the examples wire it)
+uno  | lib:MH-Z19/BasicUsage        | 4.5 | parts:mhz19b_d10_d11 setup:sysbus.co2_Co2_812 setup:sysbus.co2_Temperature_21.4 uart:CO2_(ppm):_812 uart:Temperature_(C):_21 nouart:ERROR nouart:Error propstr:sysbus.co2_Abc=True
+uno  | lib:MH-Z19/RetrieveDeviceInfo | 2  | parts:mhz19b_d10_d11 uart:Firmware_Version:_04.43 uart:Range:_5000 uart:Background_CO2:_400 uart:Temperature_Cal:_40 uart:ABC_Status:_ON nouart:ERROR
+uno  | local:mhz19_calibration      | 17 | parts:mhz19b_d10_d11 setup:sysbus.co2_Co2_650 at:5:sysbus.co2_Co2_1650 uart:ABC:_OFF uart:Range:_2000 uart:CO2_start:_650 uart:CO2_limited:_650 uart:CO2_after_zero:_400 uart:PWM_ppm:_400 uart:CO2_later:_1400 uart:CO2_after_span:_2000 uart:CO2_after_HD:_400 uart:done nouart:ERROR nouart:Error prop:sysbus.co2_Calibrations=3~0
+# SDS011 (Nova Fitness): the Nova Fitness Sds library's examples on an Uno, SoftwareSerial on 10/11 (the examples' D1/D2)
+uno  | lib:Nova_Fitness_Sds_dust_sensors_library/quickstart         | 4.5 | parts:sds011_d10_d11 define:D1=10 define:D2=11 uart:Firmware_version_[year.month.day]:_15.7.10 uart:Mode:_active uart:Working_period:_continuous uart:PM2.5_=_12.30,_PM10_=_25.60 uart:pm25:_12.30,_pm10:_25.60
+uno  | lib:Nova_Fitness_Sds_dust_sensors_library/queryReportingMode | 35  | parts:sds011_d10_d11 setup:sysbus.sds_Pm25_48.7 setup:sysbus.sds_Pm10_102.4 define:D1=10 define:D2=11 uart:Mode:_query uart:PM2.5_=_48.70,_PM10_=_102.40 uart:Sensor_is_sleeping propstr:sysbus.sds_State=sleeping
+uno  | lib:Nova_Fitness_Sds_dust_sensors_library/customWorkingPeriod | 37 | parts:sds011_d10_d11 define:D1=10 define:D2=11 uart:Working_period:_3_min_cycles uart:PM2.5_=_12.30,_PM10_=_25.60 prop:sysbus.sds_Reports=1~0 prop:sysbus.sds_WorkingPeriod=3~0
+uno  | local:sds011_device_id | 12 | parts:sds011_d10_d11 uart:Mode:_query uart:id_before:_A1_60 uart:library_setDeviceId:_Not_available uart:new_id:_ok_12_34 uart:old_id:_ignored uart:new_id_cmd:_answered uart:pm25:_12.30,_pm10:_25.60 uart:State:_sleeping uart:query_asleep:_Not_available uart:State:_working uart:Working_period:_continuous prop:sysbus.sds_DeviceId=4660~0
+# TF-Luna and TFmini-S (Benewake): the TFMPlus library's example (Serial2 at 115200, output on Serial at 115200) on a Mega
+mega | lib:TFMPlus/TFMP_example | 1.5 | parts:tfluna_mega_serial2 setup:sysbus.lidar_Distance_237 setup:sysbus.lidar_Temperature_41 uart:Soft_reset:_passed. uart:Firmware_version:_3.3.0 uart:Data-Frame_rate:_20Hz. uart:Dist:0237cm_Flux:01200_Temp:41C prop:sysbus.lidar_FrameRate=20~0
+mega | lib:TFMPlus/TFMP_example | 1.5 | parts:tfminis_mega_serial2 setup:sysbus.lidar_Distance_1105 setup:sysbus.lidar_Amplitude_640 uart:Soft_reset:_passed. uart:Firmware_version:_3.2.1 uart:Data-Frame_rate:_20Hz. uart:Dist:1105cm_Flux:00640_Temp:32C
+mega | local:tfmplus_modes | 2.6 | parts:tfluna_mega_serial2 setup:sysbus.lidar_Distance_150 at:1.5:sysbus.lidar_Amplitude_50 uart:cm_ok_0_dist_150_flux_1200_temp_32 uart:mm_cmd_1 uart:mm_ok_0_dist_1500 uart:trigger_mode_1 uart:silent_bytes_0 uart:triggered_ok_0_dist_150 uart:save_1 uart:weak_ok_0_dist_0_flux_50 uart:baud_cmd_1 uart:9600_ok_0_dist_0_flux_50 uart:done prop:sysbus.lidar_Baud=9600~0
+mega | local:tfmplus_modes | 2.6 | parts:tfminis_mega_serial2 setup:sysbus.lidar_Distance_150 at:1.5:sysbus.lidar_Amplitude_50 uart:cm_ok_0_dist_150_flux_1200_temp_32 uart:mm_ok_0_dist_1500 uart:silent_bytes_0 uart:triggered_ok_0_dist_150 uart:save_1 uart:weak_fail_10_dist_-1_flux_50 uart:9600_fail_10_dist_-1 uart:done
+uno  | local:tfluna_i2c  | 2 | parts:tfluna_i2c_10 setup:sysbus.twi.lidar_Distance_321 setup:sysbus.twi.lidar_Amplitude_900 setup:sysbus.twi.lidar_Temperature_36.5 at:1:sysbus.twi.lidar_Distance_77 uart:version_3.3.0 uart:fps_100 uart:cont_n_6_dist_321_amp_900_temp_3650 uart:trig_n_6_dist_321 uart:trig2_n_6_dist_77 uart:done
+uno  | local:tfminis_i2c | 2 | parts:tfminis_i2c_10 setup:sysbus.twi.lidar_Distance_432 setup:sysbus.twi.lidar_Amplitude_2000 at:1:sysbus.twi.lidar_Amplitude_65535 uart:version_3.2.1 uart:cm_ok_dist_432_strength_2000_temp_32 uart:mm_ok_dist_4320 uart:sat_ok_dist_-2_strength_-1 uart:done
+
+# ---- smart servos (DYNAMIXEL XL430, Feetech STS3215) and GNSS receivers (ATGM336H, NEO-M9N, ZED-F9P) ----
+# DYNAMIXEL XL430-W250: ROBOTIS's own example, unchanged (DXL on Serial + DIR D2 on the Mega): 2048 -> 1000 at
+# Profile Velocity 30 (469 pulse/s, 2.2 s), 1 s pause, then 5.7 degrees = 65 pulses
+mega | lib:Dynamixel2Arduino/basic/position_mode | 3 | parts:dxl_mega_serial_d2 prop:sysbus.dxl1_PresentPosition=1000~0 prop:sysbus.dxl1_GoalPosition=1000~0 prop:sysbus.porte.dxlbus_LostBytes=0~0
+mega | lib:Dynamixel2Arduino/basic/position_mode | 6 | parts:dxl_mega_serial_d2 prop:sysbus.dxl1_PresentPosition=65~0 prop:sysbus.dxl1_GoalPosition=65~0 propstr:sysbus.dxl1_TorqueEnabled=True
+# two servos, every instruction, profile timing, error codes (own sketch on the library)
+mega | local:dxl_bus_test | 12 | parts:dxl2_mega_serial1_d2 uart:DXL_TEST_DONE_fails=0 nouart:FAIL prop:sysbus.porte.dxlbus_LostBytes=0~0
+# Feetech STS3215: no Feetech library is installed; own sketch speaking the SCS/STS protocol from the manual
+mega | local:sts_bus_test | 10 | parts:sts2_mega_serial1 uart:STS_TEST_DONE_fails=0 nouart:FAIL prop:sysbus.stsbus_LostBytes=0~0
+# GNSS: TinyGPSPlus's own example, unchanged (SoftwareSerial D4/D3 at 4800)
+uno | lib:TinyGPSPlus/DeviceExample | 5 | parts:atgm336h_4800_d4_d3 uart:Location:_47.497901,19.040199__Date/Time:_11/27/2026_10:30:03.00 nouart:Location:_INVALID__Date/Time:_11/27/2026_10:30:03
+# NMEA from each receiver through TinyGPSPlus (own sketch: custom fields for GSA/GSV/RMC flags)
+uno | local:gnss_nmea_test | 6 | parts:atgm336h_d4_d3 uart:lat=47.497901 uart:lng=19.040199 uart:sats=13 uart:hdop=0.90 uart:alt=110.00 uart:quality=1 uart:gsa-system=4 uart:gp-view=10 uart:bd-view=09 uart:rmc-nav=V uart:zda-year=2026 uart:antenna=ANTENNA_OK uart:failed=0 uart:utc=2026-11-27_10:30:0 propstr:sysbus.gps_LastEpoch=GPTXT,01,01,01,ANTENNA_OK
+uno | local:gnss_nmea_test | 6 | parts:neom9n_d4_d3 define:GPS_BAUD=38400 uart:lat=47.497901 uart:lng=19.040199 uart:sats=12 uart:hdop=0.90 uart:alt=110.00 uart:quality=1 uart:gsa-system=4 uart:gp-view=10 uart:gl-view=07 uart:ga-view=08 uart:gb-view=09 uart:rmc-mode=A uart:rmc-nav=V uart:vtg-mode=A uart:failed=0 uart:utc=2026-11-27_10:30:0 propstr:sysbus.gps_LastEpoch=GAGSV,2,2,08,19,34,233,36,21,57,300,43,26,80,007,28,31,28,074,35,7
+uno | local:gnss_nmea_test | 6 | parts:zedf9p_d4_d3 define:GPS_BAUD=38400 setup:sysbus.gps_RtkMode_"fixed" uart:lat=47.497901 uart:quality=4 uart:rmc-mode=R uart:vtg-mode=D uart:rmc-nav=V uart:gb-view=09 uart:failed=0 propstr:sysbus.gps_LastEpoch=GBGSV,3,3,09,28,16,116,33,B
+uno | local:gnss_nmea_test | 6 | parts:zedf9p_d4_d3 define:GPS_BAUD=38400 setup:sysbus.gps_RtkMode_"float" uart:quality=5 uart:rmc-mode=F uart:vtg-mode=D uart:failed=0
+# UBX: own sketch (no UBX library installed), built from the u-blox interface descriptions
+uno | local:gnss_ubx_test | 9 | parts:neom9n_d4_d3 uart:valset-ack=1 uart:sw=EXT_CORE_4.04 uart:hw=00190000 uart:ext=FWVER=SPG_4.04 uart:ext=PROTVER=32.01 uart:ext=MOD=NEO-M9N uart:ext=GPS;GLO;GAL;BDS uart:pvt-len=92 uart:pvt-utc=2026-11-27_10:30 uart:pvt-fixType=3 uart:pvt-gnssFixOK=1 uart:pvt-carrSoln=0 uart:pvt-numSV=24 uart:pvt-lon=190402000 uart:pvt-lat=474979000 uart:pvt-hMSL=110000 uart:pvt-height=150500 uart:valget-baud=38400 uart:hpposllh=none uart:msgout-ack=1 uart:periodic-pvt-ms=1000 uart:UBX_TEST_DONE
+uno | local:gnss_ubx_test | 9 | parts:zedf9p_d4_d3 setup:sysbus.gps_RtkMode_"fixed" uart:sw=EXT_CORE_1.00_(0fa0ae) uart:ext=ROM_BASE_0x118B2060 uart:ext=FWVER=HPG_1.32 uart:ext=PROTVER=27.31 uart:ext=MOD=ZED-F9P uart:pvt-carrSoln=2 uart:pvt-diffSoln=1 uart:pvt-hAcc=14 uart:hp-lat=474979000_hp-latHp=0 uart:hp-hAcc=140 uart:periodic-pvt-ms=1000 uart:UBX_TEST_DONE
+# ATGM336H answers UBX configuration with UBX-ACK-NAK (it is not a u-blox)
+uno | local:gnss_ubx_test | 6 | parts:atgm336h_d4_d3 define:GPS_BAUD=9600 uart:valset-ack=0 uart:monver=timeout uart:pvt=timeout
+
+# ---- DotStar LEDs, SH1107 / SSD1331 OLEDs, I2S amplifier and microphone ----
+# APA102 / DotStar: FastLED's example on the Uno (FastLED drives the hardware SPI, D11/D13); 20 LEDs, a grey ramp
+# map(i, 0, 19, 0, 255) - FastLED's temporal dithering moves the in-between levels by one from frame to frame, so
+# the check is on the two ends (0 and 255 do not dither), the brightness and the words per frame (20 + 1 end frame)
+uno | lib:FastLED/Apa102 | 1.5 | parts:apa102_spi propstr:sysbus.spi.apa_Color_0=000000 propstr:sysbus.spi.apa_Color_19=FFFFFF prop:sysbus.spi.apa_Brightness_19=31~0 prop:sysbus.spi.apa_LastFrameLeds=21~0 prop:sysbus.spi.apa_Frames=100~95
+# colours in BGR order, then FastLED.setBrightness(128) scales the bytes (global brightness stays 31)
+uno | local:apa102_colors | 0.5 | parts:apa102_spi uart:APADONE propstr:sysbus.spi.apa_Colors=800000_008000_000080_091A2B_000000_643219_000000_808080 prop:sysbus.spi.apa_Brightness_0=31~0 propstr:sysbus.spi.apa_Shown_5=643219
+# bit-banged with shiftOut on D4/D5: colours and the 5-bit brightness; the end frame (32 ones) is taken by LED 4 as on a
+# real chain longer than the data (white, brightness 31)
+uno | local:apa102_shiftout | 0.3 | parts:apa102_d4_d5 uart:APADONE propstr:sysbus.portd.apa_Colors=FF0000_00FF00_102030_FFFFFF_FFFFFF_000000 propstr:sysbus.portd.apa_Brightnesses=31_16_1_0_31_0 propstr:sysbus.portd.apa_Shown_1=008400 propstr:sysbus.portd.apa_Shown_3=000000 prop:sysbus.portd.apa_Frames=1~0
+# SH1107: the 128x128 example (I2C 0x3D; 2 KB frame buffer, so on the Mega): after the splash, the single pixel at (10, 10)
+mega | lib:Adafruit_SH110X/SH1107_128x128 | 3.5 | parts:sh1107_128x128_3d propstr:sysbus.twi.oled_DisplayOn=True prop:sysbus.twi.oled_LitPixels=1~0 propstr:sysbus.twi.oled_Pixel_10_10=True prop:sysbus.twi.oled_Contrast=79~0
+# the 128x64 FeatherWing example (64 COM rows, offset 0x60, rotation 1): four text lines along glass rows 63 down to 32
+mega | lib:Adafruit_SH110X/OLED_featherwing | 2.0 | parts:sh1107_64x128_3c uart:OLED_begun prop:sysbus.twi.oled_LitIn_0_0_32_128=0~0 prop:sysbus.twi.oled_LitIn_56_0_8_128=200~150 prop:sysbus.twi.oled_LitIn_32_0_8_128=200~150
+# hardware SPI: text size 2 at (0, 0) and one pixel at (100, 120)
+mega | local:sh1107_spi | 1.0 | parts:mega_sh1107_spi uart:SH1107DONE propstr:sysbus.spi.oled_Pixel_100_120=True propstr:sysbus.spi.oled_Pixel_101_120=False prop:sysbus.spi.oled_LitIn_0_16_128_112=1~0 prop:sysbus.spi.oled_LitIn_0_0_72_16=300~200
+# SSD1331: Adafruit's test sketch. Its colour bar pattern (lcdTestPattern) writes without startWrite(), so CS stays high and
+# nothing reaches the panel (as on a real one); checked instead: the white 'Lorem ipsum' text at 2.5 s ('L' upright at the
+# top left), then the whole run; contrasts per colour and master current from begin()
+uno | lib:Adafruit_SSD1331_OLED_Driver_Library_for_Arduino/test | 2.5 | parts:ssd1331_spi uart:init propstr:sysbus.spi.oled_DisplayOn=True prop:sysbus.spi.oled_Color565_0_0=65535~0 prop:sysbus.spi.oled_Color565_0_6=65535~0 prop:sysbus.spi.oled_Color565_4_6=65535~0 prop:sysbus.spi.oled_Color565_4_0=0~0 prop:sysbus.spi.oled_Color565_1_3=0~0 prop:sysbus.spi.oled_LitPixels=1100~600 prop:sysbus.spi.oled_ContrastA=145~0 prop:sysbus.spi.oled_ContrastB=80~0 prop:sysbus.spi.oled_ContrastC=125~0 prop:sysbus.spi.oled_MasterCurrent=6~0
+uno | lib:Adafruit_SSD1331_OLED_Driver_Library_for_Arduino/test | 20 | parts:ssd1331_spi uart:done propstr:sysbus.spi.oled_DisplayOn=True prop:sysbus.spi.oled_LitPixels=1000~999
+# the acceleration commands: line, filled rectangle, copy, clear, dim, reverse copy
+uno | local:ssd1331_accel | 0.6 | parts:ssd1331_spi uart:ACCELDONE prop:sysbus.spi.oled_Color565_0_0=63488~0 prop:sysbus.spi.oled_Color565_95_63=63488~0 prop:sysbus.spi.oled_Color565_48_32=63488~0 prop:sysbus.spi.oled_CountColor_10_10_11_11_0=121~0 prop:sysbus.spi.oled_Color565_40_10=2016~0 prop:sysbus.spi.oled_CountColor_40_10_11_11_0x07E0=40~0 prop:sysbus.spi.oled_CountColor_41_11_9_9_0x001F=81~0 prop:sysbus.spi.oled_Color565_60_10=480~0 prop:sysbus.spi.oled_Color565_65_15=7~0 prop:sysbus.spi.oled_CountColor_85_40_3_3_0xFFFF=9~0 propstr:sysbus.spi.oled_ReverseCopy=True
+# MAX98357A + INMP441 on the nRF52840's I2S (registers programmed by the test firmware; no Arduino I2S library for this core):
+# playback of left = LRCK/16 (976.6 Hz at 15.625 kHz) amplitude 16000, right = LRCK/4 amplitude 8000; SD_MODE straps
+# select (L+R)/2 (default 0.45 V), left (3.3 V), right (1.0 V); then a 94 dB SPL 1 kHz tone recorded from the microphone
+nano33ble | local:i2s_audio | 2.5 | parts:nano33ble_i2s_audio uart:TX_DONE uart:micLeftPeak=420393 uart:micRightPeak=0 uart:micFreq=1000 uart:I2S_DONE propstr:sysbus.amp_Mode=mix prop:sysbus.amp_Peak=0.3476~0.0001 prop:sysbus.amp_SampleRate=15625~0 propstr:sysbus.amp_RateSupported=True prop:sysbus.amp_Frames=2000~1990 propstr:sysbus.mic_FrameInSpec=True
+nano33ble | local:i2s_audio | 2.5 | parts:nano33ble_i2s_audio setup:sysbus.amp_SdModeVoltage_3.3 setup:sysbus.mic_RightChannel_true uart:micLeftPeak=0 uart:micRightPeak=420393 uart:micFreq=1000 propstr:sysbus.amp_Mode=left prop:sysbus.amp_Peak=0.48828~0.00001 prop:sysbus.amp_Frequency=976.56~1 prop:sysbus.amp_OutputPeakVolts=2.478~0.002
+nano33ble | local:i2s_audio | 2.5 | parts:nano33ble_i2s_audio setup:sysbus.amp_SdModeVoltage_1.0 setup:sysbus.amp_GainDb_3 setup:sysbus.mic_SoundLevel_100 uart:micLeftPeak=838795 prop:sysbus.amp_OutputPeakVolts=0.6211~0.0005 propstr:sysbus.amp_Mode=right prop:sysbus.amp_Peak=0.24414~0.00001 prop:sysbus.amp_Frequency=3906.25~4
+nano33ble | local:i2s_audio | 2.5 | parts:nano33ble_i2s_audio setup:sysbus.amp_SdModeVoltage_0 setup:sysbus.mic_ChipEnabled_false uart:micLeftPeak=0 uart:micRightPeak=0 propstr:sysbus.amp_Mode=shutdown prop:sysbus.amp_Frames=0~0 prop:sysbus.amp_Level=0~0
+
+# ---- ATmega168 boards (Nano 168, Diecimila) ----
+nano168 | ex:01.Basics/Blink                 | 3.5 | toggles:13>=3
+nano168 | ex:04.Communication/ASCIITable     | 5   | uart:~,_dec:_126,_hex:_7E,_oct:_176,_bin:_1111110
+nano168 | lib:EEPROM/eeprom_crc              | 0.5 | uart:EEPROM_length:_512 uart:CRC32_of_EEPROM_data:_0xBA096104 uart:Done!
+nano168 | local:ram168                    | 0.5 | uart:RAMEND=0x4FF uart:sum=94455_bad=0 uart:ee511=A5 uart:eelen=512 uart:RAM168DONE
+nano168 | local:selftest | 1.3 | uart:SELFTEST_DONE uart:delay250_millis=250 uart:A0=512 uart:A1=204 uart:eeprom10=5A uart:int0Count=3 uart:float=6.2832 adc:0=2.5 adc:1=1.0 at:0.6:portd_SetInput_2_false at:0.61:portd_SetInput_2_true at:0.62:portd_SetInput_2_false at:0.63:portd_SetInput_2_true at:0.64:portd_SetInput_2_false toggles:13>=1
+diecimila168 | ex:01.Basics/DigitalReadSerial | 0.6 | uart:0 input:0.3:2=1 uart:1

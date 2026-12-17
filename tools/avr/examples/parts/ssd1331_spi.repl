@@ -1,0 +1,5 @@
+// SSD1331 96x64 colour OLED on hardware SPI: CS D10 (PB2), D/C D8 (PB0) (RST D9 left open)
+oled: Parts.SSD1331 @ spi 10
+
+portb:
+    0 -> oled@0

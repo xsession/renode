@@ -1,0 +1,213 @@
+// Nordic nRF54L15, application core: Arm Cortex-M33 at 128 MHz with FPU, 1524 KB RRAM, 256 KB RAM. A RISC-V coprocessor
+// (FLPR, VPR00 at 0x5004C000) is not modelled. Reference: nRF54L15 Product Specification (docs.nordicsemi.com, ps_nrf54l15:
+// memory, instantiation table), the nRF54L15 MDK SVD and nrf54l15 Zephyr devicetree (nRF Connect SDK v2.6.0).
+// Peripherals are at 0x5000 0000 for secure code and at 0x4000 0000 for non-secure code; the interrupt number of a
+// peripheral is its ID, bits 20:12 of its address (UARTE20 0x500C6000 -> 198). The serial blocks (SPIM/SPIS/TWIM/TWIS/UARTE
+// share an ID and address) are UARTEs here; a board file can replace one.
+// GRTC: interrupt groups 0-3 are IRQs 226-229; the secure application core uses group 2 (IRQ 228, nrfx hal/nrf_grtc.h),
+// which this file wires. Counter 1 MHz.
+// Not modelled (Tag): DPPIC/PPIB event routing, SPU/MPC (TrustZone protection), RRAMC programming, CRACEN, KMU, AAR/CCM/ECB,
+// RADIO, SAADC, NFCT, TEMP, PWM, I2S, QDEC, PDM, COMP/LPCOMP, GPIOTE, TIMER00/TIMER10 (128/32 MHz base clocks; TIMER20-24
+// run on the 16 MHz nRF52 timer model with 6 of their 8 compare channels), oscillators and regulators (register storage),
+// the FLPR (VPR) RISC-V core, TAMPC, GLITCHDET.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 128000000
+    IRQ -> cpu@0
+
+// RRAM (non-volatile, 1524 KB = 1.5 MB - 12 KB; the top 12 KB are not usable application memory)
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x17D000
+
+ram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x40000
+
+ficr: Memory.ArrayMemory @ sysbus 0x00FFC000
+    size: 0x1000
+
+uicr: Memory.ArrayMemory @ sysbus 0x00FFD000
+    size: 0x1000
+    initialValue: 0xFF
+
+sicr: Memory.ArrayMemory @ sysbus 0x00FFE000
+    size: 0x1000
+    initialValue: 0xFF
+
+uart00: UART.NRF54H20_UARTE @ {
+        sysbus 0x5004A000;
+        sysbus 0x4004A000
+    }
+    IRQ -> nvic@74
+
+uart20: UART.NRF54H20_UARTE @ {
+        sysbus 0x500C6000;
+        sysbus 0x400C6000
+    }
+    IRQ -> nvic@198
+
+uart21: UART.NRF54H20_UARTE @ {
+        sysbus 0x500C7000;
+        sysbus 0x400C7000
+    }
+    IRQ -> nvic@199
+
+uart22: UART.NRF54H20_UARTE @ {
+        sysbus 0x500C8000;
+        sysbus 0x400C8000
+    }
+    IRQ -> nvic@200
+
+uart30: UART.NRF54H20_UARTE @ {
+        sysbus 0x50104000;
+        sysbus 0x40104000
+    }
+    IRQ -> nvic@260
+
+grtc: Timers.NRF54L_GRTC @ {
+        sysbus 0x500E2000;
+        sysbus 0x400E2000
+    }
+    numberOfEvents: 12
+    frequency: 1000000
+    IRQ -> nvic@228
+
+clock: Miscellaneous.NRF54L_CLOCK @ {
+        sysbus 0x5010E000;
+        sysbus 0x4010E000
+    }
+    IRQ -> nvic@270
+
+gpio0: GPIOPort.NRF54L_GPIO @ {
+        sysbus 0x5010A000;
+        sysbus 0x4010A000
+    }
+
+gpio1: GPIOPort.NRF54L_GPIO @ {
+        sysbus 0x500D8200;
+        sysbus 0x400D8200
+    }
+
+gpio2: GPIOPort.NRF54L_GPIO @ {
+        sysbus 0x50050400;
+        sysbus 0x40050400
+    }
+
+timer20: Timers.NRF52840_Timer @ {
+        sysbus 0x500CA000;
+        sysbus 0x400CA000
+    }
+    numberOfEvents: 6
+    IRQ -> nvic@202
+
+timer21: Timers.NRF52840_Timer @ {
+        sysbus 0x500CB000;
+        sysbus 0x400CB000
+    }
+    numberOfEvents: 6
+    IRQ -> nvic@203
+
+timer22: Timers.NRF52840_Timer @ {
+        sysbus 0x500CC000;
+        sysbus 0x400CC000
+    }
+    numberOfEvents: 6
+    IRQ -> nvic@204
+
+timer23: Timers.NRF52840_Timer @ {
+        sysbus 0x500CD000;
+        sysbus 0x400CD000
+    }
+    numberOfEvents: 6
+    IRQ -> nvic@205
+
+timer24: Timers.NRF52840_Timer @ {
+        sysbus 0x500CE000;
+        sysbus 0x400CE000
+    }
+    numberOfEvents: 6
+    IRQ -> nvic@206
+
+rtc10: Timers.NRF52840_RTC @ {
+        sysbus 0x50086000;
+        sysbus 0x40086000
+    }
+    numberOfEvents: 4
+    IRQ -> nvic@134
+
+rtc30: Timers.NRF52840_RTC @ {
+        sysbus 0x50105000;
+        sysbus 0x40105000
+    }
+    numberOfEvents: 4
+    IRQ -> nvic@261
+
+wdt30: Timers.NRF52840_Watchdog @ sysbus 0x50108000
+    IRQ -> nvic@264
+
+wdt31: Timers.NRF52840_Watchdog @ sysbus 0x50109000
+    IRQ -> nvic@265
+
+// OSCILLATORS / REGULATORS (0x50120000) and MEMCONF: register storage
+oscillators: Memory.ArrayMemory @ {
+        sysbus 0x50120000;
+        sysbus 0x40120000
+    }
+    size: 0x1000
+
+memconf: Memory.ArrayMemory @ {
+        sysbus 0x500CF000;
+        sysbus 0x400CF000
+    }
+    size: 0x1000
+
+sysbus:
+    init:
+        Tag <0x50040000, 0x50040FFF> "SPU00"
+        Tag <0x50041000, 0x50041FFF> "MPC00"
+        Tag <0x50042000, 0x50042FFF> "DPPIC00"
+        Tag <0x50043000, 0x50043FFF> "PPIB00"
+        Tag <0x50044000, 0x50044FFF> "PPIB01"
+        Tag <0x50045000, 0x50045FFF> "KMU"
+        Tag <0x50046000, 0x50046FFF> "AAR00_CCM00"
+        Tag <0x50047000, 0x50047FFF> "ECB00"
+        Tag <0x50048000, 0x50048FFF> "CRACEN"
+        Tag <0x5004B000, 0x5004BFFF> "RRAMC_GLITCHDET"
+        Tag <0x5004C000, 0x5004CFFF> "VPR00_FLPR"
+        Tag <0x50052000, 0x50052FFF> "CTRLAP"
+        Tag <0x50053000, 0x50053FFF> "TAD"
+        Tag <0x50055000, 0x50055FFF> "TIMER00"
+        Tag <0x50080000, 0x50080FFF> "SPU10"
+        Tag <0x50082000, 0x50082FFF> "DPPIC10"
+        Tag <0x50083000, 0x50083FFF> "PPIB10"
+        Tag <0x50084000, 0x50084FFF> "PPIB11"
+        Tag <0x50085000, 0x50085FFF> "TIMER10"
+        Tag <0x50087000, 0x50087FFF> "EGU10"
+        Tag <0x5008A000, 0x5008AFFF> "RADIO"
+        Tag <0x500C0000, 0x500C0FFF> "SPU20"
+        Tag <0x500C2000, 0x500C2FFF> "DPPIC20"
+        Tag <0x500C3000, 0x500C3FFF> "PPIB20"
+        Tag <0x500C4000, 0x500C4FFF> "PPIB21"
+        Tag <0x500C5000, 0x500C5FFF> "PPIB22"
+        Tag <0x500C9000, 0x500C9FFF> "EGU20"
+        Tag <0x500D2000, 0x500D2FFF> "PWM20"
+        Tag <0x500D3000, 0x500D3FFF> "PWM21"
+        Tag <0x500D4000, 0x500D4FFF> "PWM22"
+        Tag <0x500D5000, 0x500D5FFF> "SAADC"
+        Tag <0x500D6000, 0x500D6FFF> "NFCT"
+        Tag <0x500D7000, 0x500D7FFF> "TEMP"
+        Tag <0x500DA000, 0x500DAFFF> "GPIOTE20"
+        Tag <0x500DC000, 0x500DCFFF> "TAMPC"
+        Tag <0x500DD000, 0x500DDFFF> "I2S20"
+        Tag <0x500E0000, 0x500E0FFF> "QDEC20"
+        Tag <0x500E1000, 0x500E1FFF> "QDEC21"
+        Tag <0x50100000, 0x50100FFF> "SPU30"
+        Tag <0x50102000, 0x50102FFF> "DPPIC30"
+        Tag <0x50103000, 0x50103FFF> "PPIB30"
+        Tag <0x50106000, 0x50106FFF> "COMP_LPCOMP"
+        Tag <0x5010C000, 0x5010CFFF> "GPIOTE30"
+        Tag <0x51800000, 0x5180FFFF> "CRACENCORE"

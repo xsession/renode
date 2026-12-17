@@ -1,0 +1,6 @@
+// SH1107 128x128 OLED on the Mega's hardware SPI: CS D53 (PB0), D/C D9 (PH6)
+oled: Parts.SH1107 @ spi 8
+    rows: 128
+
+porth:
+    6 -> oled@0

@@ -1,0 +1,13 @@
+// ATGM336H GNSS receiver on SoftwareSerial: MCU RX D4 (PD4) <- receiver TX, MCU TX D3 (PD3) -> receiver RX, 4800 bps (set with $PCAS01,0 for the TinyGPSPlus examples, which use 4800)
+gpsuart: Parts.PinUART @ portd 3
+    baud: 4800
+
+portd:
+    3 -> gpsuart@0
+
+gpsuart:
+    TX -> portd@4
+
+gps: Parts.ATGM336H @ sysbus
+    uart: gpsuart
+    baud: 4800

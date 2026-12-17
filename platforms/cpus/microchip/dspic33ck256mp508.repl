@@ -1,18 +1,205 @@
-// UNFINISHED: the core has no settings for the dsPIC33C family and none of its peripherals, a newer generation than those
-// of the dsPIC33F/E, has a model.
-// The file loads, and is left out of embeddyn's chip list.
+// UNFINISHED: the core lacks the dsPIC33C-only instructions; XC16 emits BFINS for bit-field writes (PLLFBDbits.PLLFBDIV = 150 is an illegal opcode reset), so most real programs stop early. Peripherals run: test/hello33ck_nobf.c (UART1, PLL, Timer1, SCCP1, PPS, echo) passes. Needs tlib: BFINS/BFEXT, FLIM, MAX/MIN/MINZ, NORM, LAC.D/SAC.D, CTXTSWP, a dsPIC33C cpuType (Y RAM 0x5000-0x6FFF).
+// Microchip dsPIC33CK256MP508 (DS70005349): 16-bit DSC, 100 MIPS, 256 KB flash, 24 KB RAM, 80 pins (ports A-E),
+// 3 multiprotocol UARTs, 8 SCCP + 1 MCCP, Timer1, pin select RP32-RP79 (+ RP176-RP181 virtual).
+// Facts: XC16 v2.10 p33CK256MP508.gld/.h (SFR addresses), the MPLAB X device pack DSPIC33CK256MP508.PIC (interrupt
+// vectors, reset values, pin select codes, PMD bits; facts extracted with edc_facts.py) and the dsPIC33CK data sheet
+// register descriptions (UART, oscillator, SCCP).
 //
-// Microchip dsPIC33CK256MP508: 16-bit DSC, 100 MIPS, 256 KB of flash, 24 KB of RAM, 80 pins. Reference: DS70005349.
-// Data space from 0 (registers below 0x1000 are plain memory); the program word at address a is at 0x01000000 + 2*a.
+// CPU: CPU.dsPIC33 with the dsPIC33E settings (cpuType "dspic33ep128gm604"): the dsPIC33C core registers sit where the 33E
+// ones do (SPLIM 0x20, DSRPAG 0x32, DSWPAG 0x34, TBLPAG 0x54, INTCON1 0x8C0, SFRs to 0x0FFF, RAM and stack from 0x1000).
+// Core gaps (need tlib work, see the report): the dsPIC33C-only instructions (BFINS/BFEXT, FLIM/FLIM.V, MAX/MAX.V,
+// MIN/MIN.V/MINZ, NORM, LAC.D/SAC.D, CTXTSWP and the alternate W register sets), and the Y data range: the core takes
+// 0x3000-0x4FFF (33EP128GM604), the device's Y RAM is 0x5000-0x6FFF, so MAC-class prefetches there raise address errors.
+// Plain C (XC16 -mcpu=33CK256MP508 without DSP builtins or context-switch interrupt attributes) runs.
+// Bus layout: data space 0x0000-0xFFFF; program word at ISA address a at 0x01000000 + 2*a (tools/dspic30/hex2prog.py);
+// the configuration words are the last flash page (FOSCSEL at ISA 0x2BF18, FOSC 0x2BF1C). Fcy = Fosc / 2 (`osc`).
+//
+// Interrupt sources (vector order, intc inputs): 0 INT0, 1 T1, 2 CNA, 3 CNB, 4 DMA0, 6 CCP1, 7 CCT1, 8 DMA1, 9 SPI1RX, 10 SPI1TX, 11 U1RX, 12 U1TX, 13 ECCSBE, 14 NVM, 15 INT1, 16 SI2C1, 17 MI2C1, 18 DMA2, 19 CNC, 20 INT2, 21 DMA3, 23 CCP2, 24 CCT2, 25 C1, 26 INT3, 27 U2RX, 28 U2TX, 29 SPI2RX, 30 SPI2TX, 31 C1RX, 35 CCP3, 36 CCT3, 37 SI2C2, 38 MI2C2, 40 CCP4, 41 CCT4, 43 CCP5, 44 CCT5, 45 DMT, 46 CCP6, 47 CCT6, 48 QEI1, 49 U1E, 50 U2E, 51 CRC, 52 C1TX, 54 QEI2, 56 U3E, 57 U3RX, 58 U3TX, 59 SPI3RX, 60 SPI3TX, 61 ICD, 62 JTAG, 63 PTGSTEP, 64 I2C1BC, 65 I2C2BC, 67 PWM1, 68 PWM2, 69 PWM3, 70 PWM4, 71 PWM5, 72 PWM6, 73 PWM7, 74 PWM8, 75 CND, 76 CNE, 77 CMP1, 78 CMP2, 79 CMP3, 81 PTGWDT, 82 PTG0, 83 PTG1, 84 PTG2, 85 PTG3, 86 SENT1, 87 SENT1E, 88 SENT2, 89 SENT2E, 90 ADC, 91 ADCAN0, 92 ADCAN1, 93 ADCAN2, 94 ADCAN3, 95 ADCAN4, 96 ADCAN5, 97 ADCAN6, 98 ADCAN7, 99 ADCAN8, 100 ADCAN9, 101 ADCAN10, 102 ADCAN11, 103 ADCAN12, 104 ADCAN13, 105 ADCAN14, 106 ADCAN15, 107 ADCAN16, 108 ADCAN17, 109 ADCAN18, 110 ADCAN19, 111 ADCAN20, 112 ADCAN21, 113 ADCAN22, 114 ADCAN23, 115 ADFLT, 116 ADCMP0, 117 ADCMP1, 118 ADCMP2, 119 ADCMP3, 120 ADFLTR0, 121 ADFLTR1, 122 ADFLTR2, 123 ADFLTR3, 124 CLC1P, 125 CLC2P, 126 SPI1, 127 SPI2, 128 SPI3, 142 SI2C3, 143 MI2C3, 144 I2C3BC, 149 CCP7, 150 CCT7, 152 CCP8, 153 CCT8, 169 PEVTA, 170 PEVTB, 171 PEVTC, 172 PEVTD, 173 PEVTE, 174 PEVTF, 175 CLC3P, 176 CLC4P, 177 CLC1N, 178 CLC2N, 179 CLC3N, 180 CLC4N, 181 CCP9, 182 CCT9, 189 U1EVT, 190 U2EVT, 191 U3EVT, 192 ADCAN24, 193 ADCAN25, 194 PMP, 195 PMPE.
+// INT0-INT3 pin inputs of intc: 256-259 (INT0 is RB2, INT1-INT3 come through the pin select).
+// Pin select: RPn = 16 x port + pin (RB0 = RP32 ... RD15 = RP79); `ppsin` (RPINR0-49 at 0x0D04) takes the pin levels on
+// inputs 0-127 and drives the input functions in RPINR order; `ppsout` (RPOR0-23 at 0x0D80) puts the output functions
+// (inputs 128 + code: 1 U1TX, 3 U2TX, 27 U3TX, 15-20/42/43 OCM1-8, ...) on the RP pins. RPCON.IOLOCK is not enforced.
+// Not modelled (no model yet): DMA, ADC, PWM, comparators/DAC, op amps, SPI, I2C, CAN FD, QEI, SENT, CLC, PTG, CRC,
+// DMT, watchdog, the alternate vector table (AIVT) location of this family.
 
 cpu: CPU.dsPIC33 @ sysbus
     cpuType: "dspic33ep128gm604"
 
-registers: Memory.ArrayMemory @ sysbus 0x0000
-    size: 0x1000
-
 ram: Memory.MappedMemory @ sysbus 0x1000
     size: 0x6000
 
+// program flash ISA 0x000000-0x02BFFF (configuration words in its last page)
 flash: Memory.MappedMemory @ sysbus 0x01000000
     size: 0x58000
+
+// device ID / revision: ISA 0xFF0000
+devid: Memory.MappedMemory @ sysbus 0x02FE0000
+    size: 0x400
+
+intc: dsPIC30.dsPIC30_InterruptController @ sysbus 0x0800
+    cpu: cpu
+    sources: 196
+    flagRegisters: 13
+    ifsOffset: 0
+    iecOffset: 0x20
+    ipcOffset: 0x40
+    ipcCount: 49
+    intcon2Offset: 0xC2
+    inttregOffset: 0xC8
+    intPins: "0,15,20,26"
+    pinInputBase: 256
+    size: 0xCA
+    IRQ -> cpu@0
+
+// NVM controller (NVMCON, NVMADR/U, NVMKEY, NVMSRCADR/H): register storage only
+nvm: Memory.ArrayMemory @ sysbus 0x08D0
+    size: 0x10
+
+osc: dsPIC30.dsPIC33C_Oscillator @ sysbus 0x0F80
+    cpu: cpu
+    oscillatorFrequency: 8000000
+
+timer1: dsPIC30.dsPIC33C_Timer1 @ sysbus 0x0100
+    system: osc
+    intc: intc
+    source: 1
+    Pmd: osc
+    PmdBit: 11
+    IRQ -> intc@1
+
+uart1: dsPIC30.dsPIC33C_UART @ sysbus 0x0238
+    system: osc
+    Pmd: osc
+    PmdBit: 5
+    RxIRQ -> intc@11
+    TxIRQ -> intc@12
+    ErrIRQ -> intc@49
+
+uart2: dsPIC30.dsPIC33C_UART @ sysbus 0x0260
+    system: osc
+    Pmd: osc
+    PmdBit: 6
+    RxIRQ -> intc@27
+    TxIRQ -> intc@28
+    ErrIRQ -> intc@50
+
+uart3: dsPIC30.dsPIC33C_UART @ sysbus 0x0F00
+    system: osc
+    Pmd: osc
+    PmdBit: 35
+    RxIRQ -> intc@57
+    TxIRQ -> intc@58
+    ErrIRQ -> intc@56
+
+ccp1: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0950
+    system: osc
+    Pmd: osc
+    PmdBit: 16
+    IRQ -> intc@6
+    TimerIRQ -> intc@7
+
+ccp2: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0974
+    system: osc
+    Pmd: osc
+    PmdBit: 17
+    IRQ -> intc@23
+    TimerIRQ -> intc@24
+
+ccp3: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0998
+    system: osc
+    Pmd: osc
+    PmdBit: 18
+    IRQ -> intc@35
+    TimerIRQ -> intc@36
+
+ccp4: dsPIC30.dsPIC33C_SCCP @ sysbus 0x09BC
+    system: osc
+    Pmd: osc
+    PmdBit: 19
+    IRQ -> intc@40
+    TimerIRQ -> intc@41
+
+ccp5: dsPIC30.dsPIC33C_SCCP @ sysbus 0x09E0
+    system: osc
+    Pmd: osc
+    PmdBit: 20
+    IRQ -> intc@43
+    TimerIRQ -> intc@44
+
+ccp6: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0A04
+    system: osc
+    Pmd: osc
+    PmdBit: 21
+    IRQ -> intc@46
+    TimerIRQ -> intc@47
+
+ccp7: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0A28
+    system: osc
+    Pmd: osc
+    PmdBit: 22
+    IRQ -> intc@149
+    TimerIRQ -> intc@150
+
+ccp8: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0A4C
+    system: osc
+    Pmd: osc
+    PmdBit: 23
+    IRQ -> intc@152
+    TimerIRQ -> intc@153
+
+ccp9: dsPIC30.dsPIC33C_SCCP @ sysbus 0x0A70
+    system: osc
+    multiOutput: true
+    Pmd: osc
+    PmdBit: 24
+    IRQ -> intc@181
+    TimerIRQ -> intc@182
+
+porta: dsPIC30.dsPIC33C_GPIOPort @ sysbus 0x0E00
+    implementedPins: 0x001F
+    analogPinsMask: 0x001F
+    ChangeIRQ -> intc@2
+
+portb: dsPIC30.dsPIC33C_GPIOPort @ sysbus 0x0E1C
+    implementedPins: 0xFFFF
+    analogPinsMask: 0x039F
+    ChangeIRQ -> intc@3
+    [32-47] -> ppsin@[32-47]
+    18 -> intc@256
+
+portc: dsPIC30.dsPIC33C_GPIOPort @ sysbus 0x0E38
+    implementedPins: 0xFFFF
+    analogPinsMask: 0x00CF
+    ChangeIRQ -> intc@19
+    [32-47] -> ppsin@[48-63]
+
+portd: dsPIC30.dsPIC33C_GPIOPort @ sysbus 0x0E54
+    implementedPins: 0xFFFF
+    analogPinsMask: 0x2C00
+    ChangeIRQ -> intc@75
+    [32-47] -> ppsin@[64-79]
+
+porte: dsPIC30.dsPIC33C_GPIOPort @ sysbus 0x0E70
+    implementedPins: 0xFFFF
+    analogPinsMask: 0x000F
+    ChangeIRQ -> intc@76
+
+// RPCON (IOLOCK, stored)
+rpcon: Memory.ArrayMemory @ sysbus 0x0D00
+    size: 0x4
+
+ppsin: dsPIC30.dsPIC33E_PPS @ sysbus 0x0D04
+    inputs: "INT1=0.H,INT2=1.L,INT3=1.H,T1CK=2.H,TCKI1=3.L,ICM1=3.H,TCKI2=4.L,ICM2=4.H,TCKI3=5.L,ICM3=5.H,TCKI4=6.L,ICM4=6.H,TCKI5=7.L,ICM5=7.H,TCKI6=8.L,ICM6=8.H,TCKI7=9.L,ICM7=9.H,TCKI8=10.L,ICM8=10.H,OCFA=11.L,OCFB=11.H,PCI8=12.L,PCI9=12.H,PCI10=13.L,PCI11=13.H,QEIA1=14.L,QEIB1=14.H,QEINDX1=15.L,QEIHOM1=15.H,QEIA2=16.L,QEIB2=16.H,QEINDX2=17.L,QEIHOM2=17.H,U1RX=18.L,U1DSR=18.H,U2RX=19.L,U2DSR=19.H,SDI1=20.L,SCK1=20.H,SS1=21.L,REFOI=21.H,SDI2=22.L,SCK2=22.H,SS2=23.L,CAN1RX=26.L,U3RX=27.L,U3DSR=27.H,SDI3=29.L,SCK3=29.H,SS3=30.L,TCKI9=32.L,ICM9=33.L,OCFC=37.L,PCI17=37.H,PCI18=38.L,PCI12=42.L,PCI13=42.H,PCI14=43.L,PCI15=43.H,PCI16=44.L,SENT1=44.H,SENT2=45.L,CLCINA=45.H,CLCINB=46.L,CLCINC=46.H,CLCIND=47.L,ADCTRG=47.H,OCFD=48.L,U1CTS=48.H,U2CTS=49.L,U3CTS=49.H"
+    rpinrOffset: 0
+    size: 0x64
+    0 -> intc@257
+    1 -> intc@258
+    2 -> intc@259
+    3 -> timer1@0
+
+ppsout: dsPIC30.dsPIC33E_PPS @ sysbus 0x0D80
+    outputs: "0.L:32,0.H:33,1.L:34,1.H:35,2.L:36,2.H:37,3.L:38,3.H:39,4.L:40,4.H:41,5.L:42,5.H:43,6.L:44,6.H:45,7.L:46,7.H:47,8.L:48,8.H:49,9.L:50,9.H:51,10.L:52,10.H:53,11.L:54,11.H:55,12.L:56,12.H:57,13.L:58,13.H:59,14.L:60,14.H:61,15.L:62,15.H:63,16.L:64,16.H:65,17.L:66,17.H:67,18.L:68,18.H:69,19.L:70,19.H:71,20.L:72,20.H:73,21.L:74,21.H:75,22.L:76,22.H:77,23.L:78,23.H:79"
+    portB: portb
+    portC: portc
+    portD: portd
+    size: 0x36

@@ -1,0 +1,3 @@
+// TFmini-S in I2C mode (interface set to I2C and saved) at 0x10
+lidar: Parts.TFminiS @ twi 0x10
+    i2c: true

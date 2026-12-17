@@ -1,0 +1,12 @@
+// DYNAMIXEL Shield on an Arduino Mega: the DXL bus on Serial (USART0, D0/D1, as the library examples use it
+// on the Mega), DIR on D2 (PE4); one XL430-W250, ID 1, 57600 bps
+dxlbus: Parts.HalfDuplexServoBus @ porte 4
+    uart: usart0
+    directionPin: true
+
+porte:
+    4 -> dxlbus@0
+
+dxl1: Parts.DynamixelXL430 @ sysbus
+    bus: dxlbus
+    id: 1

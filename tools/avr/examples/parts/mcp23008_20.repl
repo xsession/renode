@@ -1,0 +1,16 @@
+// MCP23008 8-bit I/O expander at 0x20: LED on GP0, push button to GND on GP1, INT -> D7 (PD7)
+// (the wiring of the Adafruit MCP23XXX examples, which use the MCP23008 unless edited)
+mcp: Parts.MCP23017 @ twi 0x20
+    chip: "MCP23008"
+
+mcpled: Miscellaneous.LED @ mcp 0
+
+mcpbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+mcp:
+    0 -> mcpled@0
+    INTA -> portd@7
+
+mcpbutton:
+    Output -> mcp@1

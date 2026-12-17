@@ -1,0 +1,2 @@
+// MAX6675 thermocouple module on hardware SPI: SO -> D12 (MISO), SCK -> D13, CS -> D5 (PD5, slave address 8 * 3 + 5)
+thermo: Sensors.MAX6675 @ spi 29

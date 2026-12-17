@@ -1,0 +1,15 @@
+// MCP23017 16-bit I/O expander at 0x20 (A2..A0 low): LED on GPA0, push button to GND on GPA1, INTB -> D7 (PD7)
+// (the Adafruit examples' wiring; INTB proves IOCON.MIRROR, as the examples mirror INTA/INTB)
+mcp: Parts.MCP23017 @ twi 0x20
+
+mcpled: Miscellaneous.LED @ mcp 0
+
+mcpbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+mcp:
+    0 -> mcpled@0
+    INTB -> portd@7
+
+mcpbutton:
+    Output -> mcp@1

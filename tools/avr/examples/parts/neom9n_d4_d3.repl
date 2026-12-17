@@ -1,0 +1,13 @@
+// UbloxNeoM9N GNSS receiver on SoftwareSerial: MCU RX D4 (PD4) <- receiver TX, MCU TX D3 (PD3) -> receiver RX, 38400 bps
+gpsuart: Parts.PinUART @ portd 3
+    baud: 38400
+
+portd:
+    3 -> gpsuart@0
+
+gpsuart:
+    TX -> portd@4
+
+gps: Parts.UbloxNeoM9N @ sysbus
+    uart: gpsuart
+    baud: 38400

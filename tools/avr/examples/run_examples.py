@@ -8,7 +8,7 @@ ARDUINO_HOME is the directory holding its data/ and user/ folders (default: the 
 directory), ARDUINO_EXAMPLES the IDE's built-in examples (github.com/arduino/arduino-examples, examples/).
 
 Spec lines (default examples.txt; '#' starts a comment): "board | sketch | seconds | checks and options".
-Boards: uno, nano, promini, mega. Sketches: ex:01.Basics/Blink (the IDE's built-in examples,
+Boards: uno, nano, promini, mega, nano168, diecimila168. Sketches: ex:01.Basics/Blink (the IDE's built-in examples,
 $ARDUINO_EXAMPLES), lib:Servo/Sweep (an installed library's example), local:selftest (tools/avr/sketches).
 Checks (space separated; '_' stands for a space in TEXT):
   uart:TEXT       Serial (USART0) printed TEXT; uart1:..uart3: Serial1-3 on the Mega
@@ -39,6 +39,7 @@ Builds go to $TMPDIR/avr_examples (AVR_REBUILD=1 forces them). Exit status 1 on 
 import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -58,6 +59,9 @@ TMP = os.path.join(os.environ.get("TMPDIR", "/tmp"), "avr_examples")
 BOARDS = {
     "uno": dict(fqbn="arduino:avr:uno", repl="platforms/boards/arduino/arduino_uno.repl", variant="standard", uarts=["usart0"]),
     "nano": dict(fqbn="arduino:avr:nano:cpu=atmega328", repl="platforms/boards/arduino/arduino_nano.repl", variant="eightanaloginputs", uarts=["usart0"]),
+    # ATmega168 (16 KB flash, 1 KB RAM, 512 B EEPROM): Nano 3.0 / Diecimila with the 168
+    "nano168": dict(fqbn="arduino:avr:nano:cpu=atmega168", repl="platforms/boards/arduino/arduino_nano_168.repl", variant="eightanaloginputs", uarts=["usart0"]),
+    "diecimila168": dict(fqbn="arduino:avr:diecimila:cpu=atmega168", repl="platforms/boards/arduino/arduino_nano_168.repl", variant="standard", uarts=["usart0"]),
     "promini": dict(fqbn="arduino:avr:pro:cpu=16MHzatmega328", repl="platforms/boards/arduino/arduino_nano.repl", variant="eightanaloginputs", uarts=["usart0"]),
     "mega": dict(fqbn="arduino:avr:mega:cpu=atmega2560", repl="platforms/boards/arduino/arduino_mega_2560.repl", variant="mega", uarts=["usart0", "usart1", "usart2", "usart3"]),
     # native USB: Serial is the USB CDC port (see the usbhost option), Serial1 is USART1
@@ -287,6 +291,14 @@ def sketch_path(spec, core=None):
                     p = os.path.join(d, "examples", ex)
                     if os.path.isdir(p):
                         return p
+                    # a library that keeps its one example in example/ (TFMPlus): arduino-cli wants the folder named
+                    # like the sketch, so build a copy in TMP (the library's files stay out of this tree)
+                    alt = os.path.join(d, "example")
+                    if os.path.isfile(os.path.join(alt, ex + ".ino")):
+                        copy = os.path.join(TMP, "libexample", os.path.basename(d), ex)
+                        shutil.rmtree(copy, ignore_errors=True)
+                        shutil.copytree(alt, copy)
+                        return copy
         raise SystemExit("no library example " + name)
     if kind == "local":
         return os.path.join(HERE, "..", "sketches", name)

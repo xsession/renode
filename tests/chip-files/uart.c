@@ -28,6 +28,10 @@ static void put(char c){
   W(U+0x80)=c;
 #elif MODE==13 /* max32655 */
   W(U+0x20)=c;
+#elif MODE==14 /* stm32 f0/f3/f7/g0/g4/h7/l4/u5 usart */
+  while(!(W(U+0x1C)&0x80)); W(U+0x28)=c;
+#elif MODE==15 /* nRF54 UARTE (EasyDMA DMA.TX) */
+  static char b; b=c; W(U+0x168)=0; W(U+0x73C)=(unsigned)&b; W(U+0x740)=1; W(U+0x50)=1; while(!W(U+0x168));
 #endif
 }
 static void init(void){

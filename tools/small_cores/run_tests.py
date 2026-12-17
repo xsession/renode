@@ -3,7 +3,7 @@
 # Copyright (c) 2026 embeddyn contributors
 # This file is licensed under the MIT License.
 #
-"""Programs for the small processor cores (PIC16, PIC18, 8051, STM8) and the ColdFire, compiled and run in Renode.
+"""Programs for the small processor cores (PIC12, PIC16, PIC18, 8051, STM8) and the ColdFire, compiled and run in Renode.
 
 Each program exercises the chip's peripherals and tells its results on the UART; a case below says what to do from outside
 (bytes to the UART, levels at pins) and which lines must come back. For the ColdFire a second program does some thousand integer
@@ -44,12 +44,23 @@ def pic(chip, defines, wants, port='portb', pin=0):
                        f'sysbus.{port} OnGPIO {pin} false', *typed('ABCDE'), run(0.3), f'sysbus.{port} OnGPIO {pin} true', run(0.3)], wants=wants)
 
 
+def pic18(chip, define, pwm_hz, more=()):
+    """t_pic18x.c: the steps of pic() and then the CCP1 PWM (25 %, PR2 = 199 at prescale 1) read from the monitor."""
+    case = pic(chip, define, ['START', r'T0=\d+', r'T1=\d+', r'T2=\d+', 'ADC=256', 'EE=220', 'EE255=90', 'PWM', 'READY', 'RX=5', 'LAST=69',
+                              'EXT=1', 'SLEEP', 'WOKE=1', 'RST', 'START'])
+    case.update(source='t_pic18x.c', more=list(more), numbers=[(0.25, 1e-3), (pwm_hz, 1.0)])
+    case['steps'] += ['sysbus.ccp1 DutyCycle', 'sysbus.ccp1 Frequency']
+    return case
+
+
 EE = 'ee: Miscellaneous.AT24Cxx @ i2c 0x50 {{ sizeKbits: {} }}\nflashchip: Miscellaneous.W25Qxx @ spi {}\n'
 COMMON = [r'EE=220', 'READY', 'RX=5', 'LAST=69', 'SLEEP', 'WOKE=1']
 CASES = {
     'pic16f877a': pic('pic16f877a', '16F877A', ['START', 'T0=33\\d\\d', 'T1=13', 'T2=42\\d\\d', 'ADC=256', *COMMON, 'END']),
     'pic12f1822': pic('pic12f1822', '12F1822', ['START', 'ADC=256', *COMMON, 'RST', 'START'], 'porta', 2),
     'pic18f4520': pic('pic18f4520', '18F4520', ['START', 'ADC=256', *COMMON, 'RST', 'START']),
+    'pic18f4550': pic18('pic18f4550', '18F4550', 10000.0),
+    'pic18f45k22': pic18('pic18f45k22', '18F45K22', 20000.0, [('uart2', ['EUSART2 OK', 'EUSART2 OK'])]),
     'pic16f877a-bus': dict(tool='XC8', chip='microchip/pic16f877a', source='t_pic_bus.c', uart='uart', define='16F877A', extra=EE.format(256, 8),
                            steps=[run(0.3)], wants=['00 00 CA FE 01 EF 40 18']),
     'pic18f4520-bus': dict(tool='XC8', chip='microchip/pic18f4520', source='t_pic_bus.c', uart='uart', define='18F4520', extra=EE.format(256, 8),
@@ -85,6 +96,8 @@ def build(case, work):
     if case['tool'] == 'XC8':
         out = os.path.join(work, 'pic.elf')
         family = {'16': 'PIC16Fxxx_DFP', '12': 'PIC12-16F1xxx_DFP', '18': 'PIC18Fxxxx_DFP'}[case['define'][:2]]
+        if re.match(r'18F\d+K', case['define']):
+            family = 'PIC18F-K_DFP'
         packs = sorted(glob.glob(os.path.join(os.environ.get('XC8_PACKS', ''), family, '*', 'xc8')))
         cc += [f'-mdfp={packs[-1]}'] if packs else []
         subprocess.run([*cc, f'-mcpu={case["define"]}', '-O1', '-w', source, '-o', out], check=True, cwd=work, stdout=subprocess.DEVNULL)
@@ -109,12 +122,14 @@ def run_case(case, renode, work):
     firmware, wants = build(case, work)
     wants = wants + case['wants']
     uart = os.path.join(work, 'uart.txt')
+    more = [(name, os.path.join(work, name + '.txt'), more_wants) for name, more_wants in case.get('more', [])]
     lines = ['mach create', f'machine LoadPlatformDescription @{ROOT}/platforms/cpus/{case["chip"]}.repl']
     if case.get('extra'):
         with open(os.path.join(work, 'extra.repl'), 'w') as f:
             f.write(case['extra'])
         lines.append(f'machine LoadPlatformDescription @{work}/extra.repl')
     load = 'LoadELF' if firmware.endswith('.elf') else 'LoadHEX'
+    lines += [f'sysbus.{name} CreateFileBackend @{path} true' for name, path, _ in more]
     lines += [f'sysbus.{case["uart"]} CreateFileBackend @{uart} true', f'macro reset "sysbus {load} @{firmware}"', 'runMacro $reset', *case['steps'], 'quit']
     script = os.path.join(work, 'run.resc')
     with open(script, 'w') as f:
@@ -128,6 +143,19 @@ def run_case(case, renode, work):
             at = m.end()
         else:
             failures.append(f'no {want!r} from character {at} on')
+    for name, path, more_wants in more:
+        text, at = open(path, encoding='latin1').read() if os.path.exists(path) else '', 0
+        for want in more_wants:
+            m = re.compile(want).search(text, at)
+            if m:
+                at = m.end()
+            else:
+                failures.append(f'no {want!r} on {name} from character {at} on (it said {text!r})')
+    # numbers the monitor printed (one per line, in step order) against (value, tolerance)
+    printed = [float(line) for line in p.stdout.splitlines() if re.fullmatch(r'\s*[0-9]+(\.[0-9]+)?\s*', line)]
+    for k, (value, tolerance) in enumerate(case.get('numbers', [])):
+        if k >= len(printed) or abs(printed[k] - value) > tolerance:
+            failures.append(f'monitor number {k}: {printed[k] if k < len(printed) else None}, want {value} +- {tolerance}')
     failures += [line.strip() for line in p.stdout.splitlines() if 'ERROR' in line or 'There was an error' in line]
     if failures:
         failures.append('the UART said: ' + repr(got))

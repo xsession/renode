@@ -1,0 +1,13 @@
+// PMS5003 on SoftwareSerial: MCU RX D2 (PD2) <- sensor TX, MCU TX D3 (PD3) -> sensor RX, SET <- D4 (PD4)
+pmsuart: Parts.PinUART @ portd 3
+    baud: 9600
+
+portd:
+    11 -> pmsuart@0
+    12 -> pms@0
+
+pmsuart:
+    TX -> portd@2
+
+pms: Parts.PMS5003 @ sysbus
+    uart: pmsuart

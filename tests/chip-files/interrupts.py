@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Interrupts on the chips whose controller or timer model came with their platform file: serial echo and timer ticks on
-the MSP430F1xx/F4xx/F5529/FR2433, a timer through the AM3358's INTC, the GD32VF103's ECLIC and the CH32V307's PFIC.
-Same environment as uart.py. Prints what it sees; the expected values are beside each case."""
+the MSP430F1xx/F4xx/F5529/FR2433, a timer through the AM3358's INTC, the GD32VF103's ECLIC and the PFIC of the
+CH32V307 and CH32V203. Same environment as uart.py. Prints what it sees; the expected values are beside each case."""
 import os, re, struct, subprocess as s, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(os.path.dirname(HERE))
 A = os.environ.get('ARM_GCC', 'arm-none-eabi-gcc'); V = os.environ.get('RISCV_GCC', 'riscv-none-elf-gcc')
@@ -134,7 +134,7 @@ tick: addi sp,sp,-16
  addi sp,sp,16
  mret
 ''','gd/gd32vf103',[],['sysbus ReadDoubleWord 0x20000000','cpu PC'],98,101)
-asm('pfic',V,'-march=rv32imac_zicsr -mabi=ilp32',0,'''
+PFIC='''
 .globl _start
 _start: j go
 .align 2
@@ -163,5 +163,7 @@ tick: li t0,0xE000F000
  addi t1,t1,1
  sw t1,0(t0)
  mret
-''','wch/ch32v307',[],['sysbus ReadDoubleWord 0x20000000','cpu PC'],98,101)
+'''
+for chip in ('wch/ch32v307','wch/ch32v203c8'):
+    asm('pfic_'+chip.split('/')[1],V,'-march=rv32imac_zicsr -mabi=ilp32',0,PFIC,chip,[],['sysbus ReadDoubleWord 0x20000000','cpu PC'],98,101)
 sys.exit(bool(failed))

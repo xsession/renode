@@ -1,0 +1,12 @@
+// Two Feetech STS3215 (IDs 1 and 2, 1 Mbps) on Serial1 of an Arduino Mega (TX1 D18 / RX1 D19) through an
+// auto-direction half-duplex adapter (no DIR pin), servo 2 starting at 2048 too
+stsbus: Parts.HalfDuplexServoBus @ sysbus
+    uart: usart1
+
+sts1: Parts.FeetechSTS3215 @ sysbus
+    bus: stsbus
+    id: 1
+
+sts2: Parts.FeetechSTS3215 @ sysbus
+    bus: stsbus
+    id: 2

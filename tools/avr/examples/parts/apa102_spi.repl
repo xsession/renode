@@ -1,0 +1,3 @@
+// APA102 / DotStar strip of 20 LEDs on hardware SPI: DI on MOSI D11 (PB3), CI on SCK D13 (PB5); no chip select
+apa: Parts.APA102 @ spi -1
+    count: 20

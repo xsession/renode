@@ -1,0 +1,45 @@
+// UNFINISHED: the tree's 8051 models lack the STC15's own blocks (AUXR timer clocks, the STC Timer 2 that clocks UART1, IAP/EEPROM, P5, IE2); see below.
+// STC STC15W204S (SOP8/DIP8/SOP16/DIP16): 1T 8051 with an internal RC oscillator (its frequency is chosen when the chip is
+// programmed; 11.0592 MHz here), 4 KB flash, 256 B RAM, 1 KB data flash (EEPROM through IAP), timers T0 and T2 (no Timer 1),
+// one UART whose baud rate comes from T2. Sources: STC parametric table (4K flash, 256 B RAM, 1K EEPROM, timers T0/T2);
+// the STC15 series manual for the SFRs named below (not read in full for this file).
+//
+// What the tree's MCS51 models give: the standard 8051 instruction set, port P3 (P1 on the 16-pin packages), Timer 0 in the
+// 8051 modes, the UART's shift register and flags, IE/IP interrupts, IDLE/power-down.
+// Missing for this part:
+// - AUXR (0x8E): T0x12 (Timer 0 at SYSclk instead of SYSclk/12), T2R/T2_C/T/T2x12/S1ST2, the STC Timer 2 (T2H 0xD6, T2L 0xD7,
+//   a 16-bit auto-reload timer) and with it UART1's baud rate: the model takes Timer 1's, which this part does not have, so
+//   bytes go out with a wrong frame time.
+// - IAP/EEPROM (IAP_DATA 0xC2, IAP_ADDRH/L 0xC3/0xC4, IAP_CMD 0xC5, IAP_TRIG 0xC6 with 5A/A5, IAP_CONTR 0xC7).
+// - P5 (0xC8: P5.4, P5.5) and the PxM0/PxM1 pin modes; 0xC8 is plain storage here.
+// - IE2 (0xAF) and the extended interrupts, CLK_DIV (0x97), the STC watchdog (WDT_CONTR 0xC1), the power-down wake-up timer.
+// - P_SW1/AUXR1.DPS (0xA2) selects DPTR1 through DPL/DPH; the core's dual pointer is the Atmel kind (DPTR1 at 0x84/0x85).
+
+cpu: CPU.MCS51 @ sysbus
+    cpuType: "stc15w204s"
+    dualDataPointer: true
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x1000
+
+ram: MCS51.MCS51_RAM @ sysbus 0x100000
+    cpu: cpu
+    size: 256
+
+system: MCS51.MCS51_System @ sysbus 0x300000
+    cpu: cpu
+    frequency: 11059200
+    clocks: 1
+    timer2: false
+    watchdog: false
+
+port1: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 1
+
+port3: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 3
+
+uart: MCS51.MCS51_UART @ sysbus
+    system: system

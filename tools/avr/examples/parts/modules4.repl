@@ -1,0 +1,19 @@
+// A3144 Hall switch module on D2 (PD2), GUVA-S12SD UV module on A0, MAX4466 microphone amplifier on A1, PAM8403 left input on D9 (PB1)
+hall: Parts.HallSwitch @ sysbus
+
+uv: Parts.UvSensorModule @ sysbus
+    adc: adc
+    channel: 0
+    uvIndex: 5
+
+mic: Parts.ElectretAmplifier @ sysbus
+    adc: adc
+    channel: 1
+
+amp: Parts.ClassDAmplifier @ sysbus
+
+hall:
+    Output -> portd@2
+
+portb:
+    1 -> amp@0

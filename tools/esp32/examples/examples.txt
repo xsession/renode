@@ -4,3 +4,16 @@ ArduinoLoRa/LoRaSender | 12 | nofault uart:Sending~packet:~1 mon:spi3.lora~Packe
 GPS/TinyGPS_Example | 6 | nofault uart:Location | esp32:esp32:t-beam | T_BEAM_SX1278
 PMU | 4 | nofault uart:PMU | esp32:esp32:t-beam | T_BEAM_SX1278 T_BEAM
 Sensor/I2CScanner | 4 | nofault uart:0x34 | esp32:esp32:t-beam | T_BEAM_SX1278
+
+# ---- CST816S touch controller ----
+# CST816S with fbiego's CST816S library (ESP32 only: FunctionalInterrupt, IRAM_ATTR) on a bare ESP32, I2C0 21/22, RST 5, IRQ 4.
+# touch_test: chip id 180 (0xB4), firmware 1; a tap reports down, contact and a single click at the lift.
+lib:CST816S/touch_test | 3 | board:tools/esp32/examples/parts/esp32_cst816s.repl at:1.5:sysbus.i2c0.touch~Tap~120~80 nofault uart:0\t180-0-1 uart:NONE\t1\t0\t120\t80 uart:NONE\t1\t2\t120\t80 uart:SINGLE~CLICK\t0\t1\t120\t80 | esp32:esp32:t-beam |
+# double_click: the library sets MotionMask EnDClick, so the second tap of a double tap is a double click
+lib:CST816S/double_click | 3 | board:tools/esp32/examples/parts/esp32_cst816s.repl at:1.5:sysbus.i2c0.touch~DoubleTap~60~60 nofault uart:Double~Click~Count:~1 | esp32:esp32:t-beam |
+# auto_sleep: DisAutoSleep, AutoSleepTime 10 s, auto sleep on again; a swipe left
+lib:CST816S/auto_sleep | 3 | board:tools/esp32/examples/parts/esp32_cst816s.repl at:1.5:sysbus.i2c0.touch~Swipe~200~100~"left" nofault uart:Auto~sleep~disabled uart:Gesture:~SWIPE~LEFT\tPoints:~0\tEvent:~1\tX:~120\tY:~100 mon:sysbus.i2c0.touch~AutoSleepTime=0x0000000A | esp32:esp32:t-beam |
+# touch_test does not set EnDClick: a double tap is two single clicks
+lib:CST816S/touch_test | 3 | board:tools/esp32/examples/parts/esp32_cst816s.repl at:1.5:sysbus.i2c0.touch~DoubleTap~60~60 nofault uart:SINGLE~CLICK nouart:DOUBLE | esp32:esp32:t-beam |
+# auto sleep: 10 s after the last touch (or the setting) the chip is in its low-power scan
+lib:CST816S/auto_sleep | 12 | board:tools/esp32/examples/parts/esp32_cst816s.repl nofault mon:sysbus.i2c0.touch~LowPower=True | esp32:esp32:t-beam |

@@ -1,0 +1,4 @@
+// MCP4725 12-bit DAC at 0x62 (Adafruit breakout, A0 pin low); V_OUT wired to A0 (ADC channel 0), VDD 5 V
+dac: Parts.MCP4725 @ twi 0x62
+    adc: adc
+    channel: 0

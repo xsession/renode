@@ -1,0 +1,22 @@
+// PCF8574 at 0x20 (A2..A0 low): LED from 5 V to P7 (lit while P7 is low), push buttons to GND on P0 and P3,
+// INT (open drain, board pull-up) -> D2 (PD2); the wiring of the Adafruit PCF8574 examples
+pcf: Parts.PCF8574 @ twi 0x20
+
+pcfled: Miscellaneous.LED @ pcf 7
+    invert: true
+
+pcfbutton0: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+pcfbutton3: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+pcf:
+    7 -> pcfled@0
+    INT -> portd@2
+
+pcfbutton0:
+    Output -> pcf@0
+
+pcfbutton3:
+    Output -> pcf@3

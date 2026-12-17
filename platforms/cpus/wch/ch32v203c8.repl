@@ -1,0 +1,88 @@
+// WCH CH32V203C8 (LQFP48/QFN48): RISC-V RV32IMAC (QingKe V4B, no FPU) at up to 144 MHz, 20 KB SRAM, 224 KB code flash of which
+// the first 64 KB run without wait states (the data sheet's "64K Flash" is that zero-wait area; the rest is the slower
+// non-zero-wait area, both mapped here). Sources: CH32V203 data sheet V2.7 (table 2-1, figure 2-2 memory map), WCH's
+// ch32v20x.h (CH32V20x_D6: interrupt numbers, base addresses). 37 GPIOs: PA0-15, PB0-15, PC13-15, PD0-1.
+// Interrupts: 12 SysTick, 14 software, 53-55 USART1-3, 61 UART4. GPIO and USART have the STM32F1 register layout; PFIC and
+// SysTick as on the CH32V307.
+// Not modelled (tags): TIM1 (advanced), TIM2-4, DMA1, ADC1/2 + TouchKey, OPA1/2, SPI1/2, I2C1/2, bxCAN1, USBD, USBFS (OTG FS),
+// RTC/BKP, IWDG/WWDG, CRC, EXTI, AFIO, flash interface; the V4B's hardware stack for interrupts.
+
+cpu: CPU.RiscV32 @ sysbus
+    cpuType: "rv32imac_zicsr_zifencei"
+    privilegedArchitecture: PrivilegedArchitecture.Priv1_11
+    timeProvider: empty
+    hartId: 0
+
+pfic: WCH.WCH_PFIC @ sysbus 0xE000E000
+    cpu: cpu
+    0 -> cpu@11
+
+// the core clock after reset: the 8 MHz HSI (programs that switch to the PLL should set this to 144000000)
+systick: WCH.WCH_SysTick @ sysbus 0xE000F000
+    frequency: 8000000
+    IRQ -> pfic@12
+    SWI -> pfic@14
+
+flash: Memory.MappedMemory @ {
+        sysbus 0x00000000;
+        sysbus 0x08000000
+    }
+    size: 0x38000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x5000
+
+// system flash (boot loader, 28 KB), vendor bytes and option bytes
+bootrom: Memory.MappedMemory @ sysbus 0x1FFF8000
+    size: 0x8000
+
+rcc: WCH.WCH_RCC @ sysbus 0x40021000
+
+usart1: UART.STM32_UART @ sysbus <0x40013800, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@53
+
+usart2: UART.STM32_UART @ sysbus <0x40004400, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@54
+
+usart3: UART.STM32_UART @ sysbus <0x40004800, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@55
+
+uart4: UART.STM32_UART @ sysbus <0x40004C00, +0x400>
+    frequency: 8000000
+    IRQ -> pfic@61
+
+gpioPortA: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010800, +0x400>
+
+gpioPortB: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010C00, +0x400>
+
+gpioPortC: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011000, +0x400>
+
+gpioPortD: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011400, +0x400>
+
+sysbus:
+    init:
+        Tag <0x40000000 0xC00> "TIM2-TIM4"
+        Tag <0x40002800 0x400> "RTC"
+        Tag <0x40002C00 0x400> "WWDG"
+        Tag <0x40003000 0x400> "IWDG"
+        Tag <0x40003800 0x400> "SPI2"
+        Tag <0x40005400 0x400> "I2C1"
+        Tag <0x40005800 0x400> "I2C2"
+        Tag <0x40005C00 0x400> "USBD"
+        Tag <0x40006000 0x400> "USBD/CAN shared 512 B SRAM"
+        Tag <0x40006400 0x400> "bxCAN1"
+        Tag <0x40006C00 0x400> "BKP"
+        Tag <0x40007000 0x400> "PWR"
+        Tag <0x40010000 0x400> "AFIO"
+        Tag <0x40010400 0x400> "EXTI"
+        Tag <0x40012400 0x800> "ADC1, ADC2 (TouchKey)"
+        Tag <0x40012C00 0x400> "TIM1"
+        Tag <0x40013000 0x400> "SPI1"
+        Tag <0x40020000 0x400> "DMA1"
+        Tag <0x40022000 0x400> "FLASH"
+        Tag <0x40023000 0x400> "CRC"
+        Tag <0x40023800 0x400> "EXTEND, OPA"
+        Tag <0x50000000 0x40000> "USBFS"

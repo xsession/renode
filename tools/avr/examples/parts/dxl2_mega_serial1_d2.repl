@@ -1,0 +1,16 @@
+// Two DYNAMIXEL XL430-W250 (IDs 1 and 2, 57600 bps) on a half-duplex bus on Serial1 of an Arduino Mega
+// (USART1, TX1 D18 / RX1 D19) through a direction buffer whose DIR line is D2 (PE4)
+dxlbus: Parts.HalfDuplexServoBus @ porte 4
+    uart: usart1
+    directionPin: true
+
+porte:
+    4 -> dxlbus@0
+
+dxl1: Parts.DynamixelXL430 @ sysbus
+    bus: dxlbus
+    id: 1
+
+dxl2: Parts.DynamixelXL430 @ sysbus
+    bus: dxlbus
+    id: 2
