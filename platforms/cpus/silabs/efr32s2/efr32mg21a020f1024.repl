@@ -1,0 +1,270 @@
+// Silicon Labs EFR32MG21A020F1024 (IM32, QFN32): Series 2 xG21 (config 1), Cortex-M33 with TrustZone, 1024 KB flash, 96 KB RAM,
+// 2.4 GHz radio with the +20 dBm PA (the "20"), Secure Element "A" (Secure Vault Mid). Sources: Gecko SDK header
+// efr32mg21a020f1024im32.h (gecko_sdk 4.4: memory map, every *_S/*_NS base address, IRQn numbers, *_PRESENT/*_COUNT) and the
+// EFR32MG21 data sheet. DEVINFO DEVICENUM = (letter - 'A') * 1000 + number = 20 for A020 (Gecko SDK em_system.c).
+//
+// Written from efr32xg22.repl: the xG21 has the same Series 2 address layout, with these differences (header):
+//   USART0/1/2 at 0x40058000/0x4005C000/0x40060000 (the xG22 has TIMER4 at 0x40058000 and no USART2); TIMER0-3 only;
+//   no EUART, no DCDC, no PDM, no CRYPTOACC (RADIOAES and the SE mailbox instead), WDOG1, ACMP0/1, LVGD, HFRCOEM23;
+//   the interrupt numbers differ from the xG22 above 5 (EMU 5, TIMER0-3 6-9, RTCC 10, USART0-2 RX/TX 11-16, ...).
+// Not emulated: the radio (RAC, FRC, MODEM, AGC, SYNTH, PROTIMER, BUFC, PRORTC and the radio sequencer Cortex-M0+ with its
+// SEQRAM/FRCRAM; SEQRAM/FRCRAM are plain memory here so start-up code that clears them runs) - tags; IADC0, LETIMER0, ACMP0/1,
+// BURTC, BURAM, GPCRC, PRS, ICACHE0, LVGD, FSRCO, ULFRCO, HFRCOEM23, WDOG1 (tags).
+// Stand-ins: the xG21's own IP versions of CMU, EMU, HFRCO, HFXO, LFRCO, SYSCFG, SMU, LDMA, RTCC, WDOG, MSC and the SE mailbox
+// have no model of their own; the xG22/xG24 models are used (as the xG22 file uses MSC_3 for its MSC_1). Their register maps are
+// close but not checked register by register: the xG21 CMU has no CLKEN0/CLKEN1 (its peripheral clocks are always on), which
+// costs nothing because xG21 software does not write them. USART, TIMER and I2C are the same IP as on the xG22.
+// The USART/LDMA request lines are not wired (the xG21 LDMAXBAR source numbers were not checked).
+// DEVINFO.PART: family EFR32MG21 (SDID 200 in the Gecko SDK device header), DEVICENUM 20.
+// HFXO and SysTick at 38.4 MHz (the crystal of Silicon Labs' xG21 radio boards; a board file can change hfxoFrequency).
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x18000
+
+seqram: Memory.MappedMemory @ {
+        sysbus 0xA0000000;
+        sysbus 0xB0000000
+    }
+    size: 0x2000
+
+frcram: Memory.MappedMemory @ {
+        sysbus 0xA0002000;
+        sysbus 0xB0002000
+    }
+    size: 0x1000
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x100000
+    ResetByte: 0xFF
+
+nvic: IRQControllers.NVIC @ {
+        sysbus new Bus.BusPointRegistration { address: 0xE000E000; cpu: cpu };
+        sysbus new Bus.BusMultiRegistration { address: 0xE002E000; size: 0x1000; region: "NonSecure"; cpu: cpu }
+    }
+    -> cpu@0
+    systickFrequency: 38400000
+
+cpu: CPU.CortexM @ sysbus
+    nvic: nvic
+    cpuType: "cortex-m33"
+    cpuId: 0
+
+i2c0: I2C.EFR32_I2CController @ {
+        sysbus <0x4A010000, +0x4000>; // I2C0_S
+        sysbus <0x5A010000, +0x4000>  // I2C0_NS
+    }
+    -> nvic@27
+
+i2c1: I2C.EFR32_I2CController @ {
+        sysbus <0x40068000, +0x4000>; // I2C1_S
+        sysbus <0x50068000, +0x4000>  // I2C1_NS
+    }
+    -> nvic@28
+
+usart0: UART.SiLabs_USART_0 @ {
+        sysbus <0x40058000, +0x4000>; // USART0_S
+        sysbus <0x50058000, +0x4000>  // USART0_NS
+    }
+    clockFrequency: 38400000
+    ReceiveIRQ -> nvic@11
+    TransmitIRQ -> nvic@12
+
+usart1: UART.SiLabs_USART_0 @ {
+        sysbus <0x4005C000, +0x4000>; // USART1_S
+        sysbus <0x5005C000, +0x4000>  // USART1_NS
+    }
+    clockFrequency: 38400000
+    ReceiveIRQ -> nvic@13
+    TransmitIRQ -> nvic@14
+
+usart2: UART.SiLabs_USART_0 @ {
+        sysbus <0x40060000, +0x4000>; // USART2_S
+        sysbus <0x50060000, +0x4000>  // USART2_NS
+    }
+    clockFrequency: 38400000
+    ReceiveIRQ -> nvic@15
+    TransmitIRQ -> nvic@16
+
+smu: Miscellaneous.SiLabs.SiLabs_SMU_1 @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x44008000; size: 0x4000; region: "smu_s" }; // SMU_S
+        sysbus new Bus.BusMultiRegistration { address: 0x54008000; size: 0x4000; region: "smu_ns" } // SMU_NS
+    }
+    cpu0: cpu
+    SecureIRQ -> nvic@3
+    SecurePriviledgedIRQ -> nvic@4
+
+msc: Miscellaneous.SiLabs.SiLabs_MSC_3 @ {
+        sysbus <0x40030000, +0x4000>; // MSC_S
+        sysbus <0x50030000, +0x4000>  // MSC_NS
+    }
+    cpu: cpu
+    flashSize: 0x100000
+    flashPageSize: 0x2000
+    flashBaseAddress: 0x00000000
+    IRQ -> nvic@51
+
+gpioPort: GPIOPort.SiLabs_GPIO_1 @ {
+        sysbus <0x4003C000, +0x4000>; // GPIO_S
+        sysbus <0x5003C000, +0x4000>  // GPIO_NS
+    }
+    OddIRQ -> nvic@25
+    EvenIRQ -> nvic@26
+
+bitclear: Miscellaneous.BitAccess
+    address: 0x2000
+    mode: BitAccessMode.Clear
+
+bitset: Miscellaneous.BitAccess
+    address: 0x1000
+    mode: BitAccessMode.Set
+
+rtcc: Timers.SiLabs_RTCC_1 @ {
+        sysbus <0x48000000, +0x4000>; // RTCC_S
+        sysbus <0x58000000, +0x4000>  // RTCC_NS
+    }
+    frequency: 32768
+    IRQ -> nvic@10
+
+timer0: Timers.SiLabs_TIMER_0 @ {
+        sysbus <0x40048000, +0x4000>; // TIMER0_S
+        sysbus <0x50048000, +0x4000>  // TIMER0_NS
+    }
+    -> nvic@6
+
+timer1: Timers.SiLabs_TIMER_0 @ {
+        sysbus <0x4004C000, +0x4000>; // TIMER1_S
+        sysbus <0x5004C000, +0x4000>  // TIMER1_NS
+    }
+    -> nvic@7
+
+timer2: Timers.SiLabs_TIMER_0 @ {
+        sysbus <0x40050000, +0x4000>; // TIMER2_S
+        sysbus <0x50050000, +0x4000>  // TIMER2_NS
+    }
+    -> nvic@8
+
+timer3: Timers.SiLabs_TIMER_0 @ {
+        sysbus <0x40054000, +0x4000>; // TIMER3_S
+        sysbus <0x50054000, +0x4000>  // TIMER3_NS
+    }
+    -> nvic@9
+
+ldma: DMA.SiLabs_LDMA_0_1 @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x40040000; size: 0x4000; region: "ldma" };     // LDMA_S
+        sysbus new Bus.BusMultiRegistration { address: 0x50040000; size: 0x4000; region: "ldma" };     // LDMA_NS
+        sysbus new Bus.BusMultiRegistration { address: 0x40044000; size: 0x4000; region: "ldmaxbar" }; // LDMAXBAR_S
+        sysbus new Bus.BusMultiRegistration { address: 0x50044000; size: 0x4000; region: "ldmaxbar" }  // LDMAXBAR_NS
+    }
+    context: cpu
+    -> nvic@21
+
+wdog0: Miscellaneous.SiLabs.SiLabs_WDOG_1 @ {
+        sysbus <0x4A018000, +0x4000>; // WDOG0_S
+        sysbus <0x5A018000, +0x4000>  // WDOG0_NS
+    }
+    -> nvic@43
+
+deviceInformation: Miscellaneous.SiLabs.SiLabs_DeviceInformation @ sysbus 0x0FE08000
+    deviceFamily: DeviceFamily.EFR32MG21
+    deviceNumber: 20
+    flashDevice: flash
+    sramDevice: sram
+
+cmu: Miscellaneous.SiLabs.SiLabs_CMU_1 @ {
+        sysbus <0x40008000, +0x4000>; // CMU_S
+        sysbus <0x50008000, +0x4000>  // CMU_NS
+    }
+    hfxoFrequency: 38400000
+
+lfxo: Miscellaneous.SiLabs.SiLabs_LFXO_0 @ {
+        sysbus <0x40020000, +0x4000>; // LFXO_S
+        sysbus <0x50020000, +0x4000>  // LFXO_NS
+    }
+
+hfrco0: Miscellaneous.SiLabs.SiLabs_HFRCO_1 @ {
+        sysbus <0x40010000, +0x4000>; // HFRCO0_S
+        sysbus <0x50010000, +0x4000>  // HFRCO0_NS
+    }
+
+dpll: Miscellaneous.SiLabs.SiLabs_DPLL_0 @ {
+        sysbus <0x4001C000, +0x4000>; // DPLL0_S
+        sysbus <0x5001C000, +0x4000>  // DPLL0_NS
+    }
+
+lfrco: Miscellaneous.SiLabs.SiLabs_LFRCO_1 @ {
+        sysbus <0x40024000, +0x4000>; // LFRCO_S
+        sysbus <0x50024000, +0x4000>  // LFRCO_NS
+    }
+
+hfxo: Miscellaneous.SiLabs.SiLabs_HFXO_2 @ {
+        sysbus <0x4000C000, +0x4000>; // HFXO0_S
+        sysbus <0x5000C000, +0x4000>  // HFXO0_NS
+    }
+    startupDelayTicks: 9
+    IRQ -> nvic@45
+
+emu: Miscellaneous.SiLabs.SiLabs_EMU_1 @ {
+        sysbus <0x40004000, +0x4000>; // EMU_S
+        sysbus <0x50004000, +0x4000>  // EMU_NS
+    }
+
+syscfg: Miscellaneous.SiLabs.SiLabs_SYSCFG_1 @ {
+        sysbus <0x4007C000, +0x4000>; // SYSCFG_S
+        sysbus <0x5007C000, +0x4000>  // SYSCFG_NS
+    }
+
+radioaes: Miscellaneous.SiLabs.SiLabs_SYMCRYPTO_1 @ {
+        sysbus <0x44000000, +0x7FF>; // RADIOAES_S
+        sysbus <0x54000000, +0x7FF>  // RADIOAES_NS
+    }
+    IRQ -> nvic@49
+
+semailbox: Miscellaneous.SiLabs.SiLabs_SEMAILBOX_1 @ {
+        sysbus <0x4C000000, +0x4000>; // SEMAILBOX_HOST_S (the header's NS base is the S one)
+        sysbus <0x5C000000, +0x4000>
+    }
+    RxIRQ -> nvic@1
+    TxIRQ -> nvic@2
+
+itm : Miscellaneous.SiLabs.SiLabs_ITM @ sysbus 0xE0000000
+
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 38400000
+
+flashuserdata: Miscellaneous.SiLabs.SiLabs_FlashUserData @ sysbus <0x0FE00000, +0x7F>
+
+sysbus:
+    init add:
+        Tag <0x40018000, 0x4001BFFF> "FSRCO_S"
+        Tag <0x40028000, 0x4002BFFF> "ULFRCO_S"
+        Tag <0x40034000, 0x40037FFF> "ICACHE0_S"
+        Tag <0x40038000, 0x4003BFFF> "PRS_S"
+        Tag <0x40064000, 0x40067FFF> "BURTC_S"
+        Tag <0x40074000, 0x40077FFF> "LVGD_S"
+        Tag <0x40080000, 0x40083FFF> "BURAM_S"
+        Tag <0x40088000, 0x4008BFFF> "GPCRC_S"
+        Tag <0x44004000, 0x44007FFF> "BUFC_S (radio)"
+        Tag <0x4A000000, 0x4A003FFF> "LETIMER0_S"
+        Tag <0x4A004000, 0x4A007FFF> "IADC0_S"
+        Tag <0x4A008000, 0x4A00BFFF> "ACMP0_S"
+        Tag <0x4A00C000, 0x4A00FFFF> "ACMP1_S"
+        Tag <0x4A014000, 0x4A017FFF> "HFRCOEM23_S"
+        Tag <0x4A01C000, 0x4A01FFFF> "WDOG1_S"
+        Tag <0x50018000, 0x5001BFFF> "FSRCO_NS"
+        Tag <0x50028000, 0x5002BFFF> "ULFRCO_NS"
+        Tag <0x50034000, 0x50037FFF> "ICACHE0_NS"
+        Tag <0x50038000, 0x5003BFFF> "PRS_NS"
+        Tag <0x50064000, 0x50067FFF> "BURTC_NS"
+        Tag <0x50074000, 0x50077FFF> "LVGD_NS"
+        Tag <0x50080000, 0x50083FFF> "BURAM_NS"
+        Tag <0x50088000, 0x5008BFFF> "GPCRC_NS"
+        Tag <0x54004000, 0x54007FFF> "BUFC_NS (radio)"
+        Tag <0x5A000000, 0x5A003FFF> "LETIMER0_NS"
+        Tag <0x5A004000, 0x5A007FFF> "IADC0_NS"
+        Tag <0x5A008000, 0x5A00BFFF> "ACMP0_NS"
+        Tag <0x5A00C000, 0x5A00FFFF> "ACMP1_NS"
+        Tag <0x5A014000, 0x5A017FFF> "HFRCOEM23_NS"
+        Tag <0x5A01C000, 0x5A01FFFF> "WDOG1_NS"
+        Tag <0xA8000000, 0xA8003FFF> "PRORTC_S (radio)"
+        Tag <0xA8004000, 0xA80FFFFF> "radio (RAC, FRC, MODEM, AGC, SYNTH, PROTIMER): not emulated"
+        Tag <0xB8000000, 0xB80FFFFF> "radio NS: not emulated"

@@ -1,0 +1,10 @@
+// TM1638 "LED & KEY" module: STB on D4 (PD4), CLK on D6 (PD6), DIO on D7 (PD7) - the TM1638plus examples' pins
+tm: Parts.TM1638 @ portd 4
+
+portd:
+    12 -> tm@0
+    14 -> tm@1
+    15 -> tm@2
+
+tm:
+    Dio -> portd@7

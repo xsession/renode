@@ -1,0 +1,41 @@
+// DRV8302 board on an Uno with the pins of the Simple FOC library's DRV8302 examples: INH_A D3, INL_A D11, INH_B D5,
+// INL_B D6, INH_C D9, INL_C D10, EN_GATE D7, M_PWM A1, M_OC A2, OC_ADJ A3 (a pin: high 5 V = over-current protection off,
+// low 0 V); added for the tests: GAIN D12, DC_CAL D8, nFAULT -> D2, nOCTW -> D4 (INPUT_PULLUP), SO1 -> A0, SO2 -> A4
+// (VREF 3.3 V, 2 mOhm low-side shunts in phases A and B), OC_ADJ 0.02 V from the board's divider while A3 is not driven.
+// Motor: 11 pole pairs, 2 ohm, 0.1 mH, PVDD 12 V.
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 11
+    resistance: 2.0
+    inductance: 0.0001
+
+drv: Parts.DRV8302 @ sysbus
+    motor: motor
+    pvdd: 12
+    adc: adc
+    so1Channel: 0
+    so2Channel: 4
+    vref: 3.3
+    shunt: 0.002
+    ocAdj: 0.02
+
+portd:
+    3 -> drv@0
+    5 -> drv@2
+    6 -> drv@3
+    7 -> drv@6
+
+portb:
+    3 -> drv@1
+    1 -> drv@4
+    2 -> drv@5
+    4 -> drv@9
+    0 -> drv@10
+
+portc:
+    1 -> drv@7
+    2 -> drv@8
+    3 -> drv@11
+
+drv:
+    Fault -> portd@2
+    OverCurrentWarning -> portd@4

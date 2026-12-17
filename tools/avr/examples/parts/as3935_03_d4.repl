@@ -1,0 +1,5 @@
+// AS3935 lightning sensor breakout (SparkFun SEN-15441 and copies) on I2C at 0x03 (ADD0, ADD1 high); IRQ (active high) -> D4 (PD4)
+storm: Sensors.AS3935 @ twi 0x03
+
+storm:
+    Interrupt -> portd@4

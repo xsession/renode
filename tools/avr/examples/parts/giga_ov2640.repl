@@ -1,0 +1,4 @@
+// OV2640 on the GIGA R1 camera connector: SCCB on I2C4 (PH12/PB6) at 0x30, pixels through the DCMI; the DCMI's frame
+// size and bytes per pixel follow the sensor's output registers
+ov2640: Sensors.OV2640 @ i2c4 0x30
+    dcmi: dcmi

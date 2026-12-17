@@ -1,0 +1,5 @@
+// ST7567A/S 128x64 LCD on I2C at 0x3C (SA1 = SA0 = 0), RST D8 (PB0)
+lcd: Parts.ST7567 @ twi 0x3C
+
+portb:
+    0 -> lcd@4

@@ -53,10 +53,24 @@ def pic18(chip, define, pwm_hz, more=()):
     return case
 
 
+def pic16x(chip, define, port, pin):
+    """t_pic16x.c (PIC16F887 / PIC16F690): the steps of pic(), interrupt-on-change on RB4 and the CCP1 PWM (25 %, 10 kHz at Fosc
+    8 MHz). In the same time Timer 0 overflows every 256 cycles, Timer 2 (PR2 99, postscale 2) every 200 and Timer 1 every 65536,
+    so T2/T0 = 1.28 and T1 = T0 * 256 / 65536."""
+    case = pic(chip, define, ['START', 'OSC=112', r'T0=(\d+)', r'T1=(\d+)', r'T2=(\d+)', 'ADC=256', 'EE=220', 'EE255=90', 'PWM', 'READY',
+                              'RX=5', 'LAST=69', 'EXT=1', 'SLEEP', 'WOKE=1', 'IOCREADY', 'IOC=2', 'END'], port, pin)
+    case.update(source='t_pic16x.c', numbers=[(0.25, 1e-3), (10000.0, 1.0)], timers=True)
+    case['steps'] += ['sysbus.portb OnGPIO 4 true', run(0.05), 'sysbus.portb OnGPIO 4 false', run(0.05), 'sysbus.portb OnGPIO 4 true', run(0.1),
+                      'sysbus.ccp1 DutyCycle', 'sysbus.ccp1 Frequency']
+    return case
+
+
 EE = 'ee: Miscellaneous.AT24Cxx @ i2c 0x50 {{ sizeKbits: {} }}\nflashchip: Miscellaneous.W25Qxx @ spi {}\n'
 COMMON = [r'EE=220', 'READY', 'RX=5', 'LAST=69', 'SLEEP', 'WOKE=1']
 CASES = {
     'pic16f877a': pic('pic16f877a', '16F877A', ['START', 'T0=33\\d\\d', 'T1=13', 'T2=42\\d\\d', 'ADC=256', *COMMON, 'END']),
+    'pic16f887': pic16x('pic16f887', '16F887', 'portb', 0),
+    'pic16f690': pic16x('pic16f690', '16F690', 'porta', 2),
     'pic12f1822': pic('pic12f1822', '12F1822', ['START', 'ADC=256', *COMMON, 'RST', 'START'], 'porta', 2),
     'pic18f4520': pic('pic18f4520', '18F4520', ['START', 'ADC=256', *COMMON, 'RST', 'START']),
     'pic18f4550': pic18('pic18f4550', '18F4550', 10000.0),
@@ -137,12 +151,19 @@ def run_case(case, renode, work):
     p = subprocess.run([renode, '--disable-gui', '--console', '--plain', '-e', f'include @{script}'], capture_output=True, text=True, timeout=600)
     got = open(uart, encoding='latin1').read() if os.path.exists(uart) else ''
     at, failures = 0, []
+    counts = {}
     for want in wants:
         m = re.compile(want).search(got, at)
         if m:
             at = m.end()
+            if m.groups():
+                counts[want[:2]] = int(m[1])
         else:
             failures.append(f'no {want!r} from character {at} on')
+    if case.get('timers') and len(counts) == 3:
+        t0, t1, t2 = counts['T0'], counts['T1'], counts['T2']
+        if abs(t2 / t0 - 1.28) > 0.01 or abs(t1 - t0 * 256 / 65536) > 1:
+            failures.append(f'timers disagree: T2/T0 = {t2 / t0:.3f} (want 1.28), T1 = {t1} (want {t0 * 256 / 65536:.1f})')
     for name, path, more_wants in more:
         text, at = open(path, encoding='latin1').read() if os.path.exists(path) else '', 0
         for want in more_wants:

@@ -1,0 +1,13 @@
+// Sharp GP2Y0A21YK0F IR distance sensor: Vo -> A0; FC-28/YL-69 soil moisture probe on its LM393 board: AO -> A1, DO -> D7 (PD7)
+ir: Parts.GP2Y0A21YK0F @ sysbus
+    adc: adc
+    channel: 0
+    distance: 20
+
+soil: Parts.ResistiveSoilModule @ sysbus
+    adc: adc
+    channel: 1
+    moisture: 0
+
+soil:
+    DigitalOut -> portd@7

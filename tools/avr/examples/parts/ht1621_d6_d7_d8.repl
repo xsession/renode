@@ -1,0 +1,13 @@
+// HT1621 6-digit LCD module on the HT1621 library's KitchenSink pins: CS D6 (PD6), WR D7 (PD7), DATA D8 (PB0)
+lcd: Parts.HT1621 @ portd 6
+    layout: "six-digit"
+
+portd:
+    6 -> lcd@0
+    7 -> lcd@1
+
+portb:
+    8 -> lcd@2
+
+lcd:
+    Data -> portb@0

@@ -1,0 +1,18 @@
+// TLC5940 bit-banged on the Tlc5940 library's Uno pins (own sketch tlc5940_gs): SIN D11 (PB3), SCLK D13 (PB5), XLAT D9 (PB1), BLANK D10 (PB2),
+// GSCLK D3 (PD3); VPRG D8 (PB0), DCPRG D7 (PD7); SOUT to D12 (PB4), XERR to D2 (PD2)
+tlc: Parts.TLC5940 @ portb 3
+
+portb:
+    3 -> tlc@0
+    5 -> tlc@1
+    1 -> tlc@2
+    2 -> tlc@3
+    0 -> tlc@5
+
+portd:
+    3 -> tlc@4
+    7 -> tlc@6
+
+tlc:
+    Sout -> portb@4
+    Xerr -> portd@2

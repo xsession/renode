@@ -1,0 +1,5 @@
+// AS3935 on I2C at 0x03 with IRQ -> D2 (PD2, INT0), for counting the oscillator shown on IRQ
+storm: Sensors.AS3935 @ twi 0x03
+
+storm:
+    Interrupt -> portd@2

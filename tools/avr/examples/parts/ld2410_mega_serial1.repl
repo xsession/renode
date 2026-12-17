@@ -1,0 +1,5 @@
+// HLK-LD2410(B/C) radar on the Mega's Serial1 (USART1: TX1 D18 -> radar RX, RX1 D19 <- radar TX, 256000 baud);
+// OUT -> D22 (PA0)
+radar: Parts.LD2410 @ sysbus
+    uart: usart1
+    Out -> porta@0

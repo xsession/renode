@@ -1,0 +1,7 @@
+// 800x480 RGB panel (ST7262) on the STM32H747's LTDC, DISP on D2 (PA3)
+panel: Parts.ST7262 @ sysbus
+    video: ltdc
+    dispTiedHigh: false
+
+gpioPortA:
+    3 -> panel@0

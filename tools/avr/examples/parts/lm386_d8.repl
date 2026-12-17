@@ -1,0 +1,10 @@
+// LM386 module on D8 (PB0, Arduino tone() pin of the examples): pin -> volume pot (2 %) -> IN+, IN- to ground, pins 1-8
+// open (gain 20), VS 9 V, DC coupled as the data sheet's figure 9-1. The tests add a speaker on amp.Level (embeddyn's
+// Sound.AudioCapture, high-pass 1 Hz so they see the square wave's full swing) with the monitor command speaker_add.
+amp: Parts.LM386 @ sysbus
+    supply: 9
+    volume: 0.02
+
+portb:
+    0 -> amp@0
+

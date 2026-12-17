@@ -1,0 +1,9 @@
+// two chained TLC5947 (48 channels): DIN D4 (PD4), CLK D5 (PD5), LAT D6 (PD6), /OE (BLANK) D7 (PD7)
+tlc: Parts.TLC5947 @ portd 4
+    devices: 2
+
+portd:
+    4 -> tlc@0
+    5 -> tlc@1
+    6 -> tlc@2
+    7 -> tlc@3

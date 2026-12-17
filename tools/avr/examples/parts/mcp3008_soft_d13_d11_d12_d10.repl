@@ -1,0 +1,18 @@
+// MCP3008 bit-banged (Adafruit MCP3008's software SPI): CS <- D10 (PB2), CLK <- D13 (PB5), DIN <- D11 (PB3),
+// DOUT -> D12 (PB4); VREF = 5 V; a 10 kOhm potentiometer at a quarter of its travel on CH3
+mcp: Sensors.MCP3008 @ portb 2
+
+portb:
+    2 -> mcp@0
+    5 -> mcp@1
+    3 -> mcp@2
+
+mcp:
+    DOUT -> portb@4
+
+pot: Parts.AnalogSensor @ sysbus
+    adc: mcp
+    channel: 3
+    kind: "potentiometer"
+    value: 0.25
+    vcc: 5.0

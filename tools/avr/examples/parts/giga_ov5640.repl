@@ -1,0 +1,4 @@
+// OV5640 on the GIGA R1 camera connector (DVP): SCCB on I2C4 (PH12/PB6) at 0x3C, pixels through the DCMI; the DCMI's
+// frame size and bytes per pixel follow the sensor's output registers
+ov5640: Sensors.OV5640 @ i2c4 0x3C
+    dcmi: dcmi

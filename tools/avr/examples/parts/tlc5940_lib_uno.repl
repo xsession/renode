@@ -1,0 +1,15 @@
+// TLC5940 wired as the Tlc5940 library's BasicUse shows it on an Uno: SIN on MOSI D11 and SCLK on SCK D13 (hardware
+// SPI, no chip select), XLAT D9 (PB1, OC1A), BLANK D10 (PB2, OC1B), GSCLK D3 (PD3, OC2B); VPRG to GND, DCPRG to +5V;
+// SOUT to MISO D12 (PB4)
+tlc: Parts.TLC5940 @ spi -1
+    dcprgHigh: true
+
+portb:
+    1 -> tlc@2
+    2 -> tlc@3
+
+portd:
+    3 -> tlc@4
+
+tlc:
+    Sout -> portb@4

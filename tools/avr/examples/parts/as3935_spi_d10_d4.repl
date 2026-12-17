@@ -1,0 +1,6 @@
+// AS3935 lightning sensor on hardware SPI (SI pin low): MISO -> D12, MOSI <- D11, SCK <- D13, CS <- D10 (PB2, slave
+// address 8 * 1 + 2); IRQ (active high) -> D4 (PD4)
+storm: Sensors.AS3935 @ spi 10
+
+storm:
+    Interrupt -> portd@4

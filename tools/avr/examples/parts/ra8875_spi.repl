@@ -1,0 +1,6 @@
+// RA8875 800x480 driver board on the Uno's hardware SPI: CS D10 (PB2), RST D9 (PB1), INT D3 (PD3, low active)
+tft: Parts.RA8875 @ spi 10
+    -> portd@3
+
+portb:
+    1 -> tft@4

@@ -1,0 +1,14 @@
+// 4-wire PWM fan (Intel spec rev 1.2) on an Uno: control (pin 4) from D9 (PB1, OC1A at 25 kHz), tach (pin 3, open
+// collector) -> D2 (PD2, INPUT_PULLUP). 2000 rpm max, 400 rpm min at 20 % duty, type B; spin-up time constant 0.5 s.
+fan: Parts.PwmFan @ sysbus
+    maxRpm: 2000
+    minRpm: 400
+    minDuty: 0.2
+    type: "B"
+    timeConstant: 0.5
+
+portb:
+    1 -> fan@0
+
+fan:
+    Tach -> portd@2

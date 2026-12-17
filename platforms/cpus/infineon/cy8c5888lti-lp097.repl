@@ -1,0 +1,52 @@
+// UNFINISHED: core only - PSoC 5LP peripherals are UDB-built or fixed-function blocks with no model here (no UART exists without a UDB model), so target check cannot pass
+// Infineon (Cypress) PSoC 5LP CY8C5888LTI-LP097 (QFN68; FreeSoC2, CY8CKIT-059): Cortex-M3 at up to 80 MHz, 256 KB flash,
+// 64 KB SRAM, UDB array (24 UDBs), fixed-function I2C/USB/CAN/timers, analog (DelSig/SAR ADC, DAC, op amps, comparators).
+// CORE ONLY. Source for every address: cydevice_trm.h that PSoC Creator generated for this part (CYDEV_CHIP_JTAG_ID
+// 0x2E160069) in Infineon's CyScope project (ScopeFreeSoC2.cydsn/Generated_Source/PSoC5), and that project's cyfitter_cfg.c /
+// Cm3Start.c for what start-up code does: flash 0x0 (256 KB), SRAM 0x1FFF8000 (64 KB, across the code/SRAM boundary),
+// configuration and peripheral registers 0x40004000-0x40015115 (CLKDIST, FASTCLK, SLOWCLK, BOOST, PM, PICU, MFGCFG, RESET,
+// SPC, CACHE, I2C, DEC, TMR0-3, IO ports, PRTDSI, EMIF, ANAIF, USB, UWRK (UDB working registers), PHUB (DMA), EEPROM, CAN0,
+// DFB0, UCFG (UDB and DSI configuration), IDMUX), flash ECC bytes 0x48000000, flash ID/trim tables 0x49000000.
+// That register space is plain memory here, so PSoC Creator's configuration (cfg_write_bytes32 / CYCONFIGCPY / CYMEMZERO of
+// the UDB, DSI and port configuration) lands and reads back, but nothing acts on it: no UDB (so no UART, SPI master, PWM,
+// counter or logic made of UDBs: on PSoC 5LP every UART is UDB-built), no GPIO pins, no fixed-function I2C/USB/CAN/timers,
+// no DMA (PHUB), no clocks. FASTCLK_PLL_SR (0x40004225) starts at 1 (PLL locked) because ClockSetup() polls it.
+// The flash trim tables at 0x49000000 read 0 (real parts hold factory values); the configuration mode "DMA"
+// (CYDEV_CONFIGURATION_MODE 2) cannot work without a PHUB model; the default "compressed" mode runs on the CPU.
+// SysTick: given 36 MHz, the BUS_CLK of that example design (cyfitter.h BCLK__BUS_CLK__HZ); without a clock model it does not
+// follow CLKDIST.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m3"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 36000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x40000
+
+sram: Memory.MappedMemory @ sysbus 0x1FFF8000
+    size: 0x10000
+
+config: Memory.MappedMemory @ sysbus 0x40004000
+    size: 0x12000
+    init:
+        WriteByte 0x225 0x01
+
+flash_ecc: Memory.MappedMemory @ sysbus 0x48000000
+    size: 0x8000
+
+flash_id: Memory.MappedMemory @ sysbus 0x49000000
+    size: 0x1000
+
+sysbus:
+    init:
+        Tag <0x20008000 0x8000> "SRAM alias for DMA (PHUB), not mapped"
+        Tag <0x40030000 0x400> "CACHERAM"
+        Tag <0x40050100 0xFB> "SFR"
+        Tag <0x40050300 0x2B> "P3BA"
+        Tag <0x40080000 0x20> "PANTHER"
+        Tag <0x60000000 0x800000> "EXTMEM (EMIF)"

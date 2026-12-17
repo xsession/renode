@@ -1,0 +1,37 @@
+// UNFINISHED: core only (no SCB/GPIO/TCPWM/clock models: the 4200M register map was not available) and the new model Miscellaneous.PSoC4_CPUSS must be built; no UART, so target check cannot pass
+// Infineon (Cypress) PSoC 4200M CY8C4247AZI-M485 (TQFP64; CY8CKIT-044 Pioneer kit): Cortex-M0 at 48 MHz, 128 KB flash,
+// 16 KB SRAM. CORE ONLY: the CPU, the memories, the NVIC and the CPUSS registers that move the vector table.
+// Sources: PSoC 4100M/4200M Architecture TRM 001-95223 Rev. *E (Table 4-1 address map, 6.3/Table 6-1 vector table in flash at
+// 0 or SRAM at 0x20000000 selected by CPUSS_CONFIG.VECT_IN_RAM, Table 6-2 interrupt sources, 27.7 CPUSS_CONFIG/SYSREQ/SYSARG
+// at 0x40100000/04/08); data sheet (128 KB flash, 16 KB SRAM, 48 MHz). Boot: the SROM boot code (redirected reads of 0/4)
+// is not modelled; the CPU starts from the flash vector table directly, which is where the SROM code jumps after boot.
+// NOT modelled (no register map could be read: the PSoC 4100M/4200M Registers TRM was not available to this work):
+// SCB0-3 (UART/SPI/I2C), GPIO ports, HSIOM, TCPWM0-7, SRSS clocks (IMO/ILO/HFCLK dividers), WDT, CSD (CapSense), SAR ADC,
+// CTBm, LPCOMP, CAN0/1, DMA, LCD, UDBs and their DSI routing, SPCIF (flash programming), SROM system calls.
+// IRQ numbers (Table 6-2), for the models still to be written: GPIO ports 0-4 -> 0-4, all ports 5, LPCOMP 6, WDT 7,
+// SCB0-3 -> 8-11, CTBm 12, DMA 13, SPCIF 14, LVD 15, SAR 16, CSD0/1 17/18, TCPWM0-7 -> 19-26, CAN0/1 27/28, DSI only 29-31.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    // SysTick at the reset IMO clock, 24 MHz (TRM 1.x "default IMO frequency is 24 MHz"); firmware that raises HFCLK to 48 MHz
+    // makes SysTick run at half its real rate until an SRSS model sets it
+    systickFrequency: 24000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x20000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x4000
+
+cpuss: Miscellaneous.PSoC4_CPUSS @ sysbus 0x40100000
+    cpu: cpu
+
+sysbus:
+    init:
+        Tag <0x40000000 0x100000> "PSoC 4200M peripherals (not modelled)"
+        Tag <0x40110000 0xEFF0000> "PSoC 4200M peripherals (not modelled)"

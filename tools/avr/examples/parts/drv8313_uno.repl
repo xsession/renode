@@ -1,0 +1,32 @@
+// DRV8313 on an Uno driving a small BLDC motor (1 ohm, 0.1 mH phases, 7 pole pairs), VM 12 V:
+// IN1 D9 (PB1), IN2 D10 (PB2), IN3 D11 (PB3); EN1 D4 (PD4), EN2 D7 (PD7), EN3 D8 (PB0); nSLEEP D12 (PB4), nRESET D13 (PB5);
+// nFAULT -> D2 (PD2, INPUT_PULLUP); hall sensors A/B/C -> D3 (PD3), D5 (PD5), D6 (PD6)
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 7
+    resistance: 1.0
+    inductance: 0.0001
+
+drv: Parts.TripleHalfBridge @ sysbus
+    chip: "DRV8313"
+    motor: motor
+    supply: 12
+
+portb:
+    1 -> drv@0
+    2 -> drv@1
+    3 -> drv@2
+    0 -> drv@5
+    4 -> drv@6
+    5 -> drv@7
+
+portd:
+    4 -> drv@3
+    7 -> drv@4
+
+drv:
+    Fault -> portd@2
+
+motor:
+    HallA -> portd@3
+    HallB -> portd@5
+    HallC -> portd@6

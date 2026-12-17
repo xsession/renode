@@ -1,0 +1,6 @@
+// ST7567 128x64 LCD (JLX12864 glass) on the Uno's hardware SPI: CS D10 (PB2), A0 D9 (PB1), RST D8 (PB0)
+lcd: Parts.ST7567 @ spi 10
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

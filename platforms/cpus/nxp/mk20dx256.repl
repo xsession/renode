@@ -1,0 +1,125 @@
+// NXP MK20DX256VLH7 (Kinetis K20, 72 MHz, 64-pin LQFP; Teensy 3.2's chip): Cortex-M4 without FPU, 256 KB program flash,
+// 32 KB FlexNVM (0x10000000) with 2 KB FlexRAM (0x14000000, the EEPROM window Teensy's EEPROM uses), 64 KB SRAM as SRAM_L
+// 32 KB at 0x1FFF8000 + SRAM_U 32 KB at 0x20000000 (one memory here). Kinetis K peripherals: UART0-2 (K6xF_UART, the status
+// interrupts 45/47/49), ports A-E with PORT/GPIO as on the Kinetis L (KinetisL_GPIO, interrupts 87-91), I2C0/1, ADC0/1, DAC0,
+// RTC. The clock generator is the K6x model (K6xF_MCG): its OSCINIT0 and the PLL lock (LOCK0 follows C5.PLLCLKEN0) do not follow
+// the crystal and PLLS, so a start-up that waits for them (Teensyduino's FEI -> FBE -> PBE -> PEE) does not get through.
+// Not modelled (tags): FTM0-2, PIT (4 channels, interrupts 68-71; KinetisL_PIT has two channels and one interrupt), DSPI0/1, eDMA and
+// DMAMUX, FTFL (flash programming, FlexNVM partition), TSI (the K20 TSI is not the KL TSI), USB OTG, USBDCD, FlexCAN0, I2S0, CMP0-2,
+// PDB0, LPTMR0, CMT, WDOG (start-up code may unlock and disable it; writes are ignored), MPU, EWM, CRC, VREF.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 72000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+
+flexnvm: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x8000
+
+flexram: Memory.MappedMemory @ sysbus 0x14000000
+    size: 0x800
+
+sram: Memory.MappedMemory @ sysbus 0x1FFF8000
+    size: 0x10000
+
+mcg: Miscellaneous.K6xF_MCG @ sysbus 0x40064000
+
+sim: Miscellaneous.K6xF_SIM @ sysbus 0x40047000
+
+uart0: UART.K6xF_UART @ sysbus 0x4006A000
+    IRQ -> nvic@45
+
+uart1: UART.K6xF_UART @ sysbus 0x4006B000
+    IRQ -> nvic@47
+
+uart2: UART.K6xF_UART @ sysbus 0x4006C000
+    IRQ -> nvic@49
+
+porta: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x40049000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF000; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@87
+
+portb: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004A000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF040; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@88
+
+portc: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004B000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF080; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@89
+
+portd: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004C000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF0C0; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@90
+
+porte: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004D000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF100; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@91
+
+i2c0: I2C.KinetisL_I2C @ sysbus 0x40066000
+    IRQ -> nvic@24
+
+i2c1: I2C.KinetisL_I2C @ sysbus 0x40067000
+    IRQ -> nvic@25
+
+dac0: Analog.KinetisL_DAC @ sysbus 0x400CC000
+    referenceVoltage: 3.3
+    IRQ -> nvic@81
+
+adc0: Analog.KinetisL_ADC @ sysbus 0x4003B000
+    referenceVoltage: 3.3
+    dac: dac0
+    IRQ -> nvic@57
+
+adc1: Analog.KinetisL_ADC @ sysbus 0x400BB000
+    referenceVoltage: 3.3
+    IRQ -> nvic@58
+
+rtc: Timers.KinetisL_RTC @ sysbus 0x4003D000
+    IRQ -> nvic@66
+    SecondsIRQ -> nvic@67
+
+sysbus:
+    init:
+        Tag <0x40038000, 0x40038FFF> "FTM0"
+        Tag <0x40039000, 0x40039FFF> "FTM1"
+        Tag <0x400B8000, 0x400B8FFF> "FTM2"
+        Tag <0x40037000, 0x40037FFF> "PIT"
+        Tag <0x4002C000, 0x4002CFFF> "SPI0 (DSPI)"
+        Tag <0x4002D000, 0x4002DFFF> "SPI1 (DSPI)"
+        Tag <0x40008000, 0x40008FFF> "DMA (eDMA)"
+        Tag <0x40021000, 0x40021FFF> "DMAMUX0"
+        Tag <0x40020000, 0x40020FFF> "FTFL"
+        Tag <0x4001F000, 0x4001FFFF> "FMC"
+        Tag <0x40045000, 0x40045FFF> "TSI0"
+        Tag <0x40072000, 0x40072FFF> "USB0"
+        Tag <0x40035000, 0x40035FFF> "USBDCD"
+        Tag <0x40024000, 0x40024FFF> "CAN0"
+        Tag <0x4002F000, 0x4002FFFF> "I2S0"
+        Tag <0x40073000, 0x40073FFF> "CMP0-2"
+        Tag <0x40036000, 0x40036FFF> "PDB0"
+        Tag <0x40040000, 0x40040FFF> "LPTMR0"
+        Tag <0x40062000, 0x40062FFF> "CMT"
+        Tag <0x40052000, 0x40052FFF> "WDOG"
+        Tag <0x4000D000, 0x4000DFFF> "MPU"
+        Tag <0x40061000, 0x40061FFF> "EWM"
+        Tag <0x40032000, 0x40032FFF> "CRC"
+        Tag <0x40074000, 0x40074FFF> "VREF"
+        Tag <0x40065000, 0x40065FFF> "OSC0"
+        Tag <0x4007C000, 0x4007FFFF> "LLWU, PMC, SMC, RCM"

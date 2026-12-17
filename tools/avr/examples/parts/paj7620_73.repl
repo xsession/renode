@@ -1,0 +1,5 @@
+// PAJ7620U2 gesture sensor module at 0x73 on SDA/SCL (A4/A5); INT (active low) -> D2 (PD2)
+gest: Sensors.PAJ7620 @ twi 0x73
+
+gest:
+    Interrupt -> portd@2

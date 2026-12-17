@@ -1,0 +1,6 @@
+// PCM5102A as nano33ble_pcm5102a.repl, with XSMT driven from P0.21 (D8)
+dac: Parts.PCM5102A @ sysbus
+    i2s: i2s
+
+gpio0:
+    21 -> dac@0

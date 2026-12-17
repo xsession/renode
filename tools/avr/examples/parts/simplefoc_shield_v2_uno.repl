@@ -1,0 +1,26 @@
+// SimpleFOC Shield v2 (L6234 triple half-bridge, INA240A2 inline current sense, 10 mOhm x 50 V/V = 0.5 V/A around
+// 2.5 V with the 5 V ADC-range pads) on an Uno, the single-board pads of the shield's documentation:
+// PWM A D9 (PB1), PWM B D5 (PD5), PWM C D6 (PD6), enable D8 (PB0, all three EN), current sense A -> A0, B -> A2.
+// Motor: a small gimbal motor, 11 pole pairs (as the library's open-loop examples assume), 5 ohm, 2 mH, VM 12 V.
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 11
+    resistance: 5.0
+    inductance: 0.002
+
+shield: Parts.TripleHalfBridge @ sysbus
+    chip: "L6234"
+    motor: motor
+    supply: 12
+    adc: adc
+    senseChannelA: 0
+    senseChannelB: 2
+    senseGain: 0.5
+    senseOffset: 2.5
+
+portb:
+    1 -> shield@0
+    0 -> shield@8
+
+portd:
+    5 -> shield@1
+    6 -> shield@2

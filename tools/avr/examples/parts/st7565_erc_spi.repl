@@ -1,0 +1,9 @@
+// ST7565 128x64 LCD wired as the ERC12864 (ADC normal, COM reverse): glass rows on COM63..COM0
+// CS D10 (PB2), A0 D9 (PB1), RST D8 (PB0)
+lcd: Parts.ST7565 @ spi 10
+    mirrorX: false
+    mirrorY: true
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

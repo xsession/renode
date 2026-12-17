@@ -1,0 +1,266 @@
+// Artery AT32F435RG (LQFP64): Cortex-M4F at up to 288 MHz, 1 MB flash, 384 KB SRAM (the default EOPB0 split; up to 512 KB
+// when the user system data makes it so). Sources: Artery AT32F435/437 data sheet (memory sizes, EOPB0 note) and the
+// AT32F435_437 firmware library (at32f435_437.h base addresses and IRQ numbers; at32f435_437_{crm,gpio,usart,tmr,i2c,spi,
+// adc}.h register layouts; at32f435_437_crm.c clock formula; the AT-START-F435 template's system_clock_config).
+// Peripherals were compared register by register with the tree's STM32 models:
+//   USART1-3/6, UART4/5/7/8: same offsets and bits as the STM32F1/F4 USART (sts/dt/baudr/ctrl1-3/gdiv = SR/DR/BRR/CR1-3/GTPR);
+//     Artery adds ctrl1.dbn_h (7-bit data), ctrl1.tcdt/tsdt and ctrl3.rs485en/dep (RS-485 DE), ctrl2.trpswap, ctrl2.id_h,
+//     which STM32_UART does not do.
+//   GPIO: STM32F4 layout (cfgr/omode/odrvr/pull/idt/odt/scr/wpr/muxl/muxh = MODER..AFRH) plus clr at 0x28 (= BRR, which
+//     STM32_GPIOPort has) and hdrv (extra drive strength) at 0x3C, not modelled. Reset values of cfgr/pull not taken from a
+//     source: all pins start as inputs.
+//   TMR1-14, TMR20: STM32F4 TIM layout up to 0x50 plus cm3/c5dt at 0x70/0x74 (not modelled). TMR2 and TMR5 are 16-bit unless
+//     ctrl1.pmen (bit 10, "plus mode") is set; STM32_Timer has no such mode, so they are 16-bit here.
+//   SPI1-4: STM32F4 SPI bits (STM32SPI, F4 series); Artery's extra divider bits ctrl2.mdiv_h/mdiv3en only change the rate.
+//   I2C1-3: NOT the STM32F4 I2C: it is the STM32F7/L4-style I2C (ctrl1/ctrl2/oaddr1/oaddr2/clkctrl/timeout/sts/clr/pec/rxdt/
+//     txdt = CR1/CR2/OAR1/OAR2/TIMINGR/TIMEOUTR/ISR/ICR/PECR/RXDR/TXDR, same bits); clkctrl splits the prescaler into
+//     divh (27:24) and divl (31:28). STM32F7_I2C is used.
+//   EXINT: STM32 EXTI layout (inten/evten/polcfg1/polcfg2/swtrg/intsts). ERTC: STM32F4 RTC layout.
+//   CRM: STM32F4 RCC offsets but another PLL, an 8 MHz HICK and MISC1/MISC2: new model AT32_CRM.
+// Not modelled (tags), each needs a model of its own: ADC1-3 (STM32F4-like but with a rdy flag in sts and the calibration
+// bits adcal/adcalinit in ctrl2 that the library polls, oversampling register ovsp at 0x80), QSPI1/2 (Artery's own
+// command-word interface, nothing like STM32 QUADSPI), OTGFS1/2 (Synopsys DWC OTG core), EDMA (STM32F4 DMA stream layout
+// with an EDMAMUX instead of channel select), DMA1/DMA2 with DMAMUX (channel DMA), flash controller (Artery's own
+// registers), PWC (power: ldoov), SCFG, CAN1/2, DAC, SDIO, XMC (external memory), DVP, EMAC (only on AT32F437), ACC, CRC, WDT/WWDT.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 8000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x100000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x60000
+
+// boot loader (system memory) and user system data
+rom: Memory.MappedMemory @ sysbus 0x1FFF0000
+    size: 0xC000
+
+usd: Memory.MappedMemory @ sysbus 0x1FFFC000
+    size: 0x1000
+
+crm: Miscellaneous.AT32_CRM @ sysbus 0x40023800
+    systick: nvic
+    apb1Timers: [timer2, timer3, timer4, timer5, timer6, timer7, timer12, timer13, timer14]
+    apb2Timers: [timer1, timer8, timer9, timer10, timer11, timer20]
+
+usart1: UART.STM32_UART @ sysbus <0x40011000, +0x400>
+    -> nvic@37
+
+usart2: UART.STM32_UART @ sysbus <0x40004400, +0x400>
+    -> nvic@38
+
+usart3: UART.STM32_UART @ sysbus <0x40004800, +0x400>
+    -> nvic@39
+
+uart4: UART.STM32_UART @ sysbus <0x40004C00, +0x400>
+    -> nvic@52
+
+uart5: UART.STM32_UART @ sysbus <0x40005000, +0x400>
+    -> nvic@53
+
+usart6: UART.STM32_UART @ sysbus <0x40011400, +0x400>
+    -> nvic@71
+
+uart7: UART.STM32_UART @ sysbus <0x40007800, +0x400>
+    -> nvic@82
+
+uart8: UART.STM32_UART @ sysbus <0x40007C00, +0x400>
+    -> nvic@83
+
+exint: IRQControllers.STM32F4_EXTI @ sysbus 0x40013C00
+    numberOfOutputLines: 23
+    [0-4] -> nvic@[6-10]
+    [5-9] -> nvicInput23@[0-4]
+    [10-15] -> nvicInput40@[0-5]
+
+nvicInput23: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 5
+    -> nvic@23
+
+nvicInput40: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 6
+    -> nvic@40
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x40020000, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x40020400, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x40020800, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ sysbus <0x40020C00, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortE: GPIOPort.STM32_GPIOPort @ sysbus <0x40021000, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ sysbus <0x40021400, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortG: GPIOPort.STM32_GPIOPort @ sysbus <0x40021800, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+gpioPortH: GPIOPort.STM32_GPIOPort @ sysbus <0x40021C00, +0x400>
+    numberOfAFs: 16
+    [0-15] -> exint@[0-15]
+
+spi1: SPI.STM32SPI @ sysbus 0x40013000
+    series: STM32Series.F4
+    IRQ -> nvic@35
+
+spi2: SPI.STM32SPI @ sysbus 0x40003800
+    series: STM32Series.F4
+    IRQ -> nvic@36
+
+spi3: SPI.STM32SPI @ sysbus 0x40003C00
+    series: STM32Series.F4
+    IRQ -> nvic@51
+
+spi4: SPI.STM32SPI @ sysbus 0x40013400
+    series: STM32Series.F4
+    IRQ -> nvic@84
+
+i2c1: I2C.STM32F7_I2C @ sysbus 0x40005400
+    EventInterrupt -> nvic@31
+    ErrorInterrupt -> nvic@32
+
+i2c2: I2C.STM32F7_I2C @ sysbus 0x40005800
+    EventInterrupt -> nvic@33
+    ErrorInterrupt -> nvic@34
+
+i2c3: I2C.STM32F7_I2C @ sysbus 0x40005C00
+    EventInterrupt -> nvic@72
+    ErrorInterrupt -> nvic@73
+
+ertc: Timers.STM32F4_RTC @ sysbus 0x40002800
+    AlarmIRQ -> nvic@41
+
+timer1: Timers.STM32_Timer @ sysbus 0x40010000
+    BreakInterrupt -> nvic@24
+    UpdateInterrupt -> nvic@25
+    [TriggerInterrupt, CommutationInterrupt] -> nvic@[26, 26]
+    CaptureCompareInterrupt -> nvic@27
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer2: Timers.STM32_Timer @ sysbus 0x40000000
+    -> nvic@28
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer3: Timers.STM32_Timer @ sysbus 0x40000400
+    -> nvic@29
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer4: Timers.STM32_Timer @ sysbus 0x40000800
+    -> nvic@30
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer5: Timers.STM32_Timer @ sysbus 0x40000C00
+    -> nvic@50
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer6: Timers.STM32_Timer @ sysbus 0x40001000
+    -> nvic@54
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer7: Timers.STM32_Timer @ sysbus 0x40001400
+    -> nvic@55
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer8: Timers.STM32_Timer @ sysbus 0x40010400
+    BreakInterrupt -> nvic@43
+    UpdateInterrupt -> nvic@44
+    [TriggerInterrupt, CommutationInterrupt] -> nvic@[45, 45]
+    CaptureCompareInterrupt -> nvic@46
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer9: Timers.STM32_Timer @ sysbus 0x40014000
+    -> nvic@24
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer10: Timers.STM32_Timer @ sysbus 0x40014400
+    -> nvic@25
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer11: Timers.STM32_Timer @ sysbus 0x40014800
+    -> nvic@26
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer12: Timers.STM32_Timer @ sysbus 0x40001800
+    -> nvic@43
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer13: Timers.STM32_Timer @ sysbus 0x40001C00
+    -> nvic@44
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer14: Timers.STM32_Timer @ sysbus 0x40002000
+    -> nvic@45
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer20: Timers.STM32_Timer @ sysbus 0x40014C00
+    BreakInterrupt -> nvic@104
+    UpdateInterrupt -> nvic@105
+    [TriggerInterrupt, CommutationInterrupt] -> nvic@[106, 106]
+    CaptureCompareInterrupt -> nvic@107
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+bitbandPeripherals: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
+    peripheralBase: 0x40000000
+
+bitbandSram: Miscellaneous.BitBanding @ sysbus <0x22000000, +0x200000>
+    peripheralBase: 0x20000000
+
+sysbus:
+    init:
+        Tag <0x40002C00 0x400> "WWDT"
+        Tag <0x40003000 0x400> "WDT"
+        Tag <0x40006400 0x800> "CAN1, CAN2"
+        Tag <0x40007000 0x400> "PWC"
+        Tag <0x40007400 0x400> "DAC"
+        Tag <0x40012000 0x400> "ADC1-3, ADC common"
+        Tag <0x40013800 0x400> "SCFG"
+        Tag <0x40017400 0x400> "ACC"
+        Tag <0x40023000 0x400> "CRC"
+        Tag <0x40023C00 0x400> "FLASH"
+        Tag <0x40026000 0x400> "EDMA"
+        Tag <0x40026400 0x200> "DMA1"
+        Tag <0x40026600 0x200> "DMA2"
+        Tag <0x4002C400 0x400> "SDIO1"
+        Tag <0x40040000 0x40000> "OTGFS2"
+        Tag <0x50000000 0x40000> "OTGFS1"
+        Tag <0x50050000 0x400> "DVP"
+        Tag <0x50061000 0x400> "SDIO2"
+        Tag <0xA0000000 0x200> "XMC"
+        Tag <0xA0001000 0x100> "QSPI1"
+        Tag <0xA0002000 0x100> "QSPI2"

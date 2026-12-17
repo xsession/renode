@@ -1,0 +1,3 @@
+// IS31FL3731 on the Adafruit 15x7 CharlieWing at 0x74, pictured in the Wing's pixel order
+matrix: Parts.IS31FL3731 @ twi 0x74
+    layout: "wing"

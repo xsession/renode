@@ -1,0 +1,14 @@
+// HLK-LD2410 on SoftwareSerial as MyLD2410's examples wire an Uno/Nano: MCU RX D10 (PB2) <- radar TX, MCU TX D11 (PB3)
+// -> radar RX. SoftwareSerial cannot do the factory 256000: set the module's BaudRate (38400 in the examples) first.
+// (the PinUART listens to the bus view 8+bit of the TX pin: high while the pin is still an input)
+lduart: Parts.PinUART @ portb 3
+    baud: 38400
+
+portb:
+    11 -> lduart@0
+
+lduart:
+    TX -> portb@2
+
+radar: Parts.LD2410 @ sysbus
+    uart: lduart

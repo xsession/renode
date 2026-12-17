@@ -1,0 +1,125 @@
+// Infineon XMC1100 (e.g. XMC1100-T038F0064, XMC1100-Q040F0064; XMC 2Go and XMC1100 Boot Kit): Cortex-M0 at 32 MHz,
+// 64 KB flash at 0x10001000, 16 KB SRAM, 8 KB boot ROM. Sources: Infineon XMC1100 reference manual and data sheet (memory map,
+// boot modes), CMSIS XMC1100.h (base addresses, IRQ numbers, register layouts) and startup_XMC1100.S / XMC1100x0064.ld
+// (vector veneers) of Infineon's XMC Lib (mtb-xmclib-cat3).
+// Boot ROM: the Cortex-M0 has no VTOR, so the exception vectors stay in ROM and point into SRAM: exception n goes to
+// 0x20000000 + 4*n (HardFault 0x2000000C ... IRQ0 0x20000040), where the start-up code copies its "veneers" (LDR R0,=handler;
+// MOV PC,R0). The ROM's own code is not available; it is replaced by a stub that does what the boot ROM's user-mode path
+// does: SP from 0x10001000 and the reset handler from 0x10001004. The BMI (boot mode index) is taken as "user productive";
+// the start-up software (SSW) does not copy CLK_VAL1/CLK_VAL2 of the flash header into SCU_CLKCR/CGATCLR0 (XMC Lib's
+// SystemCoreClockSetup writes CLKCR itself; a program that relies on CLK_VAL alone runs at the reset clock, 8 MHz MCLK).
+// ROM library routines (flash programming at 0x00000100.., XMC1000_NvmProgVerify etc.) are not available.
+// Models: XMC1_USIC (both USIC0 channels, UART mode, FIFOs; the two channels share SR0-SR5 = IRQ 9-14), XMC1_Port (P0, P1,
+// P2), XMC1_SCU (clock control, clock gating with bit protection; SysTick follows MCLK). The USIC register layout is the
+// XMC4000 one too (the tree's XMC4XXX_UART is a transmit-only subset of it).
+// Not modelled (tags): CCU40 (timers/PWM), VADC/SHS, ERU0, WDT, RTC, PRNG, NVM (flash controller), PAU, SCU analog.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0"
+    nvic: nvic
+    // the vectors are the boot ROM's, whatever a loaded ELF holds
+    InitVectorTableOffset: 0x0
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 8000000
+    IRQ -> cpu@0
+
+rom: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x2000
+    init:
+        WriteDoubleWord 0x0 0x20004000
+        WriteDoubleWord 0x4 0x101
+        WriteDoubleWord 0x8 0x20000009
+        WriteDoubleWord 0xc 0x2000000d
+        WriteDoubleWord 0x10 0x20000011
+        WriteDoubleWord 0x14 0x20000015
+        WriteDoubleWord 0x18 0x20000019
+        WriteDoubleWord 0x1c 0x2000001d
+        WriteDoubleWord 0x20 0x20000021
+        WriteDoubleWord 0x24 0x20000025
+        WriteDoubleWord 0x28 0x20000029
+        WriteDoubleWord 0x2c 0x2000002d
+        WriteDoubleWord 0x30 0x20000031
+        WriteDoubleWord 0x34 0x20000035
+        WriteDoubleWord 0x38 0x20000039
+        WriteDoubleWord 0x3c 0x2000003d
+        WriteDoubleWord 0x40 0x20000041
+        WriteDoubleWord 0x44 0x20000045
+        WriteDoubleWord 0x48 0x20000049
+        WriteDoubleWord 0x4c 0x2000004d
+        WriteDoubleWord 0x50 0x20000051
+        WriteDoubleWord 0x54 0x20000055
+        WriteDoubleWord 0x58 0x20000059
+        WriteDoubleWord 0x5c 0x2000005d
+        WriteDoubleWord 0x60 0x20000061
+        WriteDoubleWord 0x64 0x20000065
+        WriteDoubleWord 0x68 0x20000069
+        WriteDoubleWord 0x6c 0x2000006d
+        WriteDoubleWord 0x70 0x20000071
+        WriteDoubleWord 0x74 0x20000075
+        WriteDoubleWord 0x78 0x20000079
+        WriteDoubleWord 0x7c 0x2000007d
+        WriteDoubleWord 0x80 0x20000081
+        WriteDoubleWord 0x84 0x20000085
+        WriteDoubleWord 0x88 0x20000089
+        WriteDoubleWord 0x8c 0x2000008d
+        WriteDoubleWord 0x90 0x20000091
+        WriteDoubleWord 0x94 0x20000095
+        WriteDoubleWord 0x98 0x20000099
+        WriteDoubleWord 0x9c 0x2000009d
+        WriteDoubleWord 0xa0 0x200000a1
+        WriteDoubleWord 0xa4 0x200000a5
+        WriteDoubleWord 0xa8 0x200000a9
+        WriteDoubleWord 0xac 0x200000ad
+        WriteDoubleWord 0xb0 0x200000b1
+        WriteDoubleWord 0xb4 0x200000b5
+        WriteDoubleWord 0xb8 0x200000b9
+        WriteDoubleWord 0xbc 0x200000bd
+        WriteDoubleWord 0x100 0x68014802
+        WriteDoubleWord 0x104 0x6841468d
+        WriteDoubleWord 0x108 0x4708
+        WriteDoubleWord 0x10c 0x10001000
+
+// 0x10000000-0x10000FFF: flash configuration sector (read by the start-up software); user flash from 0x10001000, 64 KB
+flash_info: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x1000
+
+flash: Memory.MappedMemory @ sysbus 0x10001000
+    size: 0x10000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x4000
+
+scu: Miscellaneous.XMC1_SCU @ sysbus 0x40010000
+    nvic: nvic
+
+port0: GPIOPort.XMC1_Port @ sysbus 0x40040000
+    numberOfPins: 16
+
+port1: GPIOPort.XMC1_Port @ sysbus 0x40040100
+    numberOfPins: 7
+
+port2: GPIOPort.XMC1_Port @ sysbus 0x40040200
+    numberOfPins: 12
+
+usic0ch0: UART.XMC1_USIC @ sysbus 0x48000000
+    frequency: 32000000
+    [0-5] -> nvic@[9-14]
+
+usic0ch1: UART.XMC1_USIC @ sysbus 0x48000200
+    frequency: 32000000
+    [0-5] -> nvic@[9-14]
+
+sysbus:
+    init:
+        Tag <0x40000000 0x1000> "PAU"
+        Tag <0x40010600 0x100> "ERU0"
+        Tag <0x40010A00 0x100> "RTC"
+        Tag <0x40011000 0x100> "SCU_ANALOG"
+        Tag <0x40020000 0x100> "WDT"
+        Tag <0x40050000 0x100> "NVM"
+        Tag <0x48020000 0x100> "PRNG"
+        Tag <0x48030000 0x4000> "VADC"
+        Tag <0x48034000 0x1000> "SHS0"
+        Tag <0x48040000 0x500> "CCU40"

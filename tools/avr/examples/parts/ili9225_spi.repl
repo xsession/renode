@@ -1,0 +1,6 @@
+// ILI9225 176x220 TFT module on the Uno's hardware SPI: CS D10 (PB2), RS D9 (PB1), RST D8 (PB0)
+tft: Parts.ILI9225 @ spi 10
+
+portb:
+    1 -> tft@0
+    0 -> tft@4

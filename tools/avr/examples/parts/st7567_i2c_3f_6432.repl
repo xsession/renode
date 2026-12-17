@@ -1,0 +1,9 @@
+// ST7567S 64x32 LCD (HEM6432 glass, U8g2 "ST7567_HEM6432") on I2C at 0x3F (SA1 = SA0 = 1), RST D8 (PB0).
+// U8g2 writes it from RAM column 36 with ADC reverse: glass column x is SEG 95-x.
+lcd: Parts.ST7567 @ twi 0x3F
+    width: 64
+    height: 32
+    segmentOffset: 32
+
+portb:
+    0 -> lcd@4

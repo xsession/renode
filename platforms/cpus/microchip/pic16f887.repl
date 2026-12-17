@@ -1,0 +1,182 @@
+// Microchip PIC16F887: 8192 words of flash, 368 bytes of RAM, 256 bytes of EEPROM, 36 pins. Data sheet: DS41291.
+// Made by tools/pic/gen_platforms.py from Microchip's device file with the table in chips-relatives pic16/gen.py.
+//
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: porta 0 is RA0; input n sets its level, output n shows it.
+// Not modelled: ANSEL/ANSELH as pin selection (the pins always read their digital level; the converter reads the channel CHS selects), the internal channels CVREF and the 0.6 V reference (CHS 14, 15), the erase of the program-memory write (the 8-word write of XC8's device file replaces the words), the clock tree (the core runs at `frequency`, 8 MHz = the internal oscillator with OSCCON.IRCF = 111, which programs set; the power-on 4 MHz, IRCF/SCS switching, the 31 kHz LFINTOSC, two-speed start-up and the fail-safe monitor are not followed; OSCCON keeps what is written, HTS/LTS/OSTS read as stable), WDTCON (SWDTEN and the WDTPS prescaler: the watchdog is CONFIG1.WDTE with the OPTION postscaler, about 18 ms), the comparators C1/C2 and their SR latch, the voltage reference CVREF, the ultra low-power wake-up, the bridge and auto-shutdown modes of ECCP1, SPI and I2C slave modes, synchronous EUSART, auto-baud and wake-up on receive.
+// Register names as the models read them: BAUDCTL is listed as BAUDCON (the USART model reads BAUDCON.BRG16/RCIDL), and
+// T1CON.T1GINV has the alias T1GPOL (same meaning: 1 = gate active high).
+
+cpu: CPU.PIC16 @ sysbus
+    cpuType: "pic16f887"
+    core: "midrange"
+    words: 8192
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x4000
+
+config: PIC.PIC_Memory @ sysbus 0x4000
+    size: 0x20
+    erased: 0x3FFF
+    factory: "6:2080"
+
+eeprom: PIC.PIC_Memory @ sysbus 0x4200
+    size: 0x200
+    erased: 0xFF
+
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    calibration: 0x3480
+    frequency: 8000000
+    oscillator: "fixed"
+    watchdog: "option-bit3"
+    config: 0x400E
+    ram: "20-7F A0-EF 110-16F 190-1EF"
+    mirrors: "8B-8B:B F0-FF:70 101-101:1 106-106:6 10B-10B:B 170-17F:70 181-181:81 186-186:86 18B-18B:B 1F0-1FF:70"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+PORTA 5 00 FF 00 RA:0:8
+PORTB 6 00 FF 00 RB:0:8
+PORTC 7 00 FF 00 RC:0:8
+PORTD 8 00 FF 00 RD:0:8
+PORTE 9 00 0F 00 RE:0:4
+INTCON B 00 FF 00 RBIF:0 INTF:1 T0IF:2 RBIE:3 INTE:4 T0IE:5 PEIE:6 GIE:7
+PIR1 C 00 7F 30 TMR1IF:0 TMR2IF:1 CCP1IF:2 SSPIF:3 TXIF:4 RCIF:5 ADIF:6
+PIR2 D 00 FD 00 CCP2IF:0 ULPWUIF:2 BCLIF:3 EEIF:4 C1IF:5 C2IF:6 OSFIF:7
+TMR1L E 00 FF 00 TMR1L:0:8
+TMR1H F 00 FF 00 TMR1H:0:8
+T1CON 10 00 FF 00 TMR1ON:0 TMR1CS:1 nT1SYNC:2 T1OSCEN:3 T1CKPS:4:2 TMR1GE:6 T1GINV:7 T1GPOL:7
+TMR2 11 00 FF 00 TMR2:0:8
+T2CON 12 00 7F 00 T2CKPS:0:2 TMR2ON:2 TOUTPS:3:4
+SSPBUF 13 00 FF 00 SSPBUF:0:8
+SSPCON 14 00 FF 00 SSPM:0:4 CKP:4 SSPEN:5 SSPOV:6 WCOL:7
+CCPR1L 15 00 FF 00 CCPR1L:0:8
+CCPR1H 16 00 FF 00 CCPR1H:0:8
+CCP1CON 17 00 FF 00 CCP1M:0:4 DC1B:4:2 P1M:6:2
+RCSTA 18 00 FF 07 RX9D:0 OERR:1 FERR:2 ADDEN:3 CREN:4 SREN:5 RX9:6 SPEN:7
+TXREG 19 00 FF 00 TXREG:0:8
+RCREG 1A 00 FF FF RCREG:0:8
+CCPR2L 1B 00 FF 00 CCPR2L:0:8
+CCPR2H 1C 00 FF 00 CCPR2H:0:8
+CCP2CON 1D 00 3F 00 CCP2M:0:4 DC2B:4:2
+ADRESH 1E 00 FF 00 ADRESH:0:8
+ADCON0 1F 00 FF 00 ADON:0 GO_nDONE:1 CHS:2:4 ADCS:6:2
+OPTION_REG 81 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 INTEDG:6 nRBPU:7
+TRISA 85 FF FF 00 TRISA:0:8
+TRISB 86 FF FF 00 TRISB:0:8
+TRISC 87 FF FF 00 TRISC:0:8
+TRISD 88 FF FF 00 TRISD:0:8
+TRISE 89 0F 0F 08 TRISE:0:4
+PIE1 8C 00 7F 00 TMR1IE:0 TMR2IE:1 CCP1IE:2 SSPIE:3 TXIE:4 RCIE:5 ADIE:6
+PIE2 8D 00 FD 00 CCP2IE:0 ULPWUIE:2 BCLIE:3 EEIE:4 C1IE:5 C2IE:6 OSFIE:7
+PCON 8E 10 33 20 nBOR:0 nPOR:1 SBOREN:4 ULPWUE:5
+OSCCON 8F 60 7F 0E SCS:0 LTS:1 HTS:2 OSTS:3 IRCF:4:3
+OSCTUNE 90 00 1F 00 TUN:0:5
+SSPCON2 91 00 FF 00 SEN:0 RSEN:1 PEN:2 RCEN:3 ACKEN:4 ACKDT:5 ACKSTAT:6 GCEN:7
+PR2 92 FF FF 00 PR2:0:8
+SSPADD 93 00 FF 00 SSPADD:0:8
+SSPSTAT 94 00 FF 00 BF:0 UA:1 R_nW:2 S:3 P:4 D_nA:5 CKE:6 SMP:7
+WPUB 95 FF FF 00 WPUB:0:8
+IOCB 96 00 FF 00 IOCB:0:8
+VRCON 97 00 FF 00 VR:0:4 VRSS:4 VRR:5 VROE:6 VREN:7
+TXSTA 98 02 FF 02 TX9D:0 TRMT:1 BRGH:2 SENDB:3 SYNC:4 TXEN:5 TX9:6 CSRC:7
+SPBRG 99 00 FF 00 SPBRG:0:8
+SPBRGH 9A 00 FF 00 SPBRGH:0:8
+PWM1CON 9B 00 FF 00 PDC:0:7 PRSEN:7
+ECCPAS 9C 00 FF 00 PSSBD:0:2 PSSAC:2:2 ECCPAS:4:3 ECCPASE:7
+PSTRCON 9D 01 1F 00 STRA:0 STRB:1 STRC:2 STRD:3 STRSYNC:4
+ADRESL 9E 00 FF 00 ADRESL:0:8
+ADCON1 9F 00 B0 00 VCFG:4:2 ADFM:7
+WDTCON 105 08 1F 00 SWDTEN:0 WDTPS:1:4
+CM1CON0 107 00 F7 40 C1CH:0:2 C1R:2 C1POL:4 C1OE:5 C1OUT:6 C1ON:7
+CM2CON0 108 00 F7 40 C2CH:0:2 C2R:2 C2POL:4 C2OE:5 C2OUT:6 C2ON:7
+CM2CON1 109 02 F3 C0 C2SYNC:0 T1GSS:1 C2RSEL:4 C1RSEL:5 MC2OUT:6 MC1OUT:7
+EEDATA 10C 00 FF 00 EEDATA:0:8
+EEADR 10D 00 FF 00 EEADR:0:8
+EEDATH 10E 00 3F 00 EEDATH:0:6
+EEADRH 10F 00 1F 00 EEADRH:0:5
+SRCON 185 00 FD 00 FVREN:0 PULSR:2 PULSS:3 C2REN:4 C1SEN:5 SR:6:2
+BAUDCON 187 40 5B 40 ABDEN:0 WUE:1 BRG16:3 SCKP:4 RCIDL:6 ABDOVF:7
+ANSEL 188 FF FF 00 ANS:0:8
+ANSELH 189 3F 3F 00 ANS8:0 ANS9:1 ANS10:2 ANS11:3 ANS12:4 ANS13:5
+EECON1 18C 00 8F 00 03 00 RD:0 WR:1 WREN:2 WRERR:3 EEPGD:7
+EECON2 18D 00 FF 00 EECON2:0:8
+'''
+
+porta: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "A"
+    openDrain: 0x0
+    analog: "0:0 1:1 2:2 3:3 5:4"
+
+portb: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "B"
+    analog: "0:12 1:10 2:8 3:9 4:11 5:13"
+    interrupts: "0:INT"
+    changeMask: 0xFF
+
+portc: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "C"
+
+portd: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "D"
+
+porte: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "E"
+    width: 4
+    inputOnly: 0x8
+    analog: "0:5 1:6 2:7"
+
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "A4"
+
+timer1: PIC.PIC_Timer1 @ sysbus
+    dataspace: dataspace
+    number: 1
+    pin: "C0"
+    gatePin: "B5"
+
+timer2: PIC.PIC_Timer2 @ sysbus
+    dataspace: dataspace
+
+ccp1: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 1
+    timer1: timer1
+    pin: "C2"
+
+ccp2: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 2
+    timer1: timer1
+    pin: "C1"
+
+uart: PIC.PIC_USART @ sysbus
+    dataspace: dataspace
+
+spi: PIC.PIC_SPI @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+
+i2c: PIC.PIC_I2C @ sysbus
+    dataspace: dataspace
+
+adc: PIC.PIC_ADC @ sysbus
+    dataspace: dataspace
+    ports: "A B E"
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 8192
+    eeprom: 0x4200
+    eepromSize: 256
+    row: 8

@@ -1,0 +1,161 @@
+// NXP MKL26Z64 (Kinetis KL26, Teensy LC's MKL26Z64VFT4): Cortex-M0+ at 48 MHz, 64 KB flash, 8 KB RAM split as SRAM_L 2 KB at
+// 0x1FFFF800 and SRAM_U 6 KB at 0x20000000 (one memory here). Made from mkl25z128.repl (KL25: the same UART0 (LPSCI), TPM, PIT,
+// LPTMR, RTC, ADC, DAC, CMP, DMA, MCG, I2C, ports A-E). KL26 differences: UART1/UART2 are the Kinetis UART (the K6xF_UART model
+// stands in: same registers 0x0-0x7; KL's C4 at 0x8 is MA1 there), SPI0/SPI1 have the 16-bit SPI register layout
+// (S, BR, C2, C1, ML, MH, DL, DH, C3, CI) that KinetisL_SPI (KL25 layout) does not have: they are tags. TSI0 as on the KL05.
+// SIM_SDID: FAMID 2, SUBFAMID 6, SERIESID 1, SRAMSIZE 4 (8 KB), PINID 4 (48-pin); REVID and DIEID are not in the sources (0).
+// Not modelled: SPI0/SPI1 (tags), I2S0, USB0 (tags), the flash size in FCFG2 (model default).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 20971520
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x10000
+
+sram: Memory.MappedMemory @ sysbus 0x1FFFF800
+    size: 0x2000
+
+mcg: Miscellaneous.KinetisL_MCG @ sysbus 0x40064000
+    externalReferenceFrequency: 8000000
+
+sim: Miscellaneous.KinetisL_SIM @ sysbus 0x40047000
+    mcg: mcg
+    systick: nvic
+    deviceId: 0x26140004
+    flashConfiguration1: 0x05000000
+
+ftfa: MTD.KinetisL_FTFA @ sysbus 0x40020000
+    flash: flash
+    IRQ -> nvic@5
+
+smc: Miscellaneous.KinetisL_SMC @ sysbus 0x4007E000
+
+pmc: Miscellaneous.KinetisL_PMC @ sysbus 0x4007D000
+
+rcm: Miscellaneous.KinetisL_RCM @ sysbus 0x4007F000
+
+llwu: Miscellaneous.KinetisL_LLWU @ sysbus 0x4007C000
+    smc: smc
+    IRQ -> nvic@7
+
+porta: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x40049000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF000; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF000; size: 0x40; region: "gpio" }
+    }
+    IRQ -> nvic@30
+
+portb: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004A000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF040; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF040; size: 0x40; region: "gpio" }
+    }
+
+portc: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004B000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF080; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF080; size: 0x40; region: "gpio" }
+    }
+    IRQ -> portcd@0
+
+portd: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004C000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF0C0; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF0C0; size: 0x40; region: "gpio" }
+    }
+    IRQ -> portcd@1
+
+portcd: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@31
+
+porte: GPIOPort.KinetisL_GPIO @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x4004D000; size: 0x1000; region: "port" };
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF100; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0xF80FF100; size: 0x40; region: "gpio" }
+    }
+
+uart0: UART.KinetisL_UART0 @ sysbus 0x4006A000
+    sim: sim
+    IRQ -> nvic@12
+
+uart1: UART.K6xF_UART @ sysbus 0x4006B000
+    IRQ -> nvic@13
+
+uart2: UART.K6xF_UART @ sysbus 0x4006C000
+    IRQ -> nvic@14
+
+tsi0: Sensors.KinetisL_TSI @ sysbus 0x40045000
+    IRQ -> nvic@26 | llwu@12
+
+i2c0: I2C.KinetisL_I2C @ sysbus 0x40066000
+    IRQ -> nvic@8
+
+i2c1: I2C.KinetisL_I2C @ sysbus 0x40067000
+    IRQ -> nvic@9
+
+tpm0: Timers.KinetisL_TPM @ sysbus 0x40038000
+    sim: sim
+    numberOfChannels: 6
+    IRQ -> nvic@17
+
+tpm1: Timers.KinetisL_TPM @ sysbus 0x40039000
+    sim: sim
+    numberOfChannels: 2
+    IRQ -> nvic@18
+
+tpm2: Timers.KinetisL_TPM @ sysbus 0x4003A000
+    sim: sim
+    numberOfChannels: 2
+    IRQ -> nvic@19
+
+pit: Timers.KinetisL_PIT @ sysbus 0x40037000
+    sim: sim
+    IRQ -> nvic@22
+
+lptmr0: Timers.KinetisL_LPTMR @ sysbus 0x40040000
+    mcg: mcg
+    sim: sim
+    IRQ -> nvic@28 | llwu@8
+
+rtc: Timers.KinetisL_RTC @ sysbus 0x4003D000
+    IRQ -> nvic@20 | llwu@13
+    SecondsIRQ -> nvic@21 | llwu@15
+
+dac0: Analog.KinetisL_DAC @ sysbus 0x4003F000
+    referenceVoltage: 3.3
+    IRQ -> nvic@25
+
+adc0: Analog.KinetisL_ADC @ sysbus 0x4003B000
+    referenceVoltage: 3.3
+    dac: dac0
+    IRQ -> nvic@15
+
+cmp0: Analog.KinetisL_CMP @ sysbus 0x40073000
+    dac: dac0
+    IRQ -> nvic@16 | llwu@9
+
+dma: DMA.KinetisL_DMA @ sysbus 0x40008000
+    [0-3] -> nvic@[0-3]
+
+dmamux: DMA.KinetisL_DMAMUX @ sysbus 0x40021000
+    dma: dma
+
+osc0: Memory.MappedMemory @ sysbus 0x40065000
+    size: 0x1000
+
+mcm: Memory.MappedMemory @ sysbus 0xF0003000
+    size: 0x1000
+
+sysbus:
+    init:
+        Tag <0x40076000, 0x40076FFF> "SPI0 (KL26 16-bit SPI, not modelled)"
+        Tag <0x40077000, 0x40077FFF> "SPI1 (KL26 16-bit SPI with FIFO, not modelled)"
+        Tag <0x4002F000, 0x4002FFFF> "I2S0"
+        Tag <0x40072000, 0x40072FFF> "USB0"

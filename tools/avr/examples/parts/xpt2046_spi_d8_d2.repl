@@ -1,0 +1,6 @@
+// XPT2046 resistive touch controller (the TSC2046 model) on hardware SPI: DOUT -> D12, DIN <- D11, DCLK <- D13,
+// CS <- D8 (PB0, slave address 8 * 1 + 0); PENIRQ (active low) -> D2 (PD2), as in XPT2046_Touchscreen's examples
+ts: Sensors.TSC2046 @ spi 8
+
+ts:
+    Interrupt -> portd@2

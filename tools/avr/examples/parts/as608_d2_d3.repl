@@ -1,0 +1,14 @@
+// AS608 fingerprint module on SoftwareSerial as the Adafruit examples wire it: MCU RX D2 (PD2) <- module TX (green),
+// MCU TX D3 (PD3) -> module RX (white), 57600 baud
+// (the PinUART listens to the bus view 8+bit of the TX pin: high while the pin is still an input)
+fpuart: Parts.PinUART @ portd 3
+    baud: 57600
+
+portd:
+    11 -> fpuart@0
+
+fpuart:
+    TX -> portd@2
+
+fp: Parts.AS608 @ sysbus
+    uart: fpuart

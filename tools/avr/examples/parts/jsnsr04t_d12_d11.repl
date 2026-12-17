@@ -1,0 +1,9 @@
+// JSN-SR04T / AJ-SR04M in its factory mode (MODE pad open: trigger/echo like the HC-SR04): TRIG on D12 (PB4),
+// ECHO on D11 (PB3), as NewPing's examples wire a sensor
+sonar: Parts.JSNSR04T @ portb 4
+
+portb:
+    4 -> sonar@0
+
+sonar:
+    Echo -> portb@3

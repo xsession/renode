@@ -1,0 +1,22 @@
+// SSD1963 module on the Mega's 8-bit 8080 bus, the pins UTFT uses there: D0-D7 on D22-D29 (PA0-PA7),
+// RS (D/C#) D38 (PD7), WR# D39 (PG2), CS# D40 (PG1), RST# D41 (PG0); RD# tied high. Inputs: 0 D/C#, 1 WR#,
+// 3 CS#, 4 RESET#, 8-15 D0-D7.
+lcd: Parts.SSD1963 @ sysbus
+
+porta:
+    0 -> lcd@8
+    1 -> lcd@9
+    2 -> lcd@10
+    3 -> lcd@11
+    4 -> lcd@12
+    5 -> lcd@13
+    6 -> lcd@14
+    7 -> lcd@15
+
+portd:
+    7 -> lcd@0
+
+portg:
+    2 -> lcd@1
+    1 -> lcd@3
+    0 -> lcd@4

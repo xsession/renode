@@ -6,7 +6,7 @@ modes, watchdogs.
 
 | Case | Compiler | Variable |
 | --- | --- | --- |
-| `pic16f877a`, `pic12f1822`, `pic18f4520`, `pic18f4550`, `pic18f45k22`, `*-bus` | Microchip XC8 | `XC8`, `XC8_PACKS` |
+| `pic16f877a`, `pic16f887`, `pic16f690`, `pic12f1822`, `pic18f4520`, `pic18f4550`, `pic18f45k22`, `*-bus` | Microchip XC8 | `XC8`, `XC8_PACKS` |
 | `at89s52`, `stm8s003` | SDCC | `SDCC`, `SDCC_FLAGS` |
 | `mcf5206e` | GNU C for m68k | `COLDFIRE_CC` |
 

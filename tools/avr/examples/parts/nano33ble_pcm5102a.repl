@@ -1,0 +1,5 @@
+// PCM5102A DAC module on the nRF52840's I2S (BCK, LRCK, DIN = SCK, LRCK, SDOUT of the controller; the pins are chosen
+// by PSEL in firmware, the model attaches to the controller). Module straps: SCK to ground (PLL from BCK), XSMT high,
+// FMT low (I2S), FLT low, DEMP low.
+dac: Parts.PCM5102A @ sysbus
+    i2s: i2s
