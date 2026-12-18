@@ -1,0 +1,8 @@
+// Two MCP23S17 on one chip select (D10, PB2: address 10): chip A with A2..A0 = 000, chip B with A2..A0 = 101
+cs10: Parts.SpiSharedSelect @ spi 10
+
+mcpa: Parts.MCP23S17 @ cs10 0
+    hardwareAddress: 0
+
+mcpb: Parts.MCP23S17 @ cs10 1
+    hardwareAddress: 5

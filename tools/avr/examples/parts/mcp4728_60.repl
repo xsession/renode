@@ -1,0 +1,15 @@
+// MCP4728 at 0x60 (address bits 000), VDD 5 V; VOUT A -> A0, VOUT B -> A1; LDAC <- D7 (PD7); RDY/BSY -> D8 (PB0);
+// the I2C general call (address 0) reaches it
+gc: Parts.I2CGeneralCall @ twi 0x00
+
+dac4: Parts.MCP4728 @ twi 0x60
+    generalCall: gc
+    adc: adc
+    channelA: 0
+    channelB: 1
+
+portd:
+    7 -> dac4@0
+
+dac4:
+    0 -> portb@0

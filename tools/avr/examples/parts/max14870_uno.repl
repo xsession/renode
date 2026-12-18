@@ -1,0 +1,28 @@
+// Pololu MAX14870 carrier on an Uno: DIR <- D7 (PD7), PWM <- D9 (PB1), EN <- D8 (PB0), FAULT -> D2 (PD2); a 0.2 ohm
+// sense resistor fitted instead of the SNS-to-GND trace (current limit 0.1 V / 0.2 ohm = 0.5 A); VIN 12 V.
+// Motor: 12 V, 300 rpm without load, time constant 0.1 s; winding 2 ohm, 1 mH.
+motor: Parts.HBridgeMotor @ sysbus
+    supply: 12
+    drop: 0
+    ratedVoltage: 12
+    noLoadRpm: 300
+    timeConstant: 0.1
+    coastOnLow: true
+
+drv: Parts.BrushedDcDriver @ sysbus
+    chip: "MAX14870"
+    motor: motor
+    supply: 12
+    motorResistance: 2.0
+    motorInductance: 0.001
+    senseResistor: 0.2
+
+portd:
+    7 -> drv@0
+
+portb:
+    1 -> drv@1
+    0 -> drv@2
+
+drv:
+    Fault -> portd@2

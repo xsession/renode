@@ -1,0 +1,10 @@
+// TM1650 4-digit module with keys: SCL on D6 (PD6), SDA on D7 (PD7) from the port's open-drain view; the chip's SDA
+// output back to PD7's input
+tm: Parts.TM1650 @ portd 6
+
+portd:
+    14 -> tm@0
+    15 -> tm@1
+
+tm:
+    Sda -> portd@7

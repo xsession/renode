@@ -1,0 +1,7 @@
+// IT8951 e-paper HAT board (10.3 inch, 1872x1404) on the Uno's hardware SPI: CS D10 (PB2), RESET D8 (PB0),
+// HRDY D2 (PD2)
+epd: Parts.IT8951 @ spi 10
+    -> portd@2
+
+portb:
+    0 -> epd@0

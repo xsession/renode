@@ -1,0 +1,34 @@
+// DRV8323S / DRV8323RS board (e.g. a BOOSTXL-DRV8323RS-style board) on an Uno: nSCS <- D8 (PB0, SPI slave address 8),
+// SDI <- D11, SDO -> D12, SCLK <- D13; INHA D3, INLA D11, INHB D5, INLB D6, INHC D9, INLC D10 (the Simple FOC 6PWM
+// pins: INLA shares D11 with MOSI, so the sketches set the DRV8323 up before the PWM starts), ENABLE D7, nFAULT -> D2
+// (INPUT_PULLUP), SOA -> A0, SOB -> A1, SOC -> A2 (VREF 3.3 V, 10 mOhm low-side shunts); FETs 50 mOhm.
+// Motor: 11 pole pairs, 2 ohm, 0.1 mH; VM 12 V.
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 11
+    resistance: 2.0
+    inductance: 0.0001
+
+drv: Parts.DRV8323 @ spi 8
+    motor: motor
+    vm: 12
+    adc: adc
+    soAChannel: 0
+    soBChannel: 1
+    soCChannel: 2
+    vref: 3.3
+    shunt: 0.01
+    rdsOn: 0.05
+
+portd:
+    3 -> drv@0
+    5 -> drv@2
+    6 -> drv@3
+    7 -> drv@6
+
+portb:
+    3 -> drv@1
+    1 -> drv@4
+    2 -> drv@5
+
+drv:
+    Fault -> portd@2

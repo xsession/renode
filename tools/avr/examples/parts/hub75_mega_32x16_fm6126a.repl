@@ -1,0 +1,27 @@
+// 32 x 16 HUB75 panel with FM6126A drivers (1/8 scan) on the Mega, Adafruit RGBmatrixPanel's wiring: R1 24 G1 25 B1 26 R2 27 G2 28 B2 29
+// (PA2-PA7), CLK 11 (PB5), LAT 10 (PB4), OE 9 (PH6), A A0 (PF0), B A1 (PF1), C A2 (PF2), D A3 (PF3, unused at 16 rows)
+hub: Parts.Hub75Panel @ porta 2
+    width: 32
+    height: 16
+    driver: "FM6126A"
+
+porta:
+    2 -> hub@0
+    3 -> hub@1
+    4 -> hub@2
+    5 -> hub@3
+    6 -> hub@4
+    7 -> hub@5
+
+portf:
+    0 -> hub@6
+    1 -> hub@7
+    2 -> hub@8
+    3 -> hub@9
+
+portb:
+    5 -> hub@11
+    4 -> hub@12
+
+porth:
+    6 -> hub@13

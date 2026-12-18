@@ -1,0 +1,426 @@
+// STM32U083RC: Cortex-M0+ 56 MHz, 256 KB flash, 40 KB SRAM (SRAM1 32 KB + SRAM2 8 KB with parity, contiguous), LQFP64.
+// USART1-4, LPUART1-3, SPI1-3, I2C1-4, TIM1/2/3/6/7/15/16, LPTIM1-3, ADC (12-bit), DAC (1 channel), segment LCD (8x48 / 4x52),
+// touch sensing (TSC), RNG, AES, RTC + TAMP, IWDG, WWDG, CRC, DMA1 (7 ch) + DMA2 (5 ch) behind DMAMUX, HSI48 + CRS, USB FS
+// device. Reference: RM0503, CMSIS stm32u083xx.h. The clock tree (STM32U0_RCC) drives SysTick, the timers and the LPTIMs;
+// after reset the core runs on MSI 4 MHz. DMA requests go to DMAMUX inputs numbered by their request ID (RM0503, e.g.
+// USART2_TX = 72). EXTI lines 0-15 take the port EXTI_EXTICR selects (inputs: exti#port@pin).
+// Not modelled (memory or tags): PWR (no low-power mode effects), SYSCFG/VREFBUF, COMP1/2, OPAMP1, AES, CRS, the USB device
+// (no model of the STM32 USB DRD FS block with 32-bit PMA), FLASH ECC, I2S. LPUARTs run with the USART model in low-power
+// mode (BRR = 256 * f / baud).
+
+flash: Memory.MappedMemory @ { sysbus 0x08000000; sysbus 0x00000000 }
+    size: 0x40000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0xA000
+
+systemMemory: Memory.MappedMemory @ sysbus 0x1FFF0000
+    size: 0x6800
+
+// OTP 0x1FFF6800 (1 KB) and engineering bytes 0x1FFF6C00-0x1FFF6FFF: package (0x1FFF6D00), UID (0x1FFF6E50), TS_CAL1
+// (0x1FFF6E68), TS_CAL2 (0x1FFF6E8A), FLASH_SIZE (0x1FFF6EA0), VREFINT_CAL (0x1FFF6EA4) - filled in sysbus init below
+otpAndEngineeringBytes: Memory.ArrayMemory @ sysbus 0x1FFF6800
+    size: 0x800
+
+optionBytes: Memory.ArrayMemory @ sysbus 0x1FFF7000
+    size: 0x1000
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 4000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+rcc: STM32.STM32U0_RCC @ sysbus 0x40021000
+    systick: nvic
+    timers: [timer1, timer2, timer3, timer6, timer7, timer15, timer16]
+    lptimers: [lptim1, lptim2, lptim3]
+    IRQ -> nvic@4
+
+flashController: STM32.STM32L4_FlashController @ sysbus 0x40022000
+    flash: flash
+    pageSize: 0x800
+    dualBank: false
+    optionBytes: 0xFFFFFEAA
+
+// PWR (CR1-3, SR1-2, pull-up/down control) and SYSCFG (+ VREFBUF at 0x30, COMP1/2 at 0x200) kept as memory
+pwr: Memory.ArrayMemory @ sysbus 0x40007000
+    size: 0x400
+
+syscfg: Memory.ArrayMemory @ sysbus 0x40010000
+    size: 0x400
+
+exti: IRQControllers.STM32WBA_EXTI @ sysbus <0x40021800, +0x400>
+    numberOfOutputLines: 32
+    [0-1] -> nvicInput5@[0-1]
+    [2-3] -> nvicInput6@[0-1]
+    [4-15] -> nvicInput7@[0-11]
+
+nvicInput5: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@5
+
+nvicInput6: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@6
+
+nvicInput7: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 12
+    -> nvic@7
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x50000000, +0x400>
+    modeResetValue: 0xEBFFFFFF
+    outputSpeedResetValue: 0x0C000000
+    pullUpPullDownResetValue: 0x24000000
+    numberOfAFs: 16
+    [0-15] -> exti#0@[0-15]
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x50000400, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#1@[0-15]
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x50000800, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#2@[0-15]
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ sysbus <0x50000C00, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#3@[0-15]
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ sysbus <0x50001400, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+    [0-15] -> exti#5@[0-15]
+
+dma1: DMA.STM32G0DMA @ sysbus 0x40020000
+    numberOfChannels: 7
+    requestPacedMemoryToPeripheral: true
+    0 -> nvic@9
+    [1-2] -> nvicInput10@[0-1]
+    [3-6] -> nvicInput11@[0-3]
+
+dma2: DMA.STM32G0DMA @ sysbus 0x40020400
+    numberOfChannels: 5
+    requestPacedMemoryToPeripheral: true
+    [0-4] -> nvicInput11@[4-8]
+
+nvicInput10: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@10
+
+// DMA1 channels 4-7, DMA2 channels 1-5 and the DMAMUX overrun share vector 11
+nvicInput11: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 9
+    -> nvic@11
+
+// DMAMUX outputs 0-6 feed DMA1 channels 1-7, outputs 7-11 DMA2 channels 1-5
+dmamux: Miscellaneous.STM32_DMAMUX @ sysbus 0x40020800
+    numberOfInputRequestChannels: 77
+    numberOfOutputRequestChannels: 12
+    numberOfRequestGeneratorChannels: 4
+    [0-6] -> dma1@[1-7]
+    [7-11] -> dma2@[1-5]
+
+usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    frequency: 48000000
+    IRQ -> nvic@27
+    ReceiveDmaRequest -> dmamux@69
+    TransmitDmaRequest -> dmamux@70
+
+usart2: UART.STM32F7_USART @ sysbus 0x40004400
+    frequency: 48000000
+    IRQ -> nvicInput28@0
+    ReceiveDmaRequest -> dmamux@71
+    TransmitDmaRequest -> dmamux@72
+
+usart3: UART.STM32F7_USART @ sysbus 0x40004800
+    frequency: 48000000
+    IRQ -> nvicInput29@0
+    ReceiveDmaRequest -> dmamux@73
+    TransmitDmaRequest -> dmamux@74
+
+usart4: UART.STM32F7_USART @ sysbus 0x40004C00
+    frequency: 48000000
+    IRQ -> nvicInput30@0
+    ReceiveDmaRequest -> dmamux@75
+    TransmitDmaRequest -> dmamux@76
+
+lpuart1: UART.STM32F7_USART @ sysbus 0x40008000
+    frequency: 48000000
+    lowPowerMode: true
+    IRQ -> nvicInput29@1
+    ReceiveDmaRequest -> dmamux@30
+    TransmitDmaRequest -> dmamux@31
+
+lpuart2: UART.STM32F7_USART @ sysbus 0x40008400
+    frequency: 48000000
+    lowPowerMode: true
+    IRQ -> nvicInput28@1
+    ReceiveDmaRequest -> dmamux@32
+    TransmitDmaRequest -> dmamux@33
+
+lpuart3: UART.STM32F7_USART @ sysbus 0x40008C00
+    frequency: 48000000
+    lowPowerMode: true
+    IRQ -> nvicInput30@1
+    ReceiveDmaRequest -> dmamux@34
+    TransmitDmaRequest -> dmamux@35
+
+// USART2 + LPUART2
+nvicInput28: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@28
+
+// USART3 + LPUART1
+nvicInput29: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@29
+
+// USART4 + LPUART3
+nvicInput30: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@30
+
+spi1: SPI.STM32SPI @ sysbus 0x40013000
+    series: STM32Series.F0
+    IRQ -> nvic@25
+    DMAReceive -> dmamux@36
+    DMASend -> dmamux@37
+
+spi2: SPI.STM32SPI @ sysbus 0x40003800
+    series: STM32Series.F0
+    IRQ -> nvicInput26@0
+    DMAReceive -> dmamux@38
+    DMASend -> dmamux@39
+
+spi3: SPI.STM32SPI @ sysbus 0x40003C00
+    series: STM32Series.F0
+    IRQ -> nvicInput26@1
+    DMAReceive -> dmamux@40
+    DMASend -> dmamux@41
+
+nvicInput26: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@26
+
+i2c1: I2C.STM32F7_I2C @ sysbus 0x40005400
+    EventInterrupt -> nvicInput23@0
+    ErrorInterrupt -> nvicInput23@1
+
+nvicInput23: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@23
+
+i2c2: I2C.STM32F7_I2C @ sysbus 0x40005800
+    EventInterrupt -> nvicInput24@0
+    ErrorInterrupt -> nvicInput24@1
+
+i2c3: I2C.STM32F7_I2C @ sysbus 0x40008800
+    EventInterrupt -> nvicInput24@2
+    ErrorInterrupt -> nvicInput24@3
+
+i2c4: I2C.STM32F7_I2C @ sysbus 0x4000A000
+    EventInterrupt -> nvicInput24@4
+    ErrorInterrupt -> nvicInput24@5
+
+// I2C2, I2C3 and I2C4 share vector 24
+nvicInput24: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 6
+    -> nvic@24
+
+timer1: Timers.STM32_Timer @ sysbus 0x40012C00
+    [BreakInterrupt, UpdateInterrupt, TriggerInterrupt, CommutationInterrupt] -> nvicInput13@[0-3]
+    CaptureCompareInterrupt -> nvic@14
+    CaptureCompare1DmaRequest -> dmamux@42
+    CaptureCompare2DmaRequest -> dmamux@43
+    CaptureCompare3DmaRequest -> dmamux@44
+    CaptureCompare4DmaRequest -> dmamux@45
+    UpdateDmaRequest -> dmamux@47
+    frequency: 4000000
+    initialLimit: 0xFFFF
+
+nvicInput13: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 4
+    -> nvic@13
+
+timer2: Timers.STM32_Timer @ sysbus 0x40000000
+    IRQ -> nvic@15
+    CaptureCompare1DmaRequest -> dmamux@48
+    CaptureCompare2DmaRequest -> dmamux@49
+    CaptureCompare3DmaRequest -> dmamux@50
+    CaptureCompare4DmaRequest -> dmamux@51
+    UpdateDmaRequest -> dmamux@53
+    frequency: 4000000
+    initialLimit: 0xFFFFFFFF
+
+timer3: Timers.STM32_Timer @ sysbus 0x40000400
+    IRQ -> nvic@16
+    CaptureCompare1DmaRequest -> dmamux@54
+    CaptureCompare2DmaRequest -> dmamux@55
+    CaptureCompare3DmaRequest -> dmamux@56
+    CaptureCompare4DmaRequest -> dmamux@57
+    UpdateDmaRequest -> dmamux@59
+    frequency: 4000000
+    initialLimit: 0xFFFF
+
+timer6: Timers.STM32_Timer @ sysbus 0x40001000
+    IRQ -> nvicInput17@0
+    UpdateDmaRequest -> dmamux@60
+    frequency: 4000000
+    initialLimit: 0xFFFF
+
+timer7: Timers.STM32_Timer @ sysbus 0x40001400
+    IRQ -> nvicInput18@0
+    UpdateDmaRequest -> dmamux@61
+    frequency: 4000000
+    initialLimit: 0xFFFF
+
+timer15: Timers.STM32_Timer @ sysbus 0x40014000
+    IRQ -> nvicInput19@0
+    CaptureCompare1DmaRequest -> dmamux@62
+    CaptureCompare2DmaRequest -> dmamux@63
+    UpdateDmaRequest -> dmamux@65
+    frequency: 4000000
+    initialLimit: 0xFFFF
+
+timer16: Timers.STM32_Timer @ sysbus 0x40014400
+    IRQ -> nvic@20
+    CaptureCompare1DmaRequest -> dmamux@66
+    UpdateDmaRequest -> dmamux@68
+    frequency: 4000000
+    initialLimit: 0xFFFF
+
+lptim1: Timers.STM32L0_LpTimer @ sysbus 0x40007C00
+    frequency: 4000000
+    -> nvicInput17@2
+
+lptim2: Timers.STM32L0_LpTimer @ sysbus 0x40009400
+    frequency: 4000000
+    -> nvicInput18@1
+
+lptim3: Timers.STM32L0_LpTimer @ sysbus 0x40009000
+    frequency: 4000000
+    -> nvicInput19@1
+
+// TIM6 shares vector 17 with the DAC and LPTIM1, TIM7 18 with LPTIM2, TIM15 19 with LPTIM3
+nvicInput17: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 3
+    -> nvic@17
+
+nvicInput18: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@18
+
+nvicInput19: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@19
+
+// ADC (channels through `adc SetVoltage microvolts channel`), shares vector 12 with COMP1/2; DMAMUX input 5
+adc: Analog.STM32G0_ADC @ sysbus 0x40012400
+    referenceVoltage: 3.3
+    externalEventFrequency: 1000
+    dmaPeripheral: dmamux
+    dmaChannel: 5
+    -> nvic@12
+
+// DAC1 channel 1 with the STM32L0 model: software mode (EN1, DHR -> DOR) only. RM0503 puts TEN1 at bit 1 and TSEL1 at bits
+// 5:2 (TIM6 TRGO = 5, TIM7 = 6), the L0 model reads TEN at bit 2 and TSEL at 5:3, so triggered conversions are not modelled
+// and no timer TRGO is wired.
+dac: STM32.STM32L0_DAC @ sysbus 0x40007400
+    channels: 1
+    IRQ -> nvicInput17@1
+    DMA1 -> dmamux@8
+
+lcd: STM32.STM32L0_LCD @ sysbus 0x40002400
+    IRQ -> nvic@22
+
+tsc: STM32.STM32_TSC @ sysbus 0x40024000
+    IRQ -> nvic@21
+
+// RNG and AES share vector 31
+rng: STM32.STM32_RNG @ sysbus 0x40025000
+    IRQ -> nvic@31
+
+// RTC and TAMP share the RTC_TAMP vector
+rtc: STM32.STM32_RTCv3 @ sysbus 0x40002800
+    IRQ -> nvicInput2@0
+
+tamp: STM32.STM32_TAMP @ sysbus 0x4000B000
+    IRQ -> nvicInput2@1
+
+nvicInput2: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@2
+
+iwdg: Timers.STM32_IndependentWatchdog @ sysbus 0x40003000
+    frequency: 32000
+    windowOption: true
+    defaultPrescaler: 0x0
+
+// WDGTB[2:0] at CFR bits 13:11 (RM0503); shares vector 0 with the IWDG early wake-up
+wwdg: STM32.STM32_WWDG @ sysbus 0x40002C00
+    pclkHz: 48000000
+    timerBaseBit: 11
+    IRQ -> nvic@0
+
+crc: CRC.STM32_CRC @ sysbus 0x40023000
+    series: STM32Series.F0
+    configurablePoly: true
+
+dbgmcu: STM32.STM32_DBGMCU @ sysbus 0x40015800
+    idCode: 0x10001489
+
+// CRS (CR, CFGR, ISR, ICR) and OPAMP1 kept as memory; USB packet memory (1 KB) as memory
+crs: Memory.ArrayMemory @ sysbus 0x40006C00
+    size: 0x400
+
+opamp: Memory.ArrayMemory @ sysbus 0x40007800
+    size: 0x400
+
+usbSram: Memory.ArrayMemory @ sysbus 0x40009800
+    size: 0x400
+
+// Timer channel outputs on their alternate-function pins (CubeMX database through Zephyr hal_stm32): channel -> gpioPort#pin@AF
+// (complementary outputs CHxN carry the channel signal on their pins)
+timer1:
+    0 -> gpioPortA#07@1 | gpioPortA#08@1 | gpioPortB#13@1
+    1 -> gpioPortA#09@1 | gpioPortB#00@1 | gpioPortB#14@1
+    2 -> gpioPortA#10@1 | gpioPortB#01@1 | gpioPortB#15@1
+    3 -> gpioPortA#11@1
+
+timer2:
+    0 -> gpioPortA#05@1 | gpioPortA#15@1
+    1 -> gpioPortA#01@1 | gpioPortB#03@1
+    2 -> gpioPortA#02@1 | gpioPortB#10@1
+    3 -> gpioPortA#03@1 | gpioPortB#11@1
+
+timer3:
+    0 -> gpioPortA#06@2 | gpioPortB#04@2 | gpioPortC#06@2
+    1 -> gpioPortA#07@2 | gpioPortB#05@2 | gpioPortC#07@2
+    2 -> gpioPortB#00@2 | gpioPortC#08@2
+    3 -> gpioPortB#01@2 | gpioPortC#09@2
+
+timer15:
+    0 -> gpioPortA#01@14 | gpioPortA#02@14 | gpioPortB#13@14 | gpioPortB#14@14
+    1 -> gpioPortA#03@14 | gpioPortB#15@14
+
+timer16:
+    0 -> gpioPortA#06@14 | gpioPortB#06@14 | gpioPortB#08@14
+
+sysbus:
+    init:
+        Tag <0x40005C00, 0x40005FFF> "USB_DRD_FS"
+        Tag <0x40026000, 0x400263FF> "AES"
+        WriteDoubleWord 0x1FFF6E50 0x12345678
+        WriteDoubleWord 0x1FFF6E54 0x9ABCDEF0
+        WriteDoubleWord 0x1FFF6E58 0x0BADF00D
+        WriteWord 0x1FFF6E68 1034
+        WriteWord 0x1FFF6E8A 1370
+        WriteWord 0x1FFF6EA4 1655
+        WriteWord 0x1FFF6EA0 0x100

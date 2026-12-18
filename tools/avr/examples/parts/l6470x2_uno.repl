@@ -1,0 +1,7 @@
+// Two L6470 in a daisy chain on one CS (D10, SPI slave address 10); the BUSY pins wired together -> D4; VS 12 V.
+drv: Parts.L6470 @ spi 10
+    devices: 2
+    supply: 12
+
+drv:
+    Busy -> portd@4

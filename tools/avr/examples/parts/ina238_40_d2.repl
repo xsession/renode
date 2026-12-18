@@ -1,0 +1,5 @@
+// INA238 breakout at 0x40 (0.015 ohm shunt) on SDA/SCL (A4/A5); ALERT -> D2 (PD2), active low by default
+ina238: Sensors.INA238 @ twi 0x40
+
+ina238:
+    Interrupt -> portd@2

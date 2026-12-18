@@ -1,0 +1,15 @@
+// MCP23S17 on hardware SPI, CS D6 (PD6: chip-select address 8 * 3 + 6), A2..A0 low: LED on GPA0, push button to GND
+// on GPA1, INTB -> D7 (PD7) - the Adafruit MCP23017 examples' wiring with begin_SPI(CS_PIN 6)
+mcp: Parts.MCP23S17 @ spi 30
+
+mcpled: Miscellaneous.LED @ mcp 0
+
+mcpbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+mcp:
+    0 -> mcpled@0
+    INTB -> portd@7
+
+mcpbutton:
+    Output -> mcp@1

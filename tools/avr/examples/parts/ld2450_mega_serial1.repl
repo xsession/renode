@@ -1,0 +1,3 @@
+// HLK-LD2450 radar on the Mega's Serial1 (USART1: TX1 D18 -> radar RX, RX1 D19 <- radar TX, 256000 baud)
+radar: Parts.LD2450 @ sysbus
+    uart: usart1

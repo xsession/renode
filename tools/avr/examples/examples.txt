@@ -603,3 +603,351 @@ mega | lib:MyLD2410/set_baud_rate | 6 | parts:ld2410_mega_serial1 define:ARDUINO
 uno | local:timer_pwm_edges | 0.1 | uart:PWM_EDGES_READY pin:9=0 pin:10=1 pin:11=1 pin:3=1 duty:6=0.25098~0.001
 # fast PWM: OCR = BOTTOM a one-clock spike (the Tlc5940 library's GSCLK set-up on D3, at clk/8: 1/4), OCR = TOP constantly high, duty (OCR + 1) / (TOP + 1)
 uno | local:timer_pwm_edges | 0.1 | define:CASE=2 uart:PWM_EDGES_READY duty:3=0.25~0.001 duty:9=1~0.0005 duty:10=0.25~0.001 duty:6=0.5~0.001
+
+# ======== popular parts batch 3 ========
+# ---- batch 3: motor-drivers ----
+# ---- TMC6300 (data sheet Rev. 1.01) + BLDC motor, the Simple FOC library 2.4.0 with a BLDCDriver6PWM (own sketch = the
+# library's open-loop velocity example with that driver and motor.loopFOC()) ----
+# after "T10" (10 rad/s) the motor turns at 95.49 rpm; no protection event
+uno | local:tmc6300_openloop | 5 | parts:tmc6300_uno uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.drv_DiagActive=False
+# a short across the motor at 3 s (winding 0.02 ohm): a high side conducts more than 0.65 V / 0.17 ohm = 3.8 A for 3 us ->
+# all bridges off, DIAG high (latched), the motor coasts
+uno | local:tmc6300_openloop | 4 | parts:tmc6300_uno uartin:2.0:T10 at:3.0:sysbus.motor_Resistance_0.02 propstr:sysbus.drv_ShortDetected=True propstr:sysbus.drv_DiagActive=True propstr:sysbus.drv_PhaseStates=ZZZ
+# die at 160 C at 3 s: off, DIAG high; 130 C at 3.3 s: still off (release below the 120 C pre-warning level); 110 C: runs
+# again, DIAG stays high (reset only by a VIO cycle); the motor is back at speed at the end
+uno | local:tmc6300_openloop | 6 | parts:tmc6300_uno uartin:2.0:T10 at:3.0:sysbus.drv_DieTemperature_160 at:3.3:sysbus.drv_DieTemperature_130 at:3.6:sysbus.drv_DieTemperature_110 propstr:sysbus.drv_Events=OT,OT- propstr:sysbus.drv_DiagActive=True prop:sysbus.motor_MeanSpeed=95.49~1
+# ---- brushed DC drivers (BrushedDcDriver) on the tree's HBridgeMotor ----
+# DRV8838 (SLVSBA4F table 7-2), own sketch: forward 50 % (PH low, EN 128/255): 200 * 128/255 = 100.4 rpm
+uno | local:drv8838_phen | 0.95 | parts:drv8838_uno uart:FWD50 prop:sysbus.motor_Speed=100.4~1.5 propstr:sysbus.drv_Events=SLEEP,WAKE
+# reverse 100 % for 0.95 s: -200 rpm
+uno | local:drv8838_phen | 1.95 | parts:drv8838_uno uart:REV100 prop:sysbus.motor_Speed=-200~0.5 propstr:sysbus.drv_State=reverse
+# EN low = brake (OUT1 = OUT2 = L) from 2.0 s: -200 * e^-4.5 at 2.45 s
+uno | local:drv8838_phen | 2.45 | parts:drv8838_uno uart:BRAKE prop:sysbus.motor_Speed=-2.22~0.3 propstr:sysbus.drv_State=brake
+# nSLEEP low = coast (Hi-Z): from about 198.6 rpm the coasting motor (5 x the time constant) keeps 198.6 * e^-0.9
+uno | local:drv8838_phen | 3.45 | parts:drv8838_uno uart:SLEEP prop:sysbus.motor_Speed=80.7~1.5 propstr:sysbus.drv_State=coast propstr:sysbus.drv_Events=SLEEP,WAKE,SLEEP
+# (the WAKE at the start: the sketch drives nSLEEP low as it makes the pin an output, then high)
+# over-current: a 1 ohm winding at 6 V would draw 4.7 A; the bridge opens at 1.9 A (IOCP min) after 1 us, retries after 1 ms
+uno | local:drv8838_phen | 0.5 | parts:drv8838_uno setup:sysbus.drv_MotorResistance_1 propstr:sysbus.drv_Events=OCP,RETRY,OCP prop:sysbus.drv_PeakCurrent=1.9~0.05
+# MAX14870 (19-7062 function table), own sketch: full forward from rest with a 0.2 ohm sense resistor - the current is
+# regulated at 0.1 V / 0.2 ohm = 0.5 A (15 us fast decay each time); nFAULT high
+uno | local:max14870_dirpwm | 0.5 | parts:max14870_uno uart:FORWARD prop:sysbus.drv_PeakCurrent=0.5~0.01 propstr:sysbus.drv_Events=
+# a short across the outputs from 4.1 s (SNS grounded so no regulation): over 6 A for 1 us -> Hi-Z, nFAULT low; the
+# autoretry every 2 ms trips again while the short lasts; removed at 4.5 s: the next retry holds and nFAULT is released;
+# nEN high at 5 s: coast
+uno | local:max14870_dirpwm | 5.1 | parts:max14870_uno at:4.1:sysbus.drv_SenseResistor_0 at:4.1:sysbus.drv_OutputShort_true at:4.5:sysbus.drv_OutputShort_false uart:NFAULT_4.0_S=1 uart:NFAULT_4.2_S=0 uart:NFAULT_4.6_S=1 uart:DISABLED propstr:sysbus.drv_State=coast propstr:sysbus.drv_Events=OCP,RETRY,OCP prop:sysbus.drv_OcpTrips=200~2
+# Cytron MD10C (user's manual Rev 3.0), own sketch: sign-magnitude, DIR low, PWM 64/255: 300 * 64/255 = 75.3 rpm
+uno | local:md10c_pwmdir | 0.95 | parts:md10c_uno uart:SIGN_MAGNITUDE prop:sysbus.motor_Speed=75.3~1.5
+# locked-antiphase: PWM high, DIR at 64/255: 300 * (1 - 2 * 64/255) = 149.4 rpm
+uno | local:md10c_pwmdir | 1.95 | parts:md10c_uno uart:LOCKED_ANTIPHASE prop:sysbus.motor_Speed=149.4~1.5
+# PWM low = brake low from 2.0 s: 149.4 * e^-4.5 at 2.45 s; test button A pressed after that: forward (A to B)
+uno | local:md10c_pwmdir | 2.45 | parts:md10c_uno uart:BRAKE prop:sysbus.motor_Speed=1.66~0.3 propstr:sysbus.drv_State=brake
+uno | local:md10c_pwmdir | 2.6 | parts:md10c_uno at:2.5:sysbus.drv_ButtonA_true propstr:sysbus.drv_State=forward
+# ---- DRV8301 (SLOS719F): own SPI sketch - SPI off while EN_GATE is low, nFAULT low until ready (5 ms), next-word
+# answers, a write answered by Status 1, frame error (F = 1), quick / full EN_GATE reset, SO2 = 1.65 V + G * 10 mOhm * iB
+# with iB = -12 V / 4.1 ohm (gain 10: 277 counts, gain 40: 98 at standstill; 280 / 110 read, the motor turning by
+# then - its back-EMF lowers the current), DC_CAL, OC latch mode (OC_ADJ 0.109 V / 50 mOhm = 2.2 A)
+# and GATE_RESET, current-limit mode (nOCTW pulse), OTW at 140 C ----
+uno | local:drv8301_spi | 1 | parts:drv8301_uno at:0.5:sysbus.spi.drv_DieTemperature_140 at:0.7:sysbus.spi.drv_DieTemperature_25 uart:spi_off_OK uart:nfault_en_low=0 uart:nfault_1_ms=0 uart:nfault_ready=1 uart:status1=0 uart:status2=800 uart:so1=337_so2_g10=280_so2_g40=110_so2_cal=337 uart:status1_latched=424 uart:status1_cbc=24 uart:write_answer=0 uart:control1=1311 uart:control2=1808 uart:after_frame_error=8000 uart:then=1808 uart:control1_after_quick_reset=1311 uart:control1_after_full_reset=1000 uart:nfault_latched=0 uart:nfault_still=0 uart:nfault_after_gate_reset=1 uart:control1_gate_reset_back_to=1150 uart:octw_pulse=yes uart:nfault_cbc=1 uart:status1_cleared_by_read=0 uart:SPI_DONE uart:status1_hot=40 uart:noctw_hot=0 uart:status1_cool=0 uart:noctw_cool=1 propstr:sysbus.spi.drv_Events=FULL-RESET,READY
+# DRV8301 + Simple FOC 2.4.0 open loop, set up over SPI first: 6-PWM, and 3-PWM (BLDCDriver3PWM); 10 rad/s = 95.49 rpm
+uno | local:drv8301_openloop | 5 | parts:drv8301_uno uart:control1=1600 uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.spi.drv_Mode=6-PWM propstr:sysbus.spi.drv_Events=FULL-RESET,READY
+uno | local:drv8301_openloop | 5 | parts:drv8301_uno define:PWM3=1 uart:control1=1608 uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.spi.drv_Mode=3-PWM
+# ---- DRV8323S (SLVSDJ3D): own SPI sketch - registers and defaults, a write answered with the old content, LOCK,
+# short frame ignored, 6x/3x/independent/1x modes (SOB = 1.65 V - 20 * 10 mOhm * 2.9 A), 1x direction, CSA gain and
+# CSA_CAL (215 counts at standstill; 216..238 read as the motor starts turning between steps), latched VDS over-current cleared by CLR_FLT and by an ENABLE reset pulse, sleep resets the registers,
+# 1x brake at the end ----
+# drv8323_spi: the readings after the first one depend on the rotor speed left by the earlier pulses; recorded with
+# BldcMotor's diode fix (no current loop once every FET is off: 216/221/215/114 before it)
+uno | local:drv8323_spi | 1 | parts:drv8323_uno uart:asleep=0 uart:nfault_waking=0 uart:nfault_awake=1 uart:reg2=0 uart:reg3=3FF uart:reg4=7FF uart:reg5=159 uart:reg6=283 uart:old_ocp=159 uart:new_ocp=1AB uart:locked_hs=6FF uart:locked_ocp=1AB uart:locked_csa=283 uart:unlocked_ocp=159 uart:after_short_frame_ocp=159 uart:6x_soa=337_sob=223 uart:1x_state3_soa=337_sob=217 uart:1x_state3_dir_soa=220_sob=337 uart:1x_dir_bit_soa=219_sob=337 uart:gain40_soa=337_sob=126 uart:cal_b_soa=337_sob=337 uart:fault1_ocp=624 uart:nfault_ocp=0 uart:nfault_still=0 uart:nfault_clrflt=1 uart:fault1_clrflt=0 uart:driver_ctrl_after_clrflt=0 uart:nfault_ocp2=0 uart:nfault_pulse=1 uart:ocp_after_pulse=111 uart:ocp_after_sleep=159 uart:DRV8323_DONE propstr:sysbus.spi.drv_Gates=01_01_01 propstr:sysbus.spi.drv_Mode=1x
+# ---- DRV8316R (SLVSF16B): own SPI sketch - status byte with NPOR, CLR_FLT, write answered with the old data, parity
+# error, address fault on nFAULT, REG_LOCK, 6x/3x modes with SOB = 1.65 V + G * 2.9 A (0.15 V/A: 427 counts; 423 read;
+# 1.2 V/A clamps at VREF 3.3 V: 675), DRV_OFF, nSLEEP reset pulse vs sleep ----
+uno | local:drv8316_spi | 1 | parts:drv8316_uno uart:asleep=0 uart:nfault_awake=1 uart:reg4=60 uart:reg5=46 uart:reg6=10 uart:ic_status_after_clrflt=808 uart:old_ctrl5=800 uart:new_ctrl5=802 uart:ctrl5_after_parity_error=802 uart:status2_parity=804 uart:status2_addr=2905 uart:6x_soa=337_sob=423 uart:3x_gain1.2_soa=337_sob=675 uart:nfault_spi=0 uart:nfault_cleared=1 uart:locked_ctrl5=802 uart:unlocked_ctrl5=800 uart:ctrl5_after_pulse=803 uart:ctrl5_after_sleep=0 uart:DRV8316_DONE
+# DRV8323 / DRV8316 + Simple FOC 2.4.0 open loop after the SPI setup, 6x (BLDCDriver6PWM) and 3x (BLDCDriver3PWM with
+# the INL pins as its enable pins); 10 rad/s = 95.49 rpm
+uno | local:drv83xx_openloop | 5 | parts:drv8323_uno uart:mode_reg=0 uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.spi.drv_Mode=6x
+uno | local:drv83xx_openloop | 5 | parts:drv8323_uno define:PWM3=1 uart:mode_reg=20 uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.spi.drv_Mode=3x
+uno | local:drv83xx_openloop | 5 | parts:drv8316_uno define:CHIP8316=1 uart:mode_reg=860 uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.spi.drv_Mode=6x
+uno | local:drv83xx_openloop | 5 | parts:drv8316_uno define:CHIP8316=1 define:PWM3=1 uart:mode_reg=864 uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1 propstr:sysbus.spi.drv_Mode=3x
+# ---- L6470 (DocID16737 Rev 7), own sketch from the command set: reset state (UVLO flag low, FLAG low, High Z),
+# GetStatus clearing it, register defaults, Move 2000 full steps (theory: 2 x 244.9 steps of ramps at 2008 step/s^2 and
+# 1510.2 steps at 991.8 step/s = 2510.5 ms), SetParam ACC while running = NOTPERF (FLAG), GoTo the shorter way, GoTo
+# while busy, GoHome, Run 500 step/s (249 ms to speed), SoftStop, HardHiZ, a wrong command, ResetPos, GoUntil ended by
+# the switch at 10.5 s (ABS_POS reset, HardStop) ----
+uno | local:l6470_motion | 11 | parts:l6470_uno at:10.5:sysbus.spi.drv_OnGPIO_1_false at:10.6:sysbus.spi.drv_OnGPIO_1_true uart:flag_after_reset=0 uart:status=7C03 uart:flag_after_getstatus=1 uart:status_again=7E03 uart:acc=8A uart:maxspeed=41 uart:kvalrun=29 uart:ocdth=8 uart:stepmode=7 uart:config=2E88 uart:flag_notperf=0 uart:status_move=7EF0 uart:acc_unchanged=8A uart:move_ms=251 uart:OK uart:abs_after_move=256000 uart:status_stopped=7E12 uart:abs_after_goto=-128000 uart:status_goto_busy=80 uart:abs_after_gohome=0 uart:RUN_OK uart:speed_reg=33554 uart:status_hiz=7E13 uart:flag_wrong=0 uart:status_wrong=100 uart:abs_after_resetpos=0 uart:MOTION_DONE uart:status_sw=7E1A uart:abs_after_sw=0 uart:busy_after_sw=1
+# two L6470 in a daisy chain: Move +100 / -300 full steps in one command sequence
+uno | local:l6470_chain | 1.5 | parts:l6470x2_uno uart:busy_moving=0 uart:abs0=12800 uart:abs1=-38400 uart:CHAIN_DONE prop:sysbus.spi.drv_Position_1=-38400~0 prop:sysbus.spi.drv_Position_0=12800~0
+# ---- TPA3116D2 (SLOS708G): 1 kHz tone() through a 5 % volume pot and the input capacitor (tau 60 kOhm x 1.5 uF):
+# +-0.125 V in, 20 dB (x10) -> +-1.25 V out of 12 V: Level +-0.104 at the speaker. The peak from 0.4 s also holds the
+# rest of the start-up offset, 0.125 V x e^(-0.4/0.09) = 1.5 mV, and the 0.28 % droop over a half period: 1.268 V ----
+# (embeddyn's speaker checks on this line, speakerrms/speakerfreq, are run by the batch's own runner)
+uno | local:tpa3116_tone | 0.5 | parts:tpa3116d2_d8 at:0.4:sysbus.amp_ClearStatistics uart:TONE_ON prop:sysbus.amp_GainDb=20~0 prop:sysbus.amp_CouplingTau=0.09~0.0001 prop:sysbus.amp_OutputPeakVolts=1.268~0.003 propstr:sysbus.amp_Clipped=False prop:sysbus.amp_Frequency=1000~1 propstr:sysbus.amp_Events=ON,SHUTDOWN,ON
+# the gain is latched at power-up: GAIN/SLV set for 36 dB stays at 20 dB until PVCC is cycled (0 V at 0.1 s, 12 V at
+# 0.15 s); then x63.1: +-7.89 V, Level +-0.657
+uno | local:tpa3116_tone | 0.5 | parts:tpa3116d2_d8 setup:sysbus.amp_GainSetting_36 at:0.4:sysbus.amp_ClearStatistics prop:sysbus.amp_GainDb=20~0 prop:sysbus.amp_OutputPeakVolts=1.268~0.003
+# (embeddyn's speaker checks on this line, speakerrms/speakerfreq, are run by the batch's own runner)
+uno | local:tpa3116_tone | 0.6 | parts:tpa3116d2_d8 setup:sysbus.amp_GainSetting_36 at:0.1:sysbus.amp_Supply_0 at:0.15:sysbus.amp_Supply_12 at:0.5:sysbus.amp_ClearStatistics prop:sysbus.amp_GainDb=36~0 prop:sysbus.amp_OutputPeakVolts=7.89~0.05 propstr:sysbus.amp_Events=POWER-UP,ON
+# PLIMIT at 1.5 V: a 6 V virtual rail - the 36 dB output clips at +-6 V
+uno | local:tpa3116_tone | 0.6 | parts:tpa3116d2_d8 setup:sysbus.amp_GainSetting_36 setup:sysbus.amp_Plimit_1.5 at:0.1:sysbus.amp_Supply_0 at:0.15:sysbus.amp_Supply_12 at:0.5:sysbus.amp_ClearStatistics prop:sysbus.amp_OutputPeakVolts=6~0.001 propstr:sysbus.amp_Clipped=True
+# an output short at 0.1 s: FAULTZ low, outputs High Z (latched); removed at 0.18 s; the SDZ low pulse at 0.2 s clears it;
+# 160 C at 0.38 s: FAULTZ low again
+uno | local:tpa3116_tone | 0.5 | parts:tpa3116d2_d8 at:0.1:sysbus.amp_OutputShort_true at:0.18:sysbus.amp_OutputShort_false at:0.38:sysbus.amp_DieTemperature_160 uart:FAULTZ_150=0 uart:FAULTZ_350=1 uart:FAULTZ_400=0 propstr:sysbus.amp_Events=ON,OC,SHUTDOWN,ON,OT prop:sysbus.amp_Level=0~0
+# DC detect: a DC input with the input capacitor shorted (DC coupled): 0.3 V x 10 = 3 V, over the 2.6 V threshold at
+# 12 V: FAULTZ low 420 ms after the output came on (about 0.43 s); with the capacitor the step decays: no fault
+uno | local:tpa3116_tone | 0.5 | parts:tpa3116d2_d8 define:DC=1 setup:sysbus.amp_Volume_0.06 setup:sysbus.amp_CouplingTau_0 uart:DC_ON uart:FAULTZ_400=1 uart:FAULTZ_460=0 propstr:sysbus.amp_DcFault=True
+uno | local:tpa3116_tone | 0.5 | parts:tpa3116d2_d8 define:DC=1 setup:sysbus.amp_Volume_0.06 uart:DC_ON uart:FAULTZ_460=1 propstr:sysbus.amp_DcFault=False
+# ---- batch 3: motion-io ----
+# ---- motion-io (batch 3): I/O expanders, DAC, serial motion controllers ----
+# PCA9555 family (own sketch from TI SCPS200E / SCPS233E and the XL9535 data sheet; no library installed): POR values,
+# pull-ups, pair pointer on write and read, polarity, 8-bit no-increment, XL9535 without pull-ups, INT on P1.2
+uno | local:pca9555_regs | 2 | parts:pca9555_20_tca9554a_38_xl9535_21 at:1.0:sysbus.expbutton_Press at:1.2:sysbus.expbutton_Release uart:POR-OUT0=FF uart:POR-CFG1=FF uart:POR-POL0=0 uart:IN0=FF uart:IN1=FF uart:INT-IDLE=1 uart:OUT1=F uart:IN0-AFTER=FE uart:PAIR=FF,FE,FF uart:IN1-INV=FB uart:T54-OUT=22 uart:T54-CFG=FF uart:T54-IN=22 uart:XL-IN0=0 uart:XL-IN0-OUT=FF uart:INT-LOW-IN1=FB uart:INT-AFTER-READ=1 uart:INT-RELEASE=0 uart:IN1-RELEASED=FF uart:INT-FINAL=1 uart:PCA9555-DONE propstr:sysbus.twi.exp.expled_State=True propstr:sysbus.twi.exp_Pins=0HHHHHHHHHHHHHHH prop:sysbus.twi.exp_Interrupts=2~0
+# MCP23S17 (DS20001952C): the Adafruit MCP23017 library's examples with the library's own SPI choice (begin_SPI(6))
+uno | local:mcp23s17_blink     | 3.25 | parts:mcp23s17_spi_d6 uart:Looping... prop:sysbus.spi.mcp_Toggles_0=7~0 prop:sysbus.spi.mcp_Level_0=1~0 propstr:sysbus.spi.mcp.mcpled_State=True
+uno | local:mcp23s17_button    | 2 | parts:mcp23s17_spi_d6 uart:Looping... nouart:Button_Pressed!
+uno | local:mcp23s17_button    | 2 | parts:mcp23s17_spi_d6 at:1.0:sysbus.mcpbutton_Press uart:Button_Pressed!
+uno | local:mcp23s17_interrupt | 2 | parts:mcp23s17_spi_d6 setup:sysbus.spi.mcp_FloatingLevel_true at:1.0:sysbus.mcpbutton_Press uart:Interrupt_detected_on_pin:_1 uart:Pin_states_at_time_of_interrupt:_0b11111101
+# two MCP23S17 on one CS (A2..A0 000 / 101): HAEN = 0 -> both answer 000 (data sheet: pin 0 set on both); after
+# enableAddrPins() each answers its own address only
+uno | local:mcp23s17_haen | 1 | parts:mcp23s17x2_spi_d10 uart:before-haen-A=0x1 uart:A=0x5 uart:B=0x3 uart:HAEN-DONE propstr:sysbus.spi.cs10.mcpa_Pins=1L1LLLLLLLLLLLLL propstr:sysbus.spi.cs10.mcpb_Pins=11LLLLLLLLLLLLLL
+# the same with the rev. A errata (A2 pin high, HAEN = 0 -> the chip answers 1xx): chip B misses the first write
+uno | local:mcp23s17_haen | 1 | parts:mcp23s17x2_spi_d10 setup:sysbus.spi.cs10.mcpb_ErrataA2_true uart:A=0x5 uart:B=0x2 propstr:sysbus.spi.cs10.mcpb_Pins=L1LLLLLLLLLLLLLL
+# PCF8575 (TI data sheet): the Adafruit PCF8574 library's PCF8575 examples, unchanged (Adafruit_PCF8575 starts its write
+# buffer at 0, so pinMode() drives the other pins low, as with the PCF8574)
+uno | lib:Adafruit_PCF8574/pcf8575_blinkled      | 1.05 | parts:pcf8575_20 uart:Adafruit_PCF8575_LED_blink_test prop:sysbus.twi.pcf_Toggles_7=11~0 propstr:sysbus.twi.pcf_Pins=0000000000000000 propstr:sysbus.twi.pcf.pcfled_State=True
+uno | lib:Adafruit_PCF8574/pcf8575_blink16leds   | 2.05 | parts:pcf8575_20 prop:sysbus.twi.pcf_Toggles_0=4~0 prop:sysbus.twi.pcf_Toggles_15=2~0 propstr:sysbus.twi.pcf_Pins=HHHH0HHHHHHHHHHH
+uno | lib:Adafruit_PCF8574/pcf8575_read16buttons | 1.5 | parts:pcf8575_20 uart:button_read_test nouart:pressed!
+uno | lib:Adafruit_PCF8574/pcf8575_read16buttons | 1.5 | parts:pcf8575_20 at:1.0:sysbus.pcfbutton11_Press uart:Button_on_GPIO uart:11_pressed! nouart:0_pressed! nouart:_1_pressed!
+uno | lib:Adafruit_PCF8574/pcf8575_buttonledirq  | 1.5 | parts:pcf8575_20 prop:sysbus.twi.pcf_Interrupts=0~0 propstr:sysbus.twi.pcf_Pins=H000000000000000
+uno | lib:Adafruit_PCF8574/pcf8575_buttonledirq  | 1.5 | parts:pcf8575_20 at:1.0:sysbus.pcfbutton0_Press propstr:sysbus.twi.pcf_Pins=L000000000000000 propstr:sysbus.twi.pcf.pcfled_State=True prop:sysbus.twi.pcf_Interrupts=1~0 propstr:sysbus.twi.pcf_InterruptActive=False pin:2=1
+uno | lib:Adafruit_PCF8574/pcf8575_buttonledirq  | 2 | parts:pcf8575_20 at:1.0:sysbus.pcfbutton0_Press at:1.5:sysbus.pcfbutton0_Release propstr:sysbus.twi.pcf_Pins=H000000H00000000 propstr:sysbus.twi.pcf.pcfled_State=False prop:sysbus.twi.pcf_Interrupts=2~0
+# the tree's PCF8574 lines again with the generalised model (regression)
+# the tree's MCP23008 lines again with the MCP23017 class opened for MCP23S17 (regression)
+# AW9523B (data sheet V1.5; own sketch with Adafruit_AW9523's register sequence, the library is not installed): POR
+# values, soft reset, ID 0x23, pair pointer, P0 push-pull, LED mode with DIM (37 mA x 3/4 x 128/256 = 13.875 mA), INTN
+# on P1_1 cleared by reading Input P1 (Interrupts 2: the first when setup turns the pins to inputs while the POR
+# interrupt enables are still 0 = on, cleared by the in1 read); at the end DIM12 = 0 turns LED 12 off
+uno | local:aw9523_regs | 2 | parts:aw9523_58 at:1.0:sysbus.awbutton_Press uart:por-out0=0 uart:por-cfg0=0 uart:por-mode1=FF uart:por-gcr=0 uart:id=23 uart:cfg1=FF uart:in0=8 uart:in1=2 uart:mode0=FE uart:intn-idle=1 uart:int-in1=0 uart:intn-after-read=1 uart:AW-DONE prop:sysbus.twi.aw_LedCurrent_0=0.013875~0.000001 prop:sysbus.twi.aw_LedCurrent_12=0~0 prop:sysbus.twi.aw_Interrupts=2~0 propstr:sysbus.twi.aw.awled0_State=True propstr:sysbus.twi.aw.awled12_State=False propstr:sysbus.twi.aw_Pins=0LL1LLLLLL0LHLLL
+# SX1509 (register map and sequences from SparkFun's SX1509 library and the Linux sx150x driver; own sketch, the
+# SparkFun library is not installed): software reset, begin() check FF00, output / input-pullup, LED driver with IOn on
+# pin 15, FALLING interrupt on pin 7 (NINT until InterruptSource is written 1)
+uno | local:sx1509_regs | 1.6 | parts:sx1509_3e at:1.0:sysbus.sxbutton_Press at:1.2:sysbus.sxbutton_Release uart:check=FF00 uart:data=81 uart:led-en=8000 uart:nint-idle=1 uart:SX-READY uart:source=80 uart:data-pressed=0 uart:nint-still=0 uart:nint-cleared=1 uart:source-after-release=0 uart:SX-DONE propstr:sysbus.twi.sx.sxled0_State=True prop:sysbus.twi.sx_Interrupts=1~0 prop:sysbus.twi.sx_Resets=1~0 prop:sysbus.twi.sx_Intensity_15=0~0 propstr:sysbus.twi.sx.sxled15_State=False
+# the same stopped at 0.9 s: the LED driver is on at intensity 200 (pin 15 sinks: the LED is lit)
+uno | local:sx1509_regs | 0.9 | parts:sx1509_3e uart:SX-READY prop:sysbus.twi.sx_Intensity_15=200~0 propstr:sysbus.twi.sx.sxled15_State=True
+# CH422G (Espressif esp_io_expander_ch422g / ESPHome ch422g command addresses; own sketch, no Arduino library installed)
+uno | local:ch422g_test | 1.3 | parts:ch422g at:1.0:sysbus.chbutton_Press uart:in-idle=20 uart:out=1 uart:CH-READY uart:in-pressed=0 uart:CH-DONE propstr:sysbus.twi.ch.chled0_State=True propstr:sysbus.twi.ch.chledoc2_State=True propstr:sysbus.twi.ch_Pins=10000000LL0L prop:sysbus.twi.ch_SystemParameters=5~0
+# 74HC164 (TI SCLS115G) with shiftOut(): 0x81 MSB first -> outputs 0x81; LSB first 0xA5 -> QA..QH = 1,0,1,0,0,1,0,1 =
+# 0xA5 reversed = 0xA5; the CLR pulse empties it
+uno | local:hc164_shift | 0.15 | parts:hc164_d4_d5_d6 uart:SHIFTED propstr:sysbus.sr_Value=0x81 propstr:sysbus.srleda_State=True propstr:sysbus.srledh_State=True
+uno | local:hc164_shift | 0.35 | parts:hc164_d4_d5_d6 uart:SHIFTED2 propstr:sysbus.sr_Value=0xA5 prop:sysbus.sr_Clocks=16~0
+uno | local:hc164_shift | 0.6 | parts:hc164_d4_d5_d6 uart:CLEARED propstr:sysbus.sr_Value=0x00 propstr:sysbus.srleda_State=False
+# MCP4728 (DS22187E; own sketch, the Adafruit MCP4728 library is not installed): 24-byte read-back, fast write, multi-write
+# (VDD / internal x2), LDAC hold and release, single write with EEPROM (RDY/BSY low about 25 ms), power-down, general
+# call wake-up / reset through the general-call address
+uno | local:mcp4728_test | 0.5 | parts:mcp4728_60 uart:status-a=0xC0 uart:status-d-ee=0xF0 uart:factory-a=1-0-0-0 uart:fast-a0=102 uart:multi-a1=512 uart:gain2-a1=409 uart:held-a0=102 uart:ldac-a0=1000 uart:rdy-during=0 uart:busy-bit=0 uart:rdy-after=1 uart:ee-a=0-0-0-1234 uart:pd-a0=0 uart:wake-a0=308 uart:gain1-a1=204 uart:reset-a=0-0-0-1234 uart:reset-b=1-0-0-0 uart:reset-a1=0 uart:MCP4728-DONE prop:sysbus.twi.dac4_EepromWrites=1~0 propstr:sysbus.twi.dac4_Config_2=VREF=1_PD=0_GX=0_CODE=0
+# LX-16A (Hiwonder bus servo protocol; own sketch, the lx16a-servo library is not installed): reads, broadcast ID_READ,
+# a timed move sampled halfway (uniform speed: 500 -> 800 in 1 s) and at the end, angle offset, angle limits, ID
+# change, motor mode, LED and unload, bad checksum ignored
+mega | local:lx16a_test | 3.5 | parts:lx16a2_mega_serial1 uart:pos1=500 uart:vin1=7400 uart:temp1=30 uart:load1=0 uart:id-bc=1 uart:half-ok=1 uart:pos1-end=800 uart:load1-after=1 uart:off2=20 uart:pos2=500 uart:lim2=1000900 uart:pos2-clamped=900 uart:id5=5 uart:pos-old-id=-9999 uart:mode1=10100 uart:led1=1 uart:load1-off=0 uart:bad=-1 uart:LX16A-DONE prop:sysbus.lx1_ChecksumErrors=1~0 prop:sysbus.lx2_Angle=220.8~0.01 prop:sysbus.lx2_Id=5~0
+# Pololu Maestro (Maestro user's guide 4.b/4.e/5.b/5.c/5.e; own sketch, the PololuMaestro library is not installed):
+# baud detection, Set Target, speed limit (40 = 1000 us/s), clipping at 2000 us, Pololu protocol with device number,
+# Mini SSC, Get Moving State, protocol error bit 4 with the red LED, acceleration; the servo on channel 0 is off after the
+# error (home = off), channel 1's servo got 1000-2000 us pulses every 20 ms
+mega | local:maestro_test | 5.5 | parts:maestro12_mega_serial1 uart:pos-undetected=-1 uart:pos-off=0 uart:pos0=6000 uart:half-ok=1 uart:moving=1 uart:pos1-end=8000 uart:moving-end=0 uart:pos0-max=8000 uart:pos0-pololu=4800 uart:pos0-ssc=7905 uart:errors-none=0 uart:pos0-after-error=0 uart:errors=16 uart:errors-cleared=0 uart:accel-not-there=1 uart:MAESTRO-DONE prop:sysbus.maestro_Errors=0~0 prop:sysbus.servo1_PulseWidth=2000~1 prop:sysbus.servo1_Period=20~0.01 prop:sysbus.servo1_Angle=141.21~0.1
+# RoboClaw 2x15A (RoboClaw user manual, packet serial; roboclaw_3.py; own sketch, the RoboClaw Arduino library is
+# not installed): version, battery, 0-127 duty, bad-CRC packet without acknowledge, speed and encoder on the
+# first-order motor model, signed duty, speed with acceleration, 7-bit stop, encoder reset and set, other address
+mega | local:roboclaw_test | 4.5 | parts:roboclaw_mega_serial1 uart:version=RoboClaw_2x15a_v4.1.34 uart:version-end=0 uart:version-crc=1 uart:battery=120 uart:ack0=1 uart:ack-bad=0 uart:speed-ok=1 uart:dir1=0 uart:enc-ok=1 uart:ack33=1 uart:pwm1=16513 uart:pwm2=-16384 uart:pwm-crc=1 uart:ack38=1 uart:ramp-ok=1 uart:speed2000=2000 uart:speed2-ok=1 uart:dir2=1 uart:ack20=1 uart:enc-after-reset-ok=1 uart:enc2=100000 uart:other-address=0 uart:temp=250 uart:ROBOCLAW-DONE prop:sysbus.claw_CrcErrors=1~0
+# ODrive v3.6 fw 0.5.6 (docs ASCII protocol page; fw-v0.5.6 ascii_protocol.cpp, controller.cpp, trapTraj.hpp,
+# motor.hpp; own sketch, the ODriveArduino library is not installed): properties, INVALID_STATE before calibration,
+# full calibration, closed loop, position / velocity control on the inertia model, trapezoidal trajectory (2 turns,
+# 0.5 turn/s2: 1 turn after 2 s, done after 4 s), checksums, error replies, encoder set count
+mega | local:odrive_test | 11 | parts:odrive_mega_serial1 uart:vbus=24.000000 uart:state=1 uart:velgain=0.166667 uart:err=1 uart:state-after=1 uart:err-cleared=0 uart:calib=4 uart:calibrated=1 uart:ready=1 uart:state-idle=1 uart:closed=8 uart:pos-ok=1 uart:vel-ok=1 uart:mode=2 uart:traj-mid-ok=1 uart:traj-done-mid=0 uart:traj-end-ok=1 uart:traj-done=1 uart:cs=8*56 uart:cs-bad= uart:motor2=invalid_motor_2 uart:unknown=unknown_command uart:noprop=invalid_property uart:format=invalid_command_format uart:es=encoder_set_to_8192 uart:pos1=1.000000 uart:info=Hardware_version:_3.6-56V uart:ODRIVE-DONE prop:sysbus.odrv_ChecksumErrors=1~0
+# ---- batch 3: mono-displays ----
+# mono-displays (batch 3): U8g2 2.36.19 with its own constructors, page buffer. The picture (sketch mono_u8g2): frame
+# around the W x H glass (2W+2H-4 dots), box (W-28,H-24) 20x16 = 320 dots, pixels (5,5) and (W-8,5), "U8g2" in
+# u8g2_font_6x10_tr at (10,30) = 65 dots in x 10-32, y 23-31 (tools/u8g2_text.py of batch2). Lit = level 15 (OLED).
+uno | local:mono_u8g2 | 2 | define:LCD=1 parts:ssd1322_spi uart:U8G2DONE_256x64 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Pixel_0_0=15~0 prop:sysbus.spi.lcd_Pixel_255_63=15~0 prop:sysbus.spi.lcd_Pixel_5_5=15~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_248_5=15~0 prop:sysbus.spi.lcd_CountLevel_228_40_20_16_15=320~0 prop:sysbus.spi.lcd_LitIn_1_1_254_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1023~0 prop:sysbus.spi.lcd_CountLevel_0_0_256_64_15=1023~0
+uno | local:mono_u8g2 | 2 | define:LCD=2 parts:ssd1322_zjy_spi uart:U8G2DONE_256x64 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Pixel_0_0=15~0 prop:sysbus.spi.lcd_Pixel_255_63=15~0 prop:sysbus.spi.lcd_Pixel_5_5=15~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_248_5=15~0 prop:sysbus.spi.lcd_CountLevel_228_40_20_16_15=320~0 prop:sysbus.spi.lcd_LitIn_1_1_254_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1023~0 prop:sysbus.spi.lcd_CountLevel_0_0_256_64_15=1023~0
+uno | local:mono_u8g2 | 4 | define:LCD=3 parts:ssd1322_8080 uart:U8G2DONE_256x64 propstr:sysbus.lcd_DisplayOn=True prop:sysbus.lcd_Pixel_0_0=15~0 prop:sysbus.lcd_Pixel_255_63=15~0 prop:sysbus.lcd_Pixel_5_5=15~0 prop:sysbus.lcd_Pixel_6_5=0~0 prop:sysbus.lcd_Pixel_248_5=15~0 prop:sysbus.lcd_CountLevel_228_40_20_16_15=320~0 prop:sysbus.lcd_LitIn_1_1_254_19=2~0 prop:sysbus.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.lcd_LitPixels=1023~0 prop:sysbus.lcd_CountLevel_0_0_256_64_15=1023~0
+uno | local:mono_u8g2 | 2 | define:LCD=4 parts:ssd1325_spi uart:U8G2DONE_128x64 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Pixel_0_0=15~0 prop:sysbus.spi.lcd_Pixel_127_63=15~0 prop:sysbus.spi.lcd_Pixel_5_5=15~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_120_5=15~0 prop:sysbus.spi.lcd_CountLevel_100_40_20_16_15=320~0 prop:sysbus.spi.lcd_LitIn_1_1_126_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=767~0 prop:sysbus.spi.lcd_CountLevel_0_0_128_64_15=767~0
+uno | local:mono_u8g2 | 2 | define:LCD=5 parts:ssd1362_spi uart:U8G2DONE_256x64 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Pixel_0_0=15~0 prop:sysbus.spi.lcd_Pixel_255_63=15~0 prop:sysbus.spi.lcd_Pixel_5_5=15~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_248_5=15~0 prop:sysbus.spi.lcd_CountLevel_228_40_20_16_15=320~0 prop:sysbus.spi.lcd_LitIn_1_1_254_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1023~0 prop:sysbus.spi.lcd_CountLevel_0_0_256_64_15=1023~0
+uno | local:mono_u8g2 | 2 | define:LCD=15 parts:ssd1362_i2c uart:U8G2DONE_256x64 propstr:sysbus.twi.lcd_DisplayOn=True prop:sysbus.twi.lcd_Pixel_5_5=15~0 prop:sysbus.twi.lcd_Pixel_6_5=0~0 prop:sysbus.twi.lcd_Pixel_248_5=15~0 prop:sysbus.twi.lcd_CountLevel_228_40_20_16_15=320~0 prop:sysbus.twi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.twi.lcd_LitPixels=1023~0
+uno | local:mono_u8g2 | 2 | define:LCD=6 parts:sh1122_spi uart:U8G2DONE_256x64 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Pixel_0_0=15~0 prop:sysbus.spi.lcd_Pixel_255_63=15~0 prop:sysbus.spi.lcd_Pixel_5_5=15~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_248_5=15~0 prop:sysbus.spi.lcd_CountLevel_228_40_20_16_15=320~0 prop:sysbus.spi.lcd_LitIn_1_1_254_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1023~0 prop:sysbus.spi.lcd_CountLevel_0_0_256_64_15=1023~0
+# UC1609 192x64 LCD (level 1 = dark dot); FLIP=1: U8g2's flip sequence (C2h: MX on, MY off) turns the picture by 180 degrees
+uno | local:mono_u8g2 | 2 | define:LCD=7 parts:uc1609_spi uart:U8G2DONE_192x64 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Mapping=4~0 prop:sysbus.spi.lcd_Pixel_0_0=1~0 prop:sysbus.spi.lcd_Pixel_191_63=1~0 prop:sysbus.spi.lcd_Pixel_5_5=1~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_184_5=1~0 prop:sysbus.spi.lcd_LitIn_164_40_20_16=320~0 prop:sysbus.spi.lcd_LitIn_1_1_190_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=895~0
+uno | local:mono_u8g2 | 2 | define:LCD=7 define:FLIP=1 parts:uc1609_spi uart:U8G2DONE_192x64 prop:sysbus.spi.lcd_Mapping=2~0 prop:sysbus.spi.lcd_Pixel_186_58=1~0 prop:sysbus.spi.lcd_Pixel_7_58=1~0 prop:sysbus.spi.lcd_Pixel_5_5=0~0 prop:sysbus.spi.lcd_LitIn_8_8_20_16=320~0 prop:sysbus.spi.lcd_LitIn_159_32_23_9=65~0 prop:sysbus.spi.lcd_LitPixels=895~0
+# ST75256 JLX256128 / JLX256160 (level 1 = dark dot); FLIP=1: BCh 03h, data format 08h and the page offset U8g2 uses
+uno | local:mono_u8g2 | 2 | define:LCD=8 parts:st75256_spi uart:U8G2DONE_256x128 propstr:sysbus.spi.lcd_DisplayOn=True propstr:sysbus.spi.lcd_Sleep=False prop:sysbus.spi.lcd_Duty=128~0 prop:sysbus.spi.lcd_Pixel_0_0=1~0 prop:sysbus.spi.lcd_Pixel_255_127=1~0 prop:sysbus.spi.lcd_Pixel_5_5=1~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_248_5=1~0 prop:sysbus.spi.lcd_LitIn_228_104_20_16=320~0 prop:sysbus.spi.lcd_LitIn_1_1_254_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1151~0
+uno | local:mono_u8g2 | 2 | define:LCD=8 define:FLIP=1 parts:st75256_spi uart:U8G2DONE_256x128 prop:sysbus.spi.lcd_ScanDirection=3~0 prop:sysbus.spi.lcd_Pixel_250_122=1~0 prop:sysbus.spi.lcd_Pixel_7_122=1~0 prop:sysbus.spi.lcd_Pixel_5_5=0~0 prop:sysbus.spi.lcd_LitIn_8_8_20_16=320~0 prop:sysbus.spi.lcd_LitIn_223_96_23_9=65~0 prop:sysbus.spi.lcd_LitPixels=1151~0
+uno | local:mono_u8g2 | 2 | define:LCD=9 parts:st75256_160_spi uart:U8G2DONE_256x160 propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Duty=160~0 prop:sysbus.spi.lcd_Pixel_0_0=1~0 prop:sysbus.spi.lcd_Pixel_255_159=1~0 prop:sysbus.spi.lcd_Pixel_5_5=1~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_248_5=1~0 prop:sysbus.spi.lcd_LitIn_228_136_20_16=320~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1215~0
+uno | local:mono_u8g2 | 2 | define:LCD=9 define:FLIP=1 parts:st75256_160_spi uart:U8G2DONE_256x160 prop:sysbus.spi.lcd_Pixel_250_154=1~0 prop:sysbus.spi.lcd_Pixel_5_5=0~0 prop:sysbus.spi.lcd_LitIn_8_8_20_16=320~0 prop:sysbus.spi.lcd_LitIn_223_128_23_9=65~0 prop:sysbus.spi.lcd_LitPixels=1215~0
+# ST7305 168x384 reflective LCD (level 1 = dark dot), U8g2's own constructor; ST7302 240x320 with an own sketch from the data sheet
+uno | local:mono_u8g2 | 3 | define:LCD=10 parts:st7305_spi uart:U8G2DONE_168x384 propstr:sysbus.spi.lcd_DisplayOn=True propstr:sysbus.spi.lcd_Sleep=False prop:sysbus.spi.lcd_Madctl=72~0 prop:sysbus.spi.lcd_GateLines=384~0 prop:sysbus.spi.lcd_Pixel_0_0=1~0 prop:sysbus.spi.lcd_Pixel_167_383=1~0 prop:sysbus.spi.lcd_Pixel_5_5=1~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_160_5=1~0 prop:sysbus.spi.lcd_LitIn_140_360_20_16=320~0 prop:sysbus.spi.lcd_LitIn_1_1_166_19=2~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.spi.lcd_LitPixels=1487~0
+uno | local:st7302_own | 2 | parts:st7302_spi uart:ST7302DONE propstr:sysbus.spi.lcd_DisplayOn=True prop:sysbus.spi.lcd_Pixel_0_0=1~0 prop:sysbus.spi.lcd_Pixel_239_319=1~0 prop:sysbus.spi.lcd_Pixel_5_5=1~0 prop:sysbus.spi.lcd_Pixel_6_5=0~0 prop:sysbus.spi.lcd_Pixel_232_5=1~0 prop:sysbus.spi.lcd_LitIn_100_200_20_16=320~0 prop:sysbus.spi.lcd_LitIn_1_1_238_318=322~0 prop:sysbus.spi.lcd_LitPixels=1438~0
+uno | local:st7302_own | 2 | define:MIRROR=1 parts:st7302_spi uart:ST7302DONE prop:sysbus.spi.lcd_Madctl=72~0 prop:sysbus.spi.lcd_Pixel_234_5=1~0 prop:sysbus.spi.lcd_Pixel_7_5=1~0 prop:sysbus.spi.lcd_Pixel_5_5=0~0 prop:sysbus.spi.lcd_LitIn_120_200_20_16=320~0 prop:sysbus.spi.lcd_LitPixels=1438~0
+# KS0108 128x64 (two halves) on the Mega's GPIO with U8g2's KS0108 constructor (level 1 = dark dot)
+mega | local:mono_u8g2 | 3 | define:LCD=12 parts:ks0108_mega uart:U8G2DONE_128x64 propstr:sysbus.lcd_LeftOn=True propstr:sysbus.lcd_RightOn=True prop:sysbus.lcd_Pixel_0_0=1~0 prop:sysbus.lcd_Pixel_127_63=1~0 prop:sysbus.lcd_Pixel_63_0=1~0 prop:sysbus.lcd_Pixel_64_0=1~0 prop:sysbus.lcd_Pixel_5_5=1~0 prop:sysbus.lcd_Pixel_6_5=0~0 prop:sysbus.lcd_Pixel_120_5=1~0 prop:sysbus.lcd_LitIn_100_40_20_16=320~0 prop:sysbus.lcd_LitIn_1_1_126_19=2~0 prop:sysbus.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.lcd_LitPixels=767~0
+# Sharp memory LCDs with U8g2 (level 1 = dark dot = a 0 bit). U8g2 sends its drawn pixels as 1 bits, which the panel
+# shows white: the picture is white on black, so a drawn dot reads 0 and the dark count is W*H minus the drawn dots;
+# every line is written twice (begin() clears the display, then the picture)
+uno | local:mono_u8g2 | 3 | define:LCD=13 parts:ls013b7dh03_spi uart:U8G2DONE_128x128 prop:sysbus.spi.lcd_Clears=1~0 prop:sysbus.spi.lcd_LinesWritten=256~0 prop:sysbus.spi.lcd_BadAddresses=0~0 prop:sysbus.spi.lcd_Pixel_0_0=0~0 prop:sysbus.spi.lcd_Pixel_1_1=1~0 prop:sysbus.spi.lcd_Pixel_127_127=0~0 prop:sysbus.spi.lcd_Pixel_5_5=0~0 prop:sysbus.spi.lcd_Pixel_6_5=1~0 prop:sysbus.spi.lcd_Pixel_120_5=0~0 prop:sysbus.spi.lcd_LitIn_100_104_20_16=0~0 prop:sysbus.spi.lcd_LitIn_1_1_126_19=2392~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=295~0 prop:sysbus.spi.lcd_LitPixels=15489~0
+uno | local:mono_u8g2 | 6 | define:LCD=14 parts:ls027b7dh01_spi uart:U8G2DONE_400x240 prop:sysbus.spi.lcd_Clears=1~0 prop:sysbus.spi.lcd_LinesWritten=480~0 prop:sysbus.spi.lcd_BadAddresses=0~0 prop:sysbus.spi.lcd_Pixel_0_0=0~0 prop:sysbus.spi.lcd_Pixel_399_239=0~0 prop:sysbus.spi.lcd_Pixel_5_5=0~0 prop:sysbus.spi.lcd_Pixel_6_5=1~0 prop:sysbus.spi.lcd_Pixel_392_5=0~0 prop:sysbus.spi.lcd_LitIn_372_216_20_16=0~0 prop:sysbus.spi.lcd_LitIn_10_20_30_12=295~0 prop:sysbus.spi.lcd_LitPixels=94337~0
+# SSD1677 800x480 e-paper, own sketch from the command table (level 1 = black dot): BUSY high 3.5 s for the full
+# refresh, 0.6 s for the partial one; frame 2556 + box 960 + 2 pixels = 3518 black dots
+uno | local:ssd1677_own | 8 | parts:ssd1677_spi uart:EPDDONE uart:REFRESHDS=35 propstr:sysbus.spi.epd_DeepSleep=True prop:sysbus.spi.epd_Updates=1~0 prop:sysbus.spi.epd_Mux=480~0 prop:sysbus.spi.epd_Pixel_0_0=1~0 prop:sysbus.spi.epd_Pixel_799_479=1~0 prop:sysbus.spi.epd_Pixel_5_5=1~0 prop:sysbus.spi.epd_Pixel_6_5=0~0 prop:sysbus.spi.epd_Pixel_790_5=1~0 prop:sysbus.spi.epd_LitIn_700_400_40_24=960~0 prop:sysbus.spi.epd_LitPixels=3518~0
+uno | local:ssd1677_own | 11 | define:PARTIAL=1 parts:ssd1677_spi uart:EPDDONE uart:REFRESHDS=35 uart:PARTIALDS=6 prop:sysbus.spi.epd_Updates=2~0 prop:sysbus.spi.epd_PartialUpdates=1~0 prop:sysbus.spi.epd_LitIn_700_400_40_24=0~0 prop:sysbus.spi.epd_LitIn_100_400_40_24=960~0 prop:sysbus.spi.epd_LitPixels=3518~0
+# IT8951 10.3 inch (1872x1404, level 15 = black), own sketch from the data sheet's SPI host interface; GC16 takes 0.45 s
+uno | local:it8951_own | 3 | parts:it8951_spi uart:IT8951DONE uart:PANEL=1872x1404 uart:BUF=119F00 uart:VCOM=1650 uart:UPDATEDS=5 uart:POLLS>0=1 prop:sysbus.spi.epd_Updates=1~0 prop:sysbus.spi.epd_LastMode=2~0 prop:sysbus.spi.epd_LastBitsPerPixel=4~0 prop:sysbus.spi.epd_LoadedPixels=2048~0 prop:sysbus.spi.epd_UnknownCommands=0~0 prop:sysbus.spi.epd_Pixel_100_100=15~0 prop:sysbus.spi.epd_Pixel_140_110=7~0 prop:sysbus.spi.epd_CountLevel_100_100_32_32_15=1024~0 prop:sysbus.spi.epd_CountLevel_132_100_32_32_7=1024~0 prop:sysbus.spi.epd_LitPixels=2048~0 propstr:sysbus.spi.epd_Sleeping=True
+# ---- batch 3: led-qspi ----
+# led-qspi (batch 3). SK9822: FastLED 3.10.10's SK9822 controller (start frame, LED words, end frame of ones) on the Uno's SPI.
+# After the first show() nothing is latched (picture A pending), after the second picture A shows, after the third picture B.
+uno | local:sk9822_fastled | 0.3 | parts:sk9822_spi uart:SHOWA propstr:sysbus.spi.sk_Colors=000000_000000_000000_000000_000000_000000_000000_000000 propstr:sysbus.spi.sk_Pending_0=FF0000_31 propstr:sysbus.spi.sk_Pending_7=123456_31 prop:sysbus.spi.sk_Latches=1~0
+uno | local:sk9822_fastled | 0.8 | parts:sk9822_spi uart:SHOWB propstr:sysbus.spi.sk_Colors=FF0000_00FF00_0000FF_000000_000000_000000_000000_123456 propstr:sysbus.spi.sk_Shown_7=123456 prop:sysbus.spi.sk_Brightness_0=31~0 propstr:sysbus.spi.sk_Pending_3=FFFFFF_31 prop:sysbus.spi.sk_Latches=2~0
+uno | local:sk9822_fastled | 1.3 | parts:sk9822_spi uart:SHOWC propstr:sysbus.spi.sk_Colors=000000_000000_000000_FFFFFF_000000_000000_000000_000000 prop:sysbus.spi.sk_Latches=3~0
+# TM1640: own sketch from the data sheet (no TM1640 library installed): auto-increment write of 16 digits, display control
+# on at 11/16, fixed-address writes (GRID6, GRID16 twice), and an END after 3 bits of a byte (the byte is dropped)
+uno | local:tm1640_digits | 0.2 | parts:tm1640_d4_d5 uart:TM1640DONE propstr:sysbus.portd.tm_Display=3F_5B_5B_4F_66_80_7D_07_7F_6F_77_7C_39_5E_79_08 propstr:sysbus.portd.tm_DisplayOn=True prop:sysbus.portd.tm_Brightness=4~0 prop:sysbus.portd.tm_PulseWidth=11~0 propstr:sysbus.portd.tm_FixedAddress=False prop:sysbus.portd.tm_BrokenBytes=1~0 prop:sysbus.portd.tm_Transfers=8~0 propstr:sysbus.portd.tm_Led_6_8=True propstr:sysbus.portd.tm_Led_6_1=False
+# TM1650: own sketch from the data sheet (no TM1650 library installed): power-on key code 2E, eleven acknowledged bytes,
+# "1234." in 8-segment mode at level 7; the key KI2/DIG3 (input 14) pressed at 0.3 s gives 4E, released 0E
+uno | local:tm1650_keys | 0.8 | parts:tm1650_d6_d7 uart:K0=2E uart:ACKS=11 uart:KEY=2E at:0.3:sysbus.portd.tm_OnGPIO_14_true uart:KEY=4E at:0.6:sysbus.portd.tm_OnGPIO_14_false uart:KEY=E propstr:sysbus.portd.tm_Segments=06_5B_4F_E6 propstr:sysbus.portd.tm_Text=1234. prop:sysbus.portd.tm_Level=7~0 propstr:sysbus.portd.tm_SevenSegment=False
+# then 7-segment mode at level 2 (the DP bits are not shown), then standby (nothing shown)
+uno | local:tm1650_keys | 1.1 | parts:tm1650_d6_d7 propstr:sysbus.portd.tm_Segments=06_5B_4F_66 propstr:sysbus.portd.tm_Text=1234 prop:sysbus.portd.tm_Level=2~0 propstr:sysbus.portd.tm_SevenSegment=True
+uno | local:tm1650_keys | 1.5 | parts:tm1650_d6_d7 propstr:sysbus.portd.tm_Standby=True propstr:sysbus.portd.tm_Showing=False prop:sysbus.portd.tm_Level=0~0 propstr:sysbus.portd.tm_Display=06_5B_4F_E6
+# TM1621 (the full HT1621 copy) on a 6-digit module with the HT1621 library 2.1.2 (valerionew), unchanged KitchenSink
+uno | lib:HT1621/KitchenSink | 0.5 | parts:tm1621_d6_d7_d8 propstr:sysbus.portd.lcd_Text=AAbbCC prop:sysbus.portd.lcd_Battery=3~0 propstr:sysbus.portd.lcd_Ram=8B8B2F3FFEFE00000000000000000000 prop:sysbus.portd.lcd_Bias=3~0 prop:sysbus.portd.lcd_Commons=4~0 propstr:sysbus.portd.lcd_Showing=True prop:sysbus.portd.lcd_UnsupportedCommands=0~0 propstr:sysbus.portd.lcd_Variant=TM1621
+# TM1621E (SOP16): own sketch; TONE ON, WDT DIS and XTAL are not in its command table; only SEG8/11/14/17/20/23 are bonded
+uno | local:tm1621e_write | 0.2 | parts:tm1621e_d10_d11_d12 uart:TM1621DONE propstr:sysbus.portb.lcd_Ram=A0000000F00500000000000800000000 prop:sysbus.portb.lcd_UnsupportedCommands=3~0 propstr:sysbus.portb.lcd_ToneOn=False propstr:sysbus.portb.lcd_ClockSource=RC256K propstr:sysbus.portb.lcd_Showing=True prop:sysbus.portb.lcd_Bias=3~0 prop:sysbus.portb.lcd_Commons=4~0 propstr:sysbus.portb.lcd_Segment_0_1=False propstr:sysbus.portb.lcd_Segment_8_3=True propstr:sysbus.portb.lcd_Segment_11_2=True propstr:sysbus.portb.lcd_Segment_11_1=False propstr:sysbus.portb.lcd_Segment_23_3=True prop:sysbus.portb.lcd_FrameWidth=6~0
+# HUB75 32 x 16 panel (1/8 scan) scanned by an own Mega sketch (RGBmatrixPanel is not installed), RGBmatrixPanel's Mega pins.
+# Row period 500 us, OE low 400 us plus the micros() step of 4 us and the loop (Duty about 0.81, Level CE seen), from 0.6 s 200 us (Duty 0.4)
+mega | local:hub75_scan | 0.5 | parts:hub75_mega_32x16 uart:HUB75START propstr:sysbus.porta.hub_Color_0_0=FF0000 propstr:sysbus.porta.hub_Color_7_15=FF0000 propstr:sysbus.porta.hub_Color_8_0=000000 propstr:sysbus.porta.hub_Color_20_3=00FF00 propstr:sysbus.porta.hub_Color_5_12=0000FF propstr:sysbus.porta.hub_Color_31_15=FFFFFF propstr:sysbus.porta.hub_Color_16_8=FFFF00 prop:sysbus.porta.hub_Duty_0_0=0.8~0.05 prop:sysbus.porta.hub_LitCount=131~0 prop:sysbus.porta.hub_Duty_20_3=0.81~0.02
+mega | local:hub75_scan | 1.0 | parts:hub75_mega_32x16 uart:HALF prop:sysbus.porta.hub_Duty_0_0=0.4~0.05 prop:sysbus.porta.hub_Duty_31_15=0.4~0.05 prop:sysbus.porta.hub_LitCount=131~0
+# FM6126A panel: with the configuration (register 1 = 7FFF, register 2 = 0040 "panel on") the same picture; without it dark
+mega | local:hub75_scan | 0.5 | parts:hub75_mega_32x16_fm6126a define:FM6126A=1 uart:HUB75START propstr:sysbus.porta.hub_Reg1=7FFF propstr:sysbus.porta.hub_Reg2=0040 propstr:sysbus.porta.hub_PanelOn=True propstr:sysbus.porta.hub_Color_5_12=0000FF propstr:sysbus.porta.hub_Color_16_8=FFFF00 prop:sysbus.porta.hub_LitCount=131~0 prop:sysbus.porta.hub_Duty_0_0=0.8~0.05
+mega | local:hub75_scan | 0.5 | parts:hub75_mega_32x16_fm6126a define:FM6126A=1 define:NOINIT=1 uart:HUB75START propstr:sysbus.porta.hub_PanelOn=False prop:sysbus.porta.hub_LitCount=0~0 propstr:sysbus.porta.hub_Reg2=0000
+# ---- batch 3: sensors-i2c ----
+# INA3221 (own sketch from the data sheet; Adafruit INA3221 Library not installed): identity, reset value, three channels,
+# a critical limit on channel 1 that 1 A crosses (CF1, CRITICAL pin on D2 latched, released by reading Mask/Enable)
+uno  | local:ina3221_monitor | 0.6 | parts:ina3221_40_d2_d3 setup:sysbus.twi.ina3221_Current1_1.0 setup:sysbus.twi.ina3221_BusVoltage2_3.3 setup:sysbus.twi.ina3221_Current2_0.064 setup:sysbus.twi.ina3221_Current3_-0.248 uart:maker_0x5449_die_0x3220 uart:config_0x7127 uart:ready_1 uart:ch1_bus_5.000_V_current_1000.0_mA uart:ch2_bus_3.296_V_current_64.0_mA uart:ch3_bus_12.000_V_current_-248.0_mA uart:crit_pin_1 uart:crit_pin_0 uart:CF1_1 uart:after_read_pin_1 uart:sum_0x
+# INA238 (own sketch; Adafruit INA237 and INA238 Library not installed): identity, reset values, SHUNT_CAL, readings, a
+# triggered conversion with ALERT on conversion ready (D2)
+uno  | local:ina238_monitor | 0.6 | parts:ina238_40_d2 setup:sysbus.twi.ina238_BusVoltage_24.0 setup:sysbus.twi.ina238_Current_2.5 setup:sysbus.twi.ina238_Temperature_31.5 uart:maker_0x5449_device_0x2381 uart:adc_config_0xFB68 uart:shunt_cal_0x1000 uart:bus_24.000_V uart:shunt_37.50_mV uart:current_2500_mA uart:power_60000_mW uart:die_31.500_C uart:alert_pin_1 uart:converted_alert_pin_0 uart:CNVRF_1 uart:after_read_pin_1
+# SPS30 over I2C (own sketch; Sensirion I2C SPS30 not installed): serial number, product type, version, integer output
+uno  | local:sps30_i2c | 3 | parts:sps30_69 setup:sysbus.twi.sps30_PM25_12.4 setup:sysbus.twi.sps30_PM10_20.6 setup:sysbus.twi.sps30_Particles05_123 setup:sysbus.twi.sps30_TypicalSize_0.62 at:1.5:sysbus.twi.sps30_PM25_55 uart:serial_6F2A5C1E3B4D7A90_crc_ok uart:type_00080000_crc_ok uart:firmware_2.2 uart:PM1.0_4_PM2.5_12_PM4.0_7_PM10_21_ug/m3 uart:NC0.5_123_NC10_32 uart:size_620_nm_crc_ok uart:PM2.5_55 uart:ready_after_read_0 uart:stopped
+# AHT10 (own sketch; Adafruit AHTX0 / AHTxx not installed): reset, E1 08 00, status 0x08, busy, then the values
+uno  | local:aht10_read | 1.5 | parts:aht10_38 setup:sysbus.twi.aht10_Temperature_23.5 setup:sysbus.twi.aht10_Humidity_41.25 at:0.8:sysbus.twi.aht10_Temperature_-12.25 uart:status_0x8 uart:busy_1 uart:status_0x8_humidity_41.25_%_temperature_23.50_C uart:temperature_-12.25_C
+# APDS-9930 (own sketch with the APDS9930 library's settings; library not installed): ID, lux, proximity, ALS interrupt on D2
+uno  | local:apds9930_als_prox | 0.8 | parts:apds9930_39_d2 setup:sysbus.twi.apds_Illuminance_250 setup:sysbus.twi.apds_Proximity_321 uart:id_0x39 uart:atime_0xFF uart:status_0x3 uart:lux_249.9 uart:prox_321 uart:int_pin_1 uart:alert_int_pin_0_AINT_1 uart:cleared_int_pin_1_AINT_0
+# MAX17043 (own sketch; SparkFun MAX1704x Fuel Gauge Arduino Library not installed): version, quick-start, values, alert
+uno  | local:max17043_gauge | 1.5 | parts:max17043_36_d2 setup:sysbus.twi.gauge_Voltage_3.85 setup:sysbus.twi.gauge_StateOfCharge_62.5 at:0.8:sysbus.twi.gauge_StateOfCharge_15 at:0.8:sysbus.twi.gauge_Voltage_3.55 uart:version_3 uart:config_0x971C uart:vcell_3.8500_V uart:soc_62.50_% uart:threshold_20 uart:vcell_3.5500_V uart:soc_15.00_% uart:alert_ALRT_1 uart:cleared_pin_1
+# LM75A (own sketch; no LM75A library installed): limits, comparator mode on D2, then interrupt mode
+uno  | local:lm75a_thermostat | 4 | parts:lm75a_48_d2 setup:sysbus.twi.lm75_Temperature_24.625 at:1.0:sysbus.twi.lm75_Temperature_35.5 at:1.8:sysbus.twi.lm75_Temperature_27 at:3.0:sysbus.twi.lm75_Temperature_41.125 uart:tos_80.0_thyst_75.0 uart:temp_24.625 uart:os_1_at_24.625 uart:os_0_at_35.500 uart:os_1_at_27.000 uart:interrupt_mode uart:int_at_41.125 uart:after_read_os_1
+# Grove HM3301 (own sketch as Seeed's library talks; Grove - Laser PM2.5 Sensor HM3301 library not installed)
+uno  | local:hm3301_dust | 2.5 | parts:hm3301_40 setup:sysbus.twi.dust_PM1_11 setup:sysbus.twi.dust_PM25_27 setup:sysbus.twi.dust_PM10_38 setup:sysbus.twi.dust_PM25Standard_30 uart:select_0 uart:checksum_ok uart:CF1_PM1.0_11_PM2.5_30_PM10_38 uart:ATM_PM1.0_11_PM2.5_27_PM10_38 nouart:checksum_bad
+# ---- batch 3: modules-c ----
+# ---- popular parts batch 3 (modules-c): analog/pulse modules and UART modules ----
+# MQ gas sensor modules (own sketch: analogRead A0..A5, MQ-2 DO on D7, MQ-9 heater on D8 low from 2 s). RL 1 kOhm, R0 10 kOhm:
+# clean air MQ-2 Rs/R0 9.83 -> 0.050 V -> 10 (27 at 0.25 s of its 2 s warm-up), MQ-3 60 -> 1, MQ-4 4.4 -> 22, MQ-5 6.5 -> 15,
+# MQ-8 70 -> 1; MQ-9 3000 ppm LPG (5 V phase) -> 145; at 2.1 s MQ-2 5000 ppm LPG -> 1.047 V -> 214 and DO low (trimmer 1 V),
+# MQ-3 1 mg/L alcohol -> 160, MQ-4 5000 ppm CH4 -> 154, MQ-5 2000 ppm CH4 -> 209, MQ-8 1000 ppm H2 -> 95, MQ-9 in the 1.4 V
+# phase reads its 500 ppm CO -> 86; the trimmer turned to 1.2 V at 2.6 s: DO high again
+uno | local:mq_modules | 3 | parts:mq_six at:1.5:sysbus.mq9_SetGas_"lpg"_3000 at:1.5:sysbus.mq9_SetGas_"co"_500 at:2.1:sysbus.mq2_Ppm_5000 at:2.1:sysbus.mq3_Ppm_1 at:2.1:sysbus.mq4_Ppm_5000 at:2.1:sysbus.mq5_SetGas_"ch4"_2000 at:2.1:sysbus.mq8_Ppm_1000 at:2.6:sysbus.mq2_Threshold_1.2 uart:mq_27_1_22_15_1_10_do=1 uart:_1_22_15_1_145_do=1 uart:mq_214_160_154_209_95_86_do=0 uart:mq_214_160_154_209_95_86_do=1 prop:sysbus.mq2_Ratio=0.3776~0.0005
+# Sharp GP2Y1010AU0F dust sensor (LED D2 active low, Vo A0) and GP2Y0A02YK0F ranger (A1), own sketch with the data sheet's
+# 280 us sampling: 0.2 mg/m3 -> Voc 0.9 + 0.5 V per 0.1 mg/m3 = 1.9 V -> 389, which the common 0.17 V - 0.1 formula reads as
+# 222 ug/m3; with the LED dark A0 reads 0; 0.05 -> 1.15 V -> 235; 0.8 mg/m3 is beyond the linear 0.5: 3.55 V -> 727.
+# Ranger: 20 cm 2.45 V -> 501, 50 cm 1.122 V -> 229, 150 cm 0.4 V -> 81, 10 cm (fold-back) 2.17 V -> 443
+uno | local:sharp_dust_ir | 2.1 | parts:sharp_dust_ir at:0.6:sysbus.dust_Density_0.05 at:0.6:sysbus.ir_Distance_50 at:1.1:sysbus.dust_Density_0.8 at:1.1:sysbus.ir_Distance_150 at:1.6:sysbus.ir_Distance_10 uart:dust=389_ug=222_dark=0_ir=501 uart:dust=235_ug=95_dark=0_ir=229 uart:dust=727_ug=503_dark=0_ir=81 uart:dust=727_ug=503_dark=0_ir=443 prop:sysbus.dust_Pulses=20~1
+# SCT-013-000 (33 Ohm burden) on A0 and SCT-013-030 on A1, TEMT6000 on A2, 10k B3950 NTC module on A3, A3144 on D3 (the tree's HallSwitch; own
+# sketch, rms over ten 50 Hz cycles with ICAL 2000/33 and 30 A/V; NTC by the B equation). 10 A / 15 A; 100 lx -> 50 uA ->
+# 0.5 V -> 102; 25 C -> 2.5 V -> 512; no field: hall 1. At 1 s: 5 A / 30 A, 500 lx -> 512, 50 C (3588 Ohm) -> 753 -> 50.0 C,
+# 200 G (above BOP 155 G): hall 0. At 2 s: 50 A, 120 G (between BRP 100 G and BOP: stays on). At 2.8 s: 50 G (below
+# BRP): hall 1, 2000 lx saturates at VCC - 0.2 V -> 983, 0 C (33.6 kOhm) -> 234 -> -0.1 C
+uno | local:analog_misc | 3.8 | parts:analog_misc at:1.0:sysbus.ct_Current_5 at:1.0:sysbus.ct30_Current_30 at:1.0:sysbus.light_Illuminance_500 at:1.0:sysbus.ntc_Temperature_50 at:1.0:sysbus.hall_FluxDensity_200 at:2.0:sysbus.ct_Current_50 at:2.0:sysbus.hall_FluxDensity_120 at:2.8:sysbus.hall_FluxDensity_50 at:2.8:sysbus.light_Illuminance_2000 at:2.8:sysbus.ntc_Temperature_0 uart:ct=10.0_ct30=15.0_light=102_ntc=512_t=25.0_hall=1 uart:ct=5.0_ct30=30.0_light=512_ntc=753_t=50.0_hall=0 uart:ct=50.0_ct30=30.0_light=512_ntc=753_t=50.0_hall=0 uart:ct=50.0_ct30=30.0_light=983_ntc=234_t=-0.1_hall=1 propstr:sysbus.hall_On=False
+# HLW8012 (CF D2, CF1 D3, SEL D5; 1 mOhm shunt, divider 2351), own sketch from the data sheet's transfer functions (the
+# HLW8012 library is not installed): 230 V, 5 A, PF 0.8 -> CF 88.9 Hz, CF1 345.2 Hz (SEL high, current) / 562.8 Hz (SEL low,
+# voltage) -> 230 V 5.00 A 920 W; at 1 s 120 V 2 A PF 0.5 -> 120 V 2.00 A 120 W (CF 11.6 Hz)
+uno | local:hlw8012_meter | 5 | parts:hlw8012_d2_d3_d5 at:1.0:sysbus.hlw_Voltage_120 at:1.0:sysbus.hlw_Current_2 at:1.0:sysbus.hlw_PowerFactor_0.5 uart:V=230_I=5.00_P=920_PF=0.80 uart:V=120_I=2.00_P=120_PF=0.50 prop:sysbus.hlw_PowerFrequency=11.6~0.05 propstr:sysbus.hlw_CurrentMode=False
+# PMS7003 (Plantower; the PMS5003 protocol) with the PMS Library's own examples on a Mega (sensor on Serial, output on Serial1)
+mega | lib:PMS_Library/Basic    | 6  | parts:pms7003_mega_serial setup:sysbus.pms_Pm25_21 uart1:PM_1.0_(ug/m3):_8 uart1:PM_2.5_(ug/m3):_21 uart1:PM_10.0_(ug/m3):_15 prop:sysbus.pms_FramesSent=2~0.5
+mega | lib:PMS_Library/Advanced | 33 | parts:pms7003_mega_serial setup:sysbus.pms_Pm10_44 uart1:Send_read_request... uart1:PM_10.0_(ug/m3):_44 uart1:Going_to_sleep nouart1:No_data. propstr:sysbus.pms_Mode=sleep prop:sysbus.pms_FramesSent=1~0
+# RDM6300 on SoftwareSerial D2, own sketch (frame, checksum, 300 ms tag timeout as the rdm6300 library does it): card
+# 0C 00A1B2C3 held 0.64 s -> nine frames 65 ms apart, all valid; then a card given by its printed decimal number (Tag)
+uno | local:rdm6300_read | 2.5 | parts:rdm6300_d2 at:0.5:sysbus.rfid_Present_"0C00A1B2C3" at:1.14:sysbus.rfid_Remove at:1.8:sysbus.rfid_Tag_439041101 uart:rdm6300_ready uart:tag_ver=C_id=10597059 uart:gone_frames=9_bad=0 uart:tag_ver=0_id=439041101 propstr:sysbus.rfid_Card=001A2B3C4D
+# PZEM-004T v3.0 on SoftwareSerial D2/D3, own Modbus RTU sketch (PZEM004Tv30 is not installed): 230.4 V, 4.5 A, PF 0.9 ->
+# 933.1 W, 1234 Wh, 50 Hz; power alarm threshold written (900 W) and read back -> alarm; a range past 0x0009 -> 0x84 code 2;
+# the address changed to 5 (address 1 then silent); energy reset (0x42)
+uno | local:pzem_modbus | 2.5 | parts:pzem004t_d2_d3 setup:sysbus.pzem_Voltage_230.4 setup:sysbus.pzem_Current_4.5 setup:sysbus.pzem_PowerFactor_0.9 setup:sysbus.pzem_Energy_1234 uart:addr=248_V=230.4_I=4.500_P=933.1_E=1234_F=50.0_PF=0.90_alarm=0 uart:write-thr_n=8_echo=1 uart:holding_thr=900_addr=1 uart:addr=248_V=230.4_I=4.500_P=933.1_E=1234_F=50.0_PF=0.90_alarm=1 uart:error_n=5_fn=84_code=2 uart:old-addr_n=0 uart:addr=5_V=230.4 uart:reset_n=4_fn=42 uart:addr=5_V=230.4_I=4.500_P=933.1_E=0_F=50.0_PF=0.90_alarm=1 uart:PZEM_done prop:sysbus.pzem_Address=5~0
+# BL0942 (Serial1, 4800 8N1) and CSE7766 (Serial2, 4800 8E1; a second one on Serial3 opened 8N1 gets nothing) on a Mega,
+# own sketch from the frame layouts (no library installed for either). BL0942: 230 V, 4.5 A, PF 0.9 -> 931.5 W, CF_CNT
+# 10695 = 2000 Wh, 50 Hz; at 0.6 s PF -0.5 and 60 Hz -> -517.5 W. CSE7766: 230 V, 2 A, PF 0.5 -> 230 W (cycles 10000, 7500,
+# 21739); at 0.6 s no load -> state F2, adj 40 (voltage only), CF pulses stop at 46/s x 0.6 s = 27
+mega | local:power_uart | 1.4 | parts:power_uart_mega setup:sysbus.bl_Current_4.5 setup:sysbus.bl_PowerFactor_0.9 setup:sysbus.bl_EnergyCount_10695 setup:sysbus.cse_Current_2 setup:sysbus.cse_PowerFactor_0.5 at:0.6:sysbus.bl_PowerFactor_-0.5 at:0.6:sysbus.bl_Frequency_60 at:0.6:sysbus.cse_Current_0 uart:bl_head=55_V=230.0_I=4.500_P=931.5_Wh=2000_f=50.00 uart:cse_state=55_adj=70_V=230.0_I=2.000_P=230.0_cf= uart:cse8n1_nothing uart:bl_head=55_V=230.0_I=4.500_P=-517.5_Wh=2000_f=60.00 uart:cse_state=F2_adj=40_V=230.0_I=0.000_P=0.0_cf=27 nouart:checksum prop:sysbus.cse_Pulses=27~0 prop:sysbus.bl_Packets=3~0
+# US-100, jumper off: NewPing's example (Trig D12, Echo D11). No temperature compensation in this mode, so the pulse is
+# the physical time: 0.5 m at 20 C (343.4 m/s) -> 2912 us -> 51 cm; 1.0 m at 0 C (331.3 m/s) -> 6037 us -> 105 cm (NewPing truncates: ROUNDING_ENABLED false);
+# 3 m is beyond the sketch's 200 cm -> 0
+uno | lib:NewPing/NewPingExample | 1.0 | parts:us100_d12_d11 setup:sysbus.portb.sonar_Distance_0.5 at:0.4:sysbus.portb.sonar_Temperature_0 at:0.4:sysbus.portb.sonar_Distance_1.0 at:0.7:sysbus.portb.sonar_Distance_3.0 uart:Ping:_51cm uart:Ping:_105cm uart:Ping:_0cm
+# jumper on: own sketch (0x55 distance, 0x50 temperature): compensated mm; 22 C -> 67 - 45; 5 m (beyond 4.5 m) -> 0
+uno | local:us100_serial | 2 | parts:us100_serial_d10_d11 setup:sysbus.sonar_Distance_1.234 setup:sysbus.sonar_Temperature_22 at:0.8:sysbus.sonar_Distance_0.015 at:0.8:sysbus.sonar_Temperature_-10 at:1.4:sysbus.sonar_Distance_5 uart:mm=1234_temp=22 uart:mm=20_temp=-10 uart:mm=0_temp=-10
+# HLK-LD2450 on a Mega's Serial1 at 256000, own sketch (the HLK-LD2450 library is not installed). Targets 1 (-500, 1200) mm
+# at -20 cm/s and 2 (800, 2500) at 35 cm/s, slot 3 empty; commands refused outside configuration mode; multi -> single
+# target mode; zone filter (-1000, 0)-(0, 2000): type 1 keeps target 1, type 2 (exclude) leaves target 2 (in slot 1)
+mega | local:ld2450_protocol | 2 | parts:ld2450_mega_serial1 setup:sysbus.radar_X1_-500 setup:sysbus.radar_Y1_1200 setup:sysbus.radar_Speed1_-20 setup:sysbus.radar_SetTarget_2_800_2500_35 uart:multi_t1=-500,1200,-20/320_t2=800,2500,35/320_t3=none uart:noconfig_status=-1 uart:enable_status=0_data=1,0,40,0 uart:mode_status=0_data=2,0 uart:single_status=0 uart:mode_status=0_data=1,0 uart:firmware_status=0_data=0,0,2,2,17,6,9,23 uart:mac_status=0_data=8F,27,2E,B8,F,65 uart:setzone_status=0 uart:zone_type=1_x1=-1000_y2=2000_n=26 uart:end_status=0 uart:inside_t1=-500,1200,-20/320_t2=none_t3=none uart:outside_t1=800,2500,35/320_t2=none_t3=none uart:LD2450_done propstr:sysbus.radar_MultiTarget=False
+# HLK-LD2420 (115200) on a Mega's Serial1, OT2 on D22, own sketch (no LD2420 library installed). Simple mode: nobody ->
+# "OFF"; at 0.8 s energy 5000 at 150 cm (gate 2, trigger 400) -> "ON", "Range 150", OT2 high. Configuration: protocol 2,
+# firmware text, factory min/max gate 1/12, hold 120 s, gate 2 thresholds 400/200; hold 1 s and trigger 6000 written
+# and read back; energy mode. The target stays detected at 5000 (above the hold threshold 200); energy 0 at 2.5 s:
+# presence held for 1 s after the last detecting report (0.9 s after the first report with no energy), then OFF, OT2 low
+mega | local:ld2420_protocol | 4.6 | parts:ld2420_mega_serial1 at:0.8:sysbus.radar_Energy_5000 at:2.5:sysbus.radar_Energy_0 uart:line_OFF_ot2=0 uart:line_ON_ot2=1 uart:line_Range_150_ot2=1 uart:enable_n=2_status=0_proto=2 uart:version_v1.5.5 uart:params_n=20_1_12_120_400_200 uart:write_status=0 uart:readback_1_6000 uart:energy-mode_status=0 uart:sysmode_4 uart:unknown_status=1 uart:end_status=0 uart:energy_p=1_d=150_g2=5000_ot2=1 uart:energy_p=1_d=150_g2=0_ot2=1 uart:energy_p=0_d=0_g2=0_ot2=0_held=9 uart:LD2420_done propstr:sysbus.radar_Present=False
+# ---- batch 3: chips-relatives ----
+ng8  | local:selftest | 1.3 | uart:SELFTEST_DONE uart:delay250_millis=250 uart:A0=512 uart:A1=204 uart:eeprom10=5A uart:int0Count=3 uart:float=6.2832 adc:0=2.5 adc:1=1.0 at:0.6:portd_SetInput_2_false at:0.61:portd_SetInput_2_true at:0.62:portd_SetInput_2_false at:0.63:portd_SetInput_2_true at:0.64:portd_SetInput_2_false toggles:13>=1
+ng8  | ex:01.Basics/AnalogReadSerial      | 0.5 | adc:0=2.5 uart:512
+ng8  | ex:01.Basics/BareMinimum           | 0.2 | 
+ng8  | ex:01.Basics/Blink                 | 3.5 | toggles:13>=3
+ng8  | ex:01.Basics/DigitalReadSerial     | 0.6 | uart:0 input:0.3:2=1 uart:1
+ng8  | ex:01.Basics/Fade                  | 1   | toggles:9>=100
+ng8  | ex:01.Basics/ReadAnalogVoltage     | 0.5 | adc:0=2.5 uart:2.50
+ng8  | ex:02.Digital/BlinkWithoutDelay    | 3.5 | toggles:13>=3
+ng8  | ex:02.Digital/Button               | 0.5 | input:0.2:2=1 pin:13=1
+ng8  | ex:02.Digital/Debounce             | 0.6 | input:0.2:2=1 pin:13=0
+ng8  | ex:02.Digital/DigitalInputPullup   | 0.6 | uart:1 input:0.3:2=0 uart:0 pin:13=1
+ng8  | ex:02.Digital/StateChangeDetection | 1.2 | input:0.1:2=1 input:0.2:2=0 input:0.4:2=1 input:0.5:2=0 input:0.7:2=1 input:0.8:2=0 uart:number_of_button_pushes:_3
+ng8  | ex:02.Digital/toneKeyboard         | 0.5 | adc:0=2.5 toggles:8>=50
+ng8  | ex:02.Digital/toneMelody           | 2   | toggles:8>=200
+ng8  | ex:02.Digital/toneMultiple         | 1   | toggles:6>=50 toggles:7>=50 toggles:8>=50
+ng8  | ex:02.Digital/tonePitchFollower    | 0.5 | adc:0=2.5 uart:512 toggles:9>=50
+ng8  | ex:03.Analog/AnalogInOutSerial     | 0.6 | adc:0=2.5 uart:sensor_=_512 duty:9=0.498~0.01
+ng8  | ex:03.Analog/AnalogInput           | 2.2 | adc:0=2.5 toggles:13>=3
+ng8  | ex:03.Analog/Calibration           | 0.5 | pin:13=1
+ng8  | ex:03.Analog/Fading                | 1   | toggles:9>=100
+ng8  | ex:03.Analog/Smoothing             | 0.5 | adc:0=2.5 uart:512
+ng8  | ex:04.Communication/ASCIITable     | 5   | uart:~,_dec:_126,_hex:_7E,_oct:_176,_bin:_1111110
+ng8  | ex:04.Communication/Dimmer         | 0.5 | uartin:0.2:A dutyfrom:0.3 duty:9=0.039~0.005
+ng8  | ex:04.Communication/Graph          | 0.3 | adc:0=2.5 uart:512
+ng8  | ex:04.Communication/Midi           | 0.5 | 
+ng8  | ex:04.Communication/PhysicalPixel  | 0.5 | uartin:0.2:H pin:13=1
+ng8  | ex:04.Communication/ReadASCIIString | 0.5 | uartin:0.2:255,0,128 uart:FF
+ng8  | ex:04.Communication/SerialCallResponse | 0.3 | uart:A
+ng8  | ex:04.Communication/SerialCallResponseASCII | 0.6 | uart:0,0,0
+ng8  | ex:04.Communication/SerialEvent    | 0.5 | uartin:0.2:hello uart:hello
+ng8  | ex:04.Communication/VirtualColorMixer | 0.3 | adc:0=2.5 adc:1=1.25 adc:2=3.3 uart:512,256,675
+ng8  | ex:05.Control/Arrays               | 2   | toggles:2>=2 toggles:7>=2
+ng8  | ex:05.Control/ForLoopIteration     | 2   | toggles:2>=2 toggles:7>=2
+ng8  | ex:05.Control/IfStatementConditional | 0.3 | adc:0=2.5 uart:512 pin:13=1
+ng8  | ex:05.Control/switchCase           | 0.3 | adc:0=2.5 uart:medium
+ng8  | ex:05.Control/switchCase2          | 0.5 | uartraw:0.2:a pin:2=1
+ng8  | ex:05.Control/WhileStatementConditional | 0.3 | 
+ng8  | ex:06.Sensors/ADXL3xx              | 0.3 | adc:1=1.25 adc:2=3.3 uart:675
+ng8  | ex:06.Sensors/Knock                | 0.3 | adc:0=2.5 uart:Knock!
+lgt  | local:selftest | 1.3 | uart:SELFTEST_DONE uart:delay250_millis=250 uart:A0=512 uart:A1=204 uart:eeprom10=5A uart:int0Count=3 uart:float=6.2832 adc:0=2.5 adc:1=1.0 at:0.6:portd_SetInput_2_false at:0.61:portd_SetInput_2_true at:0.62:portd_SetInput_2_false at:0.63:portd_SetInput_2_true at:0.64:portd_SetInput_2_false toggles:13>=1
+lgt  | local:pwm | 0.3 | uart:PWM_ON dutyfrom:0.1 duty:3=0.800~0.01 duty:5=0.400~0.01 duty:6=0.600~0.01 duty:9=0.400~0.01 duty:10=0.600~0.01 duty:11=0.800~0.01
+lgt  | ex:01.Basics/AnalogReadSerial      | 0.5 | adc:0=2.5 uart:512
+lgt  | ex:01.Basics/BareMinimum           | 0.2 | 
+lgt  | ex:01.Basics/Blink                 | 3.5 | toggles:13>=3
+lgt  | ex:01.Basics/DigitalReadSerial     | 0.6 | uart:0 input:0.3:2=1 uart:1
+lgt  | ex:01.Basics/Fade                  | 1   | toggles:9>=100
+lgt  | ex:01.Basics/ReadAnalogVoltage     | 0.5 | adc:0=2.5 uart:2.50
+lgt  | ex:02.Digital/BlinkWithoutDelay    | 3.5 | toggles:13>=3
+lgt  | ex:02.Digital/Button               | 0.5 | input:0.2:2=1 pin:13=1
+lgt  | ex:03.Analog/AnalogInOutSerial     | 0.6 | adc:0=2.5 uart:sensor_=_512 duty:9=0.498~0.01
+lgt  | ex:04.Communication/ASCIITable     | 5   | uart:~,_dec:_126,_hex:_7E,_oct:_176,_bin:_1111110
+lgt  | ex:04.Communication/Dimmer         | 0.5 | uartin:0.2:A dutyfrom:0.3 duty:9=0.039~0.005
+lgt  | ex:04.Communication/SerialEvent    | 0.5 | uartin:0.2:hello uart:hello
+lgt  | ex:04.Communication/VirtualColorMixer | 0.3 | adc:0=2.5 adc:1=1.25 adc:2=3.3 uart:512,256,675

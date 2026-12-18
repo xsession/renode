@@ -34,6 +34,8 @@ static void put(char c){
   static char b; b=c; W(U+0x168)=0; W(U+0x73C)=(unsigned)&b; W(U+0x740)=1; W(U+0x50)=1; while(!W(U+0x168));
 #elif MODE==18 /* Renesas RA SCI: SSR.TDRE +4, TDR +3 */
   while(!(*(volatile unsigned char*)(U+4)&0x80)); *(volatile unsigned char*)(U+3)=c;
+#elif MODE==21 /* WinnerMicro W600 UART: FIFO_STATUS TX count +0x1C, TX window +0x20 */
+  while(W(U+0x1C)&0x3F); *(volatile unsigned char*)(U+0x20)=c;
 #endif
 }
 static void init(void){

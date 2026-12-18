@@ -1,0 +1,13 @@
+// Sharp GP2Y1010AU0F dust sensor: Vo -> A0, LED drive <- D2 (PD2, low lights the LED); Sharp GP2Y0A02YK0F: Vo -> A1
+dust: Parts.GP2Y1010AU0F @ sysbus
+    adc: adc
+    channel: 0
+    density: 0.2
+
+portd:
+    2 -> dust@0
+
+ir: Parts.GP2Y0A02YK0F @ sysbus
+    adc: adc
+    channel: 1
+    distance: 20

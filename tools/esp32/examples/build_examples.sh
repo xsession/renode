@@ -3,7 +3,8 @@
 #   ESP32_WORK=<output dir> ARDUINO_ENV=<arduino env.sh> LILYGO=<LilyGo-LoRa-Series checkout> \
 #       build_examples.sh [list]        (default list: examples.txt next to this script)
 # Each spec line names a sketch directory (relative to $LILYGO/examples, or an absolute path, or one under
-# tools/esp32/examples/sketches, or lib:LIBRARY/EXAMPLE for an installed library's example) and its board options:
+# tools/esp32/examples/sketches, or lib:LIBRARY/EXAMPLE for an installed library's example; a suffix @VARIANT makes a
+# separate build of the same sketch, e.g. with other defines) and its board options:
 # "sketch | seconds | checks | fqbn | defines".
 # The merged flash image ends up in $ESP32_WORK/<name>/<name>.ino.merged.bin. JOBS builds in parallel.
 set -e
@@ -15,14 +16,15 @@ JOBS=${JOBS:-3}
 mkdir -p "$ESP32_WORK"
 build() {
     sketch=$1; fqbn=$2; defines=$3
-    case "$sketch" in
-        /*) dir=$sketch ;;
-        sketches/*) dir=$HERE/$sketch ;;
-        lib:*) lib=${sketch#lib:}
+    src=${sketch%@*}
+    case "$src" in
+        /*) dir=$src ;;
+        sketches/*) dir=$HERE/$src ;;
+        lib:*) lib=${src#lib:}
                dir=$(arduino-cli config get directories.user)/libraries/${lib%%/*}/examples/${lib#*/} ;;
-        *) dir=$LILYGO/examples/$sketch ;;
+        *) dir=$LILYGO/examples/$src ;;
     esac
-    name=$(echo "$sketch" | tr '/:' '__')
+    name=$(echo "$sketch" | tr '/:@' '___')
     out=$ESP32_WORK/$name
     # LilyGO's board support code predates ESP-IDF 6: map the renamed RTC calibration type
     flags="-Drtc_cal_sel_t=soc_clk_freq_calculation_src_t"
@@ -42,7 +44,7 @@ build() {
 }
 grep -v '^\s*#' "$LIST" | grep -v '^\s*$' | while IFS='|' read -r sketch seconds checks fqbn defines; do
     sketch=$(echo $sketch); fqbn=$(echo ${fqbn:-esp32:esp32:t-beam}); defines=$(echo $defines)
-    mkdir -p "$ESP32_WORK/$(echo "$sketch" | tr '/:' '__')"
+    mkdir -p "$ESP32_WORK/$(echo "$sketch" | tr '/:@' '___')"
     echo "$sketch|$fqbn|$defines"
 done | sort -u | {
     n=0

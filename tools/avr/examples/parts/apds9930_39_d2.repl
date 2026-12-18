@@ -1,0 +1,5 @@
+// APDS-9930 light and proximity module at 0x39 on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+apds: Sensors.APDS9930 @ twi 0x39
+
+apds:
+    Interrupt -> portd@2

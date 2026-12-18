@@ -1,0 +1,2 @@
+// SPS30 particulate matter sensor at 0x69 (SEL to GND: I2C) on SDA/SCL (A4/A5)
+sps30: Sensors.SPS30 @ twi 0x69

@@ -8,7 +8,7 @@ ARDUINO_HOME is the directory holding its data/ and user/ folders (default: the 
 directory), ARDUINO_EXAMPLES the IDE's built-in examples (github.com/arduino/arduino-examples, examples/).
 
 Spec lines (default examples.txt; '#' starts a comment): "board | sketch | seconds | checks and options".
-Boards: uno, nano, promini, mega, nano168, diecimila168. Sketches: ex:01.Basics/Blink (the IDE's built-in examples,
+Boards: uno, nano, promini, mega, nano168, diecimila168, ng8 (ATmega8), lgt (LGT8F328P). Sketches: ex:01.Basics/Blink (the IDE's built-in examples,
 $ARDUINO_EXAMPLES), lib:Servo/Sweep (an installed library's example), local:selftest (tools/avr/sketches).
 Checks (space separated; '_' stands for a space in TEXT):
   uart:TEXT       Serial (USART0) printed TEXT; uart1:..uart3: Serial1-3 on the Mega
@@ -62,6 +62,10 @@ BOARDS = {
     # ATmega168 (16 KB flash, 1 KB RAM, 512 B EEPROM): Nano 3.0 / Diecimila with the 168
     "nano168": dict(fqbn="arduino:avr:nano:cpu=atmega168", repl="platforms/boards/arduino/arduino_nano_168.repl", variant="eightanaloginputs", uarts=["usart0"]),
     "diecimila168": dict(fqbn="arduino:avr:diecimila:cpu=atmega168", repl="platforms/boards/arduino/arduino_nano_168.repl", variant="standard", uarts=["usart0"]),
+    # ATmega8 (8 KB flash, 1 KB RAM; USART "usart"): Arduino NG or older, core board "atmegang"
+    "ng8": dict(fqbn="arduino:avr:atmegang:cpu=atmega8", repl="platforms/boards/arduino/arduino_ng_atmega8.repl", variant="standard", uarts=["usart"]),
+    # LGT8F328P board running Uno builds (the lgt8fx core is not installed: no LGT-only API such as the 12-bit ADC or DAC)
+    "lgt": dict(fqbn="arduino:avr:uno", repl="platforms/boards/logicgreen/lgt8f328p_uno.repl", variant="standard", uarts=["usart0"]),
     "promini": dict(fqbn="arduino:avr:pro:cpu=16MHzatmega328", repl="platforms/boards/arduino/arduino_nano.repl", variant="eightanaloginputs", uarts=["usart0"]),
     "mega": dict(fqbn="arduino:avr:mega:cpu=atmega2560", repl="platforms/boards/arduino/arduino_mega_2560.repl", variant="mega", uarts=["usart0", "usart1", "usart2", "usart3"]),
     # native USB: Serial is the USB CDC port (see the usbhost option), Serial1 is USART1

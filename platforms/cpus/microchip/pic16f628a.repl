@@ -1,0 +1,107 @@
+// Microchip PIC16F628A: 2048 words of flash, 224 bytes of RAM, 128 bytes of EEPROM, 16 I/O pins (18-pin package). Data sheet: DS40044.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
+//
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: porta 0 is RA0; input n sets its level, output n shows it.
+// Not modelled: the comparators (CMCON keeps what is written; C1OUT/C2OUT read 0) and the voltage reference VRCON, the clock selection (the core runs at `frequency`: 4 MHz = INTOSC or a 4 MHz crystal; PCON.OSCF = 0, the 48 kHz mode, is not followed), synchronous USART, the Timer 1 oscillator as a crystal (T1OSCEN: RB6 counts).
+
+cpu: CPU.PIC16 @ sysbus
+    cpuType: "pic16f628a"
+    core: "midrange"
+    words: 2048
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x1000
+
+config: PIC.PIC_Memory @ sysbus 0x4000
+    size: 0x20
+    erased: 0x3FFF
+    factory: "6:1060"
+
+eeprom: PIC.PIC_Memory @ sysbus 0x4200
+    size: 0x100
+    erased: 0xFF
+
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    frequency: 4000000
+    oscillator: "fixed"
+    watchdog: "option-bit2"
+    config: 0x400E
+    ram: "20-7F A0-EF 120-14F"
+    mirrors: "8B-8B:B F0-FF:70 101-101:1 106-106:6 10B-10B:B 170-17F:70 181-181:81 186-186:86 18B-18B:B 1F0-1FF:70"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+PORTA 5 00 FF 00 RA:0:8
+PORTB 6 00 FF 00 RB:0:8
+INTCON B 00 FF 00 RBIF:0 INTF:1 T0IF:2 RBIE:3 INTE:4 T0IE:5 PEIE:6 GIE:7
+PIR1 C 00 F7 30 TMR1IF:0 TMR2IF:1 CCP1IF:2 TXIF:4 RCIF:5 CMIF:6 EEIF:7
+TMR1L E 00 FF 00 TMR1L:0:8
+TMR1H F 00 FF 00 TMR1H:0:8
+T1CON 10 00 3F 00 TMR1ON:0 TMR1CS:1 nT1SYNC:2 T1OSCEN:3 T1CKPS:4:2
+TMR2 11 00 FF 00 TMR2:0:8
+T2CON 12 00 7F 00 T2CKPS:0:2 TMR2ON:2 TOUTPS:3:4
+CCPR1L 15 00 FF 00 CCPR1L:0:8
+CCPR1H 16 00 FF 00 CCPR1H:0:8
+CCP1CON 17 00 3F 00 CCP1M:0:4 CCP1Y:4 CCP1X:5
+RCSTA 18 00 FF 07 RX9D:0 OERR:1 FERR:2 ADEN:3 CREN:4 SREN:5 RX9:6 SPEN:7
+TXREG 19 00 FF 00 TXREG:0:8
+RCREG 1A 00 FF FF RCREG:0:8
+CMCON 1F 00 FF C0 CM:0:3 CIS:3 C1INV:4 C2INV:5 C1OUT:6 C2OUT:7
+OPTION_REG 81 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 INTEDG:6 nRBPU:7
+TRISA 85 FF FF 20 TRISA:0:8
+TRISB 86 FF FF 00 TRISB:0:8
+PIE1 8C 00 F7 00 TMR1IE:0 TMR2IE:1 CCP1IE:2 TXIE:4 RCIE:5 CMIE:6 EEIE:7
+PCON 8E 08 0B 00 nBOR:0 nPOR:1 OSCF:3
+PR2 92 FF FF 00 PR2:0:8
+TXSTA 98 02 F7 02 TX9D:0 TRMT:1 BRGH:2 SYNC:4 TXEN:5 TX9:6 CSRC:7
+SPBRG 99 00 FF 00 SPBRG:0:8
+EEDATA 9A 00 FF 00 EEDATA:0:8
+EEADR 9B 00 FF 00 EEADR:0:8
+EECON1 9C 00 0F 00 03 00 RD:0 WR:1 WREN:2 WRERR:3
+EECON2 9D 00 FF 00 EECON2:0:8
+VRCON 9F 00 EF 00 VR:0:4 VRR:5 VROE:6 VREN:7
+'''
+
+porta: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "A"
+    inputOnly: 0x20
+    openDrain: 0x10
+
+portb: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "B"
+    interrupts: "0:INT"
+    changeMask: 0xF0
+
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "A4"
+
+timer1: PIC.PIC_Timer1 @ sysbus
+    dataspace: dataspace
+    number: 1
+    pin: "B6"
+
+timer2: PIC.PIC_Timer2 @ sysbus
+    dataspace: dataspace
+
+ccp1: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 1
+    timer1: timer1
+    pin: "B3"
+
+uart: PIC.PIC_USART @ sysbus
+    dataspace: dataspace
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 2048
+    eeprom: 0x4200
+    eepromSize: 128
+    row: 1

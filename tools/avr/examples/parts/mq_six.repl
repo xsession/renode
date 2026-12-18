@@ -1,0 +1,44 @@
+// MQ gas sensor modules (FC-22 style boards, RL 1 kOhm): MQ-2 AO -> A0 (DO -> D7), MQ-3 -> A1, MQ-4 -> A2, MQ-5 -> A3,
+// MQ-8 -> A4, MQ-9 -> A5 with its heater cycle on D8 (high = 5 V phase, low = 1.4 V phase, through a MOSFET)
+mq2: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 0
+    type: "mq2"
+    warmUpTime: 2
+
+mq3: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 1
+    type: "mq3"
+    warmUpTime: 0
+
+mq4: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 2
+    type: "mq4"
+    warmUpTime: 0
+
+mq5: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 3
+    type: "mq5"
+    warmUpTime: 0
+
+mq8: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 4
+    type: "mq8"
+    warmUpTime: 0
+
+mq9: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 5
+    type: "mq9"
+    warmUpTime: 0
+    heaterCycling: true
+
+mq2:
+    DigitalOut -> portd@7
+
+portb:
+    0 -> mq9@0

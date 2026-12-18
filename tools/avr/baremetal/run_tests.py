@@ -15,6 +15,7 @@ part. Directive comments in the source drive the run, in order:
     expect-uart: <regex>         the UART output must match (re.search, DOTALL; CR removed, write \n)
     families: classic old xt     only on these families (default: all; tiny: classic and reduced-core tinyAVR)
     parts: attiny85 attiny861    only on these parts
+    not-parts: atmega8           not on these parts
 
     AVR_GCC=<avr-gcc> RENODE_BIN=<renode> ./run_tests.py [--parts atmega328p,atmega16] [tests...]
 
@@ -37,7 +38,8 @@ PLATFORMS = os.path.join(ROOT, 'platforms', 'cpus', 'microchip')
 
 # part: (family, uart, adc, int0 port, int0 bit)
 PARTS = {
-    'atmega48': None, 'atmega88': None, 'atmega8': None,     # core only (no platform description yet)
+    'atmega48': None, 'atmega88': None,     # core only (no platform description yet)
+    'atmega8': ('old', 'usart', 'adc', 'portd', 2),
     'atmega328p': ('classic', 'usart0', 'adc', 'portd', 2),
     'atmega32u4': ('classic', 'usart1', 'adc', 'portd', 0),
     'atmega2560': ('classic', 'usart0', 'adc', 'portd', 0),
@@ -132,7 +134,7 @@ def build(source, part, out):
 
 def directives(source):
     text = open(source).read()
-    return re.findall(r'^\s*\*?\s*(run|monitor|uart-in|expect|expect-hwuart|expect-softuart|expect-uart|families|parts):\s*(.*?)\s*$', text, re.M)
+    return re.findall(r'^\s*\*?\s*(run|monitor|uart-in|expect|expect-hwuart|expect-softuart|expect-uart|families|parts|not-parts):\s*(.*?)\s*$', text, re.M)
 
 
 def run_part(part, sources, out, renode):
@@ -153,7 +155,8 @@ def run_part(part, sources, out, renode):
             continue
         test = os.path.splitext(os.path.basename(source))[0]
         only = [a.split() for k, a in steps if k == 'parts']
-        if (only and part not in only[0]) or (test == 'adc' and not adc) or (test == 'eeprom' and part in NO_EEPROM):
+        skip = [a.split() for k, a in steps if k == 'not-parts']
+        if (only and part not in only[0]) or (skip and part in skip[0]) or (test == 'adc' and not adc) or (test == 'eeprom' and part in NO_EEPROM):
             continue
         try:
             elf, symbols = build(source, part, out)

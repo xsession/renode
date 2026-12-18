@@ -1,0 +1,13 @@
+// Pololu Mini Maestro 12 on Serial1 of an Arduino Mega (TX1 D18 -> Maestro RX, Maestro TX -> RX1 D19), serial mode
+// "UART, detect baud rate", device number 12; hobby servos on channels 0 and 1, red error LED as output 12
+maestro: Parts.PololuMaestro @ sysbus
+    uart: usart1
+    channels: 12
+
+servo0: Parts.Servo @ sysbus
+
+servo1: Parts.Servo @ sysbus
+
+maestro:
+    0 -> servo0@0
+    1 -> servo1@0

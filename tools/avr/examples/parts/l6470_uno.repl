@@ -1,0 +1,14 @@
+// L6470 board (e.g. a SparkFun AutoDriver-style board) on an Uno: CS <- D10 (PB2, SPI slave address 10), SDI <- D11,
+// SDO -> D12, CK <- D13, STBY\RST <- D8 (PB0), BUSY -> D4, FLAG -> D2 (open drain, INPUT_PULLUP); SW not wired (open);
+// VS 12 V. A 200-step motor.
+drv: Parts.L6470 @ spi 10
+    devices: 1
+    supply: 12
+    stepsPerRev: 200
+
+portb:
+    0 -> drv@0
+
+drv:
+    Busy -> portd@4
+    Flag -> portd@2

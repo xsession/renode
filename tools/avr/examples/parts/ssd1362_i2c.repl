@@ -1,0 +1,5 @@
+// SSD1362 256x64 grey OLED on I2C at 0x3C, RES# D8 (PB0)
+lcd: Parts.SSD1362 @ twi 0x3C
+
+portb:
+    0 -> lcd@4

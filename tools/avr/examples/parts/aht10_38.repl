@@ -1,0 +1,2 @@
+// AHT10 humidity and temperature module at 0x38 (ADR to GND) on SDA/SCL (A4/A5)
+aht10: Sensors.AHT10 @ twi 0x38

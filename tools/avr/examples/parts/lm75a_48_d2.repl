@@ -1,0 +1,5 @@
+// LM75A temperature sensor at 0x48 (A2..A0 to GND) on SDA/SCL (A4/A5); OS -> D2 (PD2), active low by default
+lm75: Sensors.LM75A @ twi 0x48
+
+lm75:
+    Interrupt -> portd@2

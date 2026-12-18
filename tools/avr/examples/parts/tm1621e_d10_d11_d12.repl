@@ -1,0 +1,8 @@
+// TM1621E (SOP16) LCD driver: CS on D10 (PB2), WR on D11 (PB3), DATA on D12 (PB4); write only (no RD pin)
+lcd: Parts.TM1621 @ portb 2
+    variant: "TM1621E"
+
+portb:
+    10 -> lcd@0
+    11 -> lcd@1
+    12 -> lcd@2

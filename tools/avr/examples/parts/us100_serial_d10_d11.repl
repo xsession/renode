@@ -1,0 +1,15 @@
+// US-100 with the jumper on (serial mode, 9600 8N1) on SoftwareSerial: module Trig/TX -> MCU RX D10 (PB2),
+// MCU TX D11 (PB3) -> module Echo/RX
+// (the PinUART listens to the bus view 8+bit of the TX pin: high while the pin is still an input)
+sonaruart: Parts.PinUART @ portb 3
+    baud: 9600
+
+portb:
+    11 -> sonaruart@0
+
+sonaruart:
+    TX -> portb@2
+
+sonar: Parts.US100 @ sysbus
+    uart: sonaruart
+    mode: "serial"

@@ -1,0 +1,6 @@
+// UC1609 192x64 LCD on the Uno's hardware SPI: CS D10 (PB2), D/C D9 (PB1), RES# D8 (PB0)
+lcd: Parts.UC1609 @ spi 10
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

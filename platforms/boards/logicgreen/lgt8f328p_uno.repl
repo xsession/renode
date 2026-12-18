@@ -1,0 +1,9 @@
+// A LGT8F328P board (Nano/Uno style: the lgt8fx core's pin map is the ATmega328P's "standard" one for D0-D13, A0-A5),
+// LED_BUILTIN (D13) on PB5, Serial on USART0, 16 MHz.
+
+using "platforms/cpus/logicgreen/lgt8f328p.repl"
+
+led: Miscellaneous.LED @ portb 5
+
+portb:
+    5 -> led@0

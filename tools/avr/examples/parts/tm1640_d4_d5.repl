@@ -1,0 +1,6 @@
+// TM1640 16-digit (or 8 x 16 matrix) module: DIN on D4 (PD4), SCLK on D5 (PD5); write-only, no acknowledge
+tm: Parts.TM1640 @ portd 4
+
+portd:
+    13 -> tm@0
+    12 -> tm@1

@@ -1,0 +1,20 @@
+// Cytron MD10C on an Uno: PWM <- D9 (PB1), DIR <- D10 (PB2); power 12 V.
+// Motor: 12 V, 300 rpm without load, time constant 0.1 s; winding 1 ohm, 1 mH.
+motor: Parts.HBridgeMotor @ sysbus
+    supply: 12
+    drop: 0
+    ratedVoltage: 12
+    noLoadRpm: 300
+    timeConstant: 0.1
+    coastOnLow: true
+
+drv: Parts.BrushedDcDriver @ sysbus
+    chip: "MD10C"
+    motor: motor
+    supply: 12
+    motorResistance: 1.0
+    motorInductance: 0.001
+
+portb:
+    1 -> drv@1
+    2 -> drv@0

@@ -1,0 +1,23 @@
+// TCA9555 at 0x20 (A2..A0 low): LED (anode to 5 V, lit while low) on P0.0, push button to GND on P1.2, INT (open
+// drain, board pull-up) -> D2 (PD2); TCA9554A (8-bit) at 0x38; XL9535 (no pull-ups) at 0x21
+exp: Parts.PCA9555 @ twi 0x20
+    chip: "TCA9555"
+
+expled: Miscellaneous.LED @ exp 0
+    invert: true
+
+expbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+exp:
+    0 -> expled@0
+    16 -> portd@2
+
+expbutton:
+    Output -> exp@10
+
+exp8: Parts.PCA9555 @ twi 0x38
+    chip: "TCA9554A"
+
+xl: Parts.PCA9555 @ twi 0x21
+    chip: "XL9535"

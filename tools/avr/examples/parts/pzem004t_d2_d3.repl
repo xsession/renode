@@ -1,0 +1,12 @@
+// PZEM-004T v3.0 on SoftwareSerial: module TX -> MCU RX D2 (PD2), MCU TX D3 (PD3) -> module RX (9600 8N1)
+pzemuart: Parts.PinUART @ portd 3
+    baud: 9600
+
+portd:
+    11 -> pzemuart@0
+
+pzemuart:
+    TX -> portd@2
+
+pzem: Parts.PZEM004T @ sysbus
+    uart: pzemuart

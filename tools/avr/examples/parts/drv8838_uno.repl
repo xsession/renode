@@ -1,0 +1,23 @@
+// Pololu DRV8838 carrier on an Uno: PH <- D7 (PD7), EN <- D9 (PB1), SLEEP <- D8 (PB0; the carrier pulls it up).
+// Motor: 6 V, 200 rpm without load, time constant 0.1 s; its winding 5 ohm, 1 mH (the driver's current model); VM 6 V.
+motor: Parts.HBridgeMotor @ sysbus
+    supply: 6
+    drop: 0
+    ratedVoltage: 6
+    noLoadRpm: 200
+    timeConstant: 0.1
+    coastOnLow: true
+
+drv: Parts.BrushedDcDriver @ sysbus
+    chip: "DRV8838"
+    motor: motor
+    supply: 6
+    motorResistance: 5.0
+    motorInductance: 0.001
+
+portd:
+    7 -> drv@0
+
+portb:
+    1 -> drv@1
+    0 -> drv@2

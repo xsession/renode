@@ -1,0 +1,87 @@
+// WinnerMicro W600 (W600-A800, modules TW-02/TB-01, board Wemos W600-PICO): Cortex-M3 at 80 MHz,
+// 1 MB QSPI flash mapped at 0x08000000, 288 KB SRAM (160 KB at 0x20000000 + 128 KB "MAC RAM" at 0x20028000), 256 KB boot
+// ROM at 0. Sources: W601 register manual (WinnerMicro; W600 is the same die in a smaller package: memory map table 5,
+// clocks ch. 5, GPIO ch. 9, UART ch. 16, timers ch. 18) and the SDK headers wm_regs.h, wm_irq.h, wm_cpu.h, wm_io.h
+// (winnermicro/rtpkg-wm_libraries), RT-Thread bsp/w60x link.lds (application at 0x08010100).
+// Clocks: the reset values (CPU 160/2 = 80 MHz, APB 160/4 = 40 MHz); changing SYS_CLK_DIV does not retime the models.
+// Not modelled (tags): Wi-Fi (MAC/PHY 0x40000800-0x40001FFF), SDIO, HSPI, DMA, PMU (timers/RTC/sleep), flash controller,
+// RSA, GPSEC crypto, I2C, ADC, SPI master, watchdog, LCD, PWM, I2S, UART2/7816. The ROM's secure boot chain is replaced by
+// a stub that starts the image at 0x08010100.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m3"
+    nvic: nvic
+    PerformanceInMips: 80
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 80000000
+    -> cpu@0
+
+// Boot ROM stand-in: VTOR, SP and PC from the application image at 0x08010100 (assembled from a small rom.S)
+rom: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+    init:
+        WriteDoubleWord 0x0 0x20028000
+        WriteDoubleWord 0x4 0x00000041
+        WriteDoubleWord 0x40 0x49044803
+        WriteDoubleWord 0x44 0x68016008
+        WriteDoubleWord 0x48 0x8808F381
+        WriteDoubleWord 0x4C 0x47086841
+        WriteDoubleWord 0x50 0x08010100
+        WriteDoubleWord 0x54 0xE000ED08
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x100000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x48000
+
+uart0: UART.W600_UART @ sysbus 0x40010800
+    IRQ -> nvic@23
+
+uart1: UART.W600_UART @ sysbus 0x40010A00
+    IRQ -> nvic@24
+
+gpioPortA: GPIOPort.W600_GPIO @ sysbus 0x40010C00
+    numberOfPins: 16
+    dataReset: 0x180B
+    dataEnableReset: 0xFFFF
+    IRQ -> nvic@25
+
+gpioPortB: GPIOPort.W600_GPIO @ sysbus 0x40011200
+    numberOfPins: 32
+    dataReset: 0x7304
+    dataEnableReset: 0x7FFFFFFF
+    IRQ -> nvic@40
+
+timer: Timers.W600_Timer @ sysbus 0x40010E00
+    0 -> nvic@26
+    1 -> nvic@27
+    2 -> nvic@28
+    3 -> nvic@29
+    4 -> nvic@30
+    5 -> nvic@31
+
+// Clock and reset unit: storage; SYS_CLK_DIV (0x10) reset 0x00020212 = ADC divider 0x20, bus2 factor 2, WLAN /1, CPU /2
+clockReset: Memory.ArrayMemory @ sysbus 0x40000700
+    size: 0x100
+    init:
+        WriteDoubleWord 0x10 0x00020212
+
+sysbus:
+    init:
+        Tag <0x40000000, 0x400005FF> "SDIO/HSPI/DMA"
+        Tag <0x40000600, 0x400006FF> "PMU"
+        Tag <0x40000800, 0x40001FFF> "WIFI"
+        Tag <0x40002000, 0x400021FF> "FLASH_CTRL"
+        Tag <0x40002200, 0x400028FF> "RSA"
+        Tag <0x40003200, 0x400033FF> "GPSEC"
+        Tag <0x40010000, 0x400101FF> "I2C"
+        Tag <0x40010200, 0x400103FF> "ADC"
+        Tag <0x40010400, 0x400107FF> "SPI_MASTER"
+        Tag <0x40011000, 0x400111FF> "WDOG"
+        Tag <0x40011600, 0x400117FF> "LCD"
+        Tag <0x40011800, 0x400119FF> "PWM"
+        Tag <0x40011A00, 0x40011BFF> "I2S"
+        Tag <0x40011C00, 0x40011DFF> "UART2_7816"

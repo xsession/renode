@@ -1,0 +1,6 @@
+// ST7305 reflective LCD (168x384 module) on the Uno's hardware SPI: CS D10 (PB2), D/C D9 (PB1), RES# D8 (PB0)
+lcd: Parts.ST7305 @ spi 10
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

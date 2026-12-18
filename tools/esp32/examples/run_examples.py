@@ -9,7 +9,8 @@ Each run loads the behavioural boot ROM (tools/esp32/bootrom/esp32_bootrom.elf) 
 image into the flash chip, then boots like the chip: ROM, 2nd-stage bootloader, application on both cores.
 Spec lines (default examples.txt): "sketch | seconds | checks | fqbn | defines" (# comments; build_examples.sh uses
 the last two). The sketch is its path under the LilyGO examples directory (e.g. GPS/TinyGPS_Example), under
-tools/esp32/examples/sketches, lib:LIBRARY/EXAMPLE (an installed library's example) or an absolute path;
+tools/esp32/examples/sketches, lib:LIBRARY/EXAMPLE (an installed library's example) or an absolute path; a suffix
+@VARIANT names a separate build of the same sketch (e.g. sketches/qspi_panel@sh8601 with its own defines);
 image:<path> runs a prebuilt flash image instead. Checks:
   uart:TEXT        UART0 output contains TEXT ('~' for a space, '\\n' newline, '\\t' tab)
   nouart:TEXT      UART0 output does not contain TEXT
@@ -45,7 +46,7 @@ PANIC = ("Guru Meditation", "assert failed", "abort() was called", "Task watchdo
 
 
 def name_of(example):
-    return example.replace("/", "_").replace(":", "_")
+    return example.replace("/", "_").replace(":", "_").replace("@", "_")
 
 
 def find_elf(example):

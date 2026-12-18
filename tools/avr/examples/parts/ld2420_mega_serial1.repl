@@ -1,0 +1,5 @@
+// HLK-LD2420 radar (firmware v1.5.3+, 115200) on the Mega's Serial1 (TX1 D18 -> radar RX, RX1 D19 <- radar OT1/TX);
+// OT2 (presence) -> D22 (PA0)
+radar: Parts.LD2420 @ sysbus
+    uart: usart1
+    Out -> porta@0

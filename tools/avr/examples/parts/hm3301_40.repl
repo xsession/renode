@@ -1,0 +1,2 @@
+// Grove HM3301 laser dust sensor at 0x40 on SDA/SCL (A4/A5)
+dust: Sensors.HM3301 @ twi 0x40

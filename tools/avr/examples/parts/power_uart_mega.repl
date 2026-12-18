@@ -1,0 +1,10 @@
+// Mega: BL0942 on Serial1 (USART1, 4800 8N1), CSE7766 on Serial2 (USART2, 4800 8E1) and a second CSE7766 on Serial3
+// (USART3), which the sketch opens without parity
+bl: Parts.BL0942 @ sysbus
+    uart: usart1
+
+cse: Parts.CSE7766 @ sysbus
+    uart: usart2
+
+cse8n1: Parts.CSE7766 @ sysbus
+    uart: usart3

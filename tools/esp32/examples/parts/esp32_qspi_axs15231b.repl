@@ -1,0 +1,14 @@
+// A bare ESP32 driving a AXS15231B QSPI panel on SPI3 (VSPI): SCK 18, D0-D3 23/19/22/21, CS GPIO5 (input 0), RST GPIO4 (input 1)
+using "platforms/cpus/espressif/esp32.repl"
+
+lcd: Parts.AXS15231B @ spi3
+    width: 320
+    height: 480
+
+gpio:
+    5 -> lcd@0
+    4 -> lcd@1
+
+// the touch side: I2C0 at 0x3B (SDA 32, SCL 33 in the test sketch), INT to GPIO35
+touch: Parts.AXS15231BTouch @ i2c0 0x3B
+    Interrupt -> gpio@35

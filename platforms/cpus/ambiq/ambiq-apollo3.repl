@@ -1,0 +1,153 @@
+// Ambiq Apollo3 Blue (AMA3B1KK-KBR, SparkFun Artemis module): Cortex-M4F 48 MHz (96 MHz burst), 1 MB flash, 384 KB SRAM.
+// Sources: apollo3.h and apollo3.svd (AmbiqSuite SDK, base addresses, IRQ numbers, register maps and reset values),
+// am_hal_flash.c (boot ROM entry points), am_hal_pwrctrl.c, am_hal_stimer.c, am_hal_ctimer.c, am_hal_gpio.c, am_util_id.c.
+// Flash at 0 holds the vector table; Ambiq's secure boot loader occupies 0x0-0xBFFF on parts that ship with it and
+// SparkFun's SVL boot loader links programs at 0x10000: start such a program with "cpu VectorTableOffset 0xC000"
+// (or 0x10000). Not modelled (tags): IOM0-5 (I2C/SPI masters), IOS, MSPI, PDM, ADC, SCARD, BLE (BLEIF), RTC, WDT,
+// VCOMP, APBDMA (fast GPIO), CLKGEN/MCUCTRL/CACHECTRL as plain storage, flash programming (boot ROM calls stop the run).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+    PerformanceInMips: 48
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 48000000
+    -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x100000
+
+sram: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x60000
+
+// Boot ROM stand-in (assembled from a small rom.S): the g_am_hal_flash entry points of AmbiqSuite (am_hal_flash.c).
+// delay_cycles, util_read_word/write_word and nb_operation_complete work; the flash program/erase entries store LR to
+// the unmapped address 0x07FFFFFC (Renode logs it) and jump there, which stops the CPU.
+bootrom: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x1000
+    init:
+        WriteDoubleWord 0x30 0xF8C34B01
+        WriteDoubleWord 0x34 0x4718E000
+        WriteDoubleWord 0x38 0x07FFFFFC
+        WriteDoubleWord 0x4C 0xFFF0F7FF
+        WriteDoubleWord 0x50 0xFFEEF7FF
+        WriteDoubleWord 0x54 0xFFECF7FF
+        WriteDoubleWord 0x58 0xFFEAF7FF
+        WriteDoubleWord 0x5C 0xFFE8F7FF
+        WriteDoubleWord 0x60 0xFFE6F7FF
+        WriteDoubleWord 0x64 0xFFE4F7FF
+        WriteDoubleWord 0x68 0xFFE2F7FF
+        WriteDoubleWord 0x6C 0xFFE0F7FF
+        WriteDoubleWord 0x70 0xFFDEF7FF
+        WriteDoubleWord 0x74 0x47706800
+        WriteDoubleWord 0x78 0x47706001
+        WriteDoubleWord 0x7C 0x47702001
+        WriteDoubleWord 0x80 0xFFD6F7FF
+        WriteDoubleWord 0x84 0xFFD4F7FF
+        WriteDoubleWord 0x88 0xFFD2F7FF
+        WriteDoubleWord 0x8C 0xFFD0F7FF
+        WriteDoubleWord 0x90 0xFFCEF7FF
+        WriteDoubleWord 0x94 0xFFCCF7FF
+        WriteDoubleWord 0x98 0xFFCAF7FF
+        WriteDoubleWord 0x9C 0x0000E030
+        WriteDoubleWord 0xA0 0xFFC6F7FF
+        WriteDoubleWord 0xA4 0xFFC4F7FF
+        WriteDoubleWord 0xA8 0xFFC2F7FF
+        WriteDoubleWord 0x100 0xD0012800
+        WriteDoubleWord 0x104 0xD1FD3801
+        WriteDoubleWord 0x108 0xBF004770
+
+uart0: UART.PL011 @ sysbus 0x4001C000
+    frequency: 24000000
+    -> nvic@15
+
+uart1: UART.PL011 @ sysbus 0x4001D000
+    frequency: 24000000
+    -> nvic@16
+
+gpio: GPIOPort.AmbiqApollo3_GPIO @ sysbus 0x40010000
+    IRQ -> nvic@13
+
+ctimer: Timers.AmbiqApollo3_CounterTimer @ sysbus 0x40008000
+    CtimerIRQ -> nvic@14
+    0 -> nvic@23
+    1 -> nvic@24
+    2 -> nvic@25
+    3 -> nvic@26
+    4 -> nvic@27
+    5 -> nvic@28
+    6 -> nvic@29
+    7 -> nvic@30
+    8 -> nvic@22
+
+pwrctrl: Miscellaneous.AmbiqApollo3_PowerController @ sysbus 0x40021000
+
+clkgen: Memory.ArrayMemory @ sysbus 0x40004000
+    size: 0x200
+    init:
+        WriteDoubleWord 0x18 0x00000001  // CCTRL
+        WriteDoubleWord 0x20 0x0025B800  // HFADJ
+
+mcuctrl: Memory.ArrayMemory @ sysbus 0x40020000
+    size: 0x400
+    init:
+        WriteDoubleWord 0x000 0x06000000  // CHIPPN: PARTNUM Apollo3 Blue 0x06xxxxxx (size fields left 0)
+        WriteDoubleWord 0x00C 0x00000021  // CHIPREV: B0
+        WriteDoubleWord 0x010 0x414D4251  // VENDORID 'AMBQ'
+        WriteDoubleWord 0x018 0x00000001  // FEATUREENABLE
+        WriteDoubleWord 0x10C 0x00000001  // ADCCAL
+        WriteDoubleWord 0x118 0x00000200  // ADCTRIM
+        WriteDoubleWord 0x120 0x00000358  // XTALCTRL
+        WriteDoubleWord 0x124 0x00000100  // XTALGENCTRL
+        WriteDoubleWord 0x1A0 0x00000007  // BOOTLOADER
+        WriteDoubleWord 0x1A4 0x00000007  // SHADOWVALID
+        WriteDoubleWord 0x220 0x00000001  // PMUENABLE
+        WriteDoubleWord 0x280 0x00000203  // APBDMACTRL
+
+cachectrl: Memory.ArrayMemory @ sysbus 0x40018000
+    size: 0x100
+    init:
+        WriteDoubleWord 0x00 0x00100C50  // CACHECFG
+        WriteDoubleWord 0x04 0x00000873  // FLASHCFG
+
+// JEDEC/CoreSight ID registers read by am_hal_mcuctrl_info_get: part number 0xEC0, JEP-106 0x9B, CID 0xB105100D
+jedec: Memory.ArrayMemory @ sysbus 0xF0000F00
+    size: 0x100
+    init:
+        WriteDoubleWord 0xE0 0x000000C0  // PID0 PNL8
+        WriteDoubleWord 0xE4 0x000000BE  // PID1 JEPIDL 0xB, PNH4 0xE
+        WriteDoubleWord 0xE8 0x00000009  // PID2 JEPIDH 0x9
+        WriteDoubleWord 0xF0 0x0000000D  // CID0
+        WriteDoubleWord 0xF4 0x00000010  // CID1
+        WriteDoubleWord 0xF8 0x00000005  // CID2
+        WriteDoubleWord 0xFC 0x000000B1  // CID3
+
+// ITM: the stimulus ports read 1 (FIFO ready) and everything else 0 (TCR.BUSY clear), so ITM/SWO printf of the
+// AmbiqSuite examples runs; the characters are dropped.
+itm: Python.PythonPeripheral @ sysbus 0xE0000000
+    size: 0x1000
+    script: "request.Value = 1 if (request.IsRead and request.Offset < 0x80) else 0"
+
+sysbus:
+    init:
+        Tag <0x40000000, 0x40000FFF> "RSTGEN"
+        Tag <0x40004200, 0x400042FF> "RTC"
+        Tag <0x4000C000, 0x4000CFFF> "VCOMP"
+        Tag <0x40011000, 0x40011FFF> "APBDMA"
+        Tag <0x40024000, 0x40024FFF> "WDT"
+        Tag <0x40030000, 0x40030FFF> "SECURITY"
+        Tag <0x40080000, 0x40080FFF> "SCARD"
+        Tag <0x50000000, 0x50000FFF> "IOSLAVE"
+        Tag <0x50004000, 0x50009FFF> "IOM0-5"
+        Tag <0x5000C000, 0x5000CFFF> "BLEIF"
+        Tag <0x50010000, 0x50010FFF> "ADC"
+        Tag <0x50011000, 0x50011FFF> "PDM"
+        Tag <0x50014000, 0x50014FFF> "MSPI"
+        // ITM stimulus ports read 1 (FIFO ready), TCR.BUSY reads 0: ITM printf output is dropped
+        // write-flush reads: SYNC_READ of am_hal_sysctrl.h (0x5FFF0000) and the older address SDK 2.4.2 binaries read
+        Tag <0x5FFF0000, 0x5FFF0003> "SYNC_READ"
+        Tag <0x4FFFF000, 0x4FFFF003> "SYNC_READ_OLD"
+        Tag <0xE0000000, 0xE0000FFF> "ITM" 0x1
+        Tag <0xE0040000, 0xE0040FFF> "TPIU"

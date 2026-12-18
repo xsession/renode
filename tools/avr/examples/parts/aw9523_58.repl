@@ -1,0 +1,20 @@
+// AW9523B at 0x58 (AD1 AD0 low, the Adafruit breakout's default): LED from VDD into P0_0 (pin 0, LED mode current sink,
+// lit while the pin sinks), LED into P1_4 (pin 12), push button to GND on P1_1 (pin 9), INTN -> D2 (PD2)
+aw: Parts.AW9523 @ twi 0x58
+
+awled0: Miscellaneous.LED @ aw 0
+    invert: true
+
+awled12: Miscellaneous.LED @ aw 12
+    invert: true
+
+awbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+aw:
+    0 -> awled0@0
+    12 -> awled12@0
+    16 -> portd@2
+
+awbutton:
+    Output -> aw@9

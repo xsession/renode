@@ -1,0 +1,16 @@
+// TPA3116D2 stereo board on an Uno: D8 (PB0, the tone() pin) -> volume pot (5 %) -> input capacitor -> left input;
+// SDZ <- D7 (PD7), FAULTZ -> D2 (PD2, INPUT_PULLUP); gain 20 dB (GAIN/SLV divider), PVCC 12 V. The tests add a speaker
+// on amp.Level (embeddyn's Sound.AudioCapture) with the monitor command speakeradd.
+amp: Parts.TPA3116D2 @ sysbus
+    pvcc: 12
+    gainDb: 20
+    volume: 0.05
+
+portb:
+    0 -> amp@0
+
+portd:
+    7 -> amp@2
+
+amp:
+    Fault -> portd@2

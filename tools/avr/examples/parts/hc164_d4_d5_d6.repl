@@ -1,0 +1,15 @@
+// 74HC164: A <- D4 (PD4), B tied to VCC (unconnected), CLK <- D5 (PD5), CLR <- D6 (PD6); LEDs on QA and QH
+sr: Parts.ShiftRegister164 @ sysbus
+
+srleda: Miscellaneous.LED @ sysbus
+
+srledh: Miscellaneous.LED @ sysbus
+
+portd:
+    4 -> sr@0
+    5 -> sr@2
+    6 -> sr@3
+
+sr:
+    0 -> srleda@0
+    7 -> srledh@0

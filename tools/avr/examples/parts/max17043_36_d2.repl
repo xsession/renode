@@ -1,0 +1,5 @@
+// MAX17043 fuel gauge at 0x36 on SDA/SCL (A4/A5); ALRT -> D2 (PD2), active low
+gauge: Sensors.MAX17043 @ twi 0x36
+
+gauge:
+    Interrupt -> portd@2

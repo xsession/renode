@@ -1,0 +1,19 @@
+// SX1509 at 0x3E (SparkFun breakout default): LED on pin 0 (to GND, lit while high), LED-driver LED from VCC into pin 15
+// (lit while the pin sinks), push button to GND on pin 7, NINT -> D2 (PD2)
+sx: Parts.SX1509 @ twi 0x3E
+
+sxled0: Miscellaneous.LED @ sx 0
+
+sxled15: Miscellaneous.LED @ sx 15
+    invert: true
+
+sxbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+sx:
+    0 -> sxled0@0
+    15 -> sxled15@0
+    16 -> portd@2
+
+sxbutton:
+    Output -> sx@7

@@ -1,0 +1,8 @@
+// SSD1677 800x480 e-paper module on the Uno's hardware SPI: CS D10 (PB2), D/C D9 (PB1), RES# D8 (PB0),
+// BUSY D2 (PD2)
+epd: Parts.SSD1677 @ spi 10
+    -> portd@2
+
+portb:
+    1 -> epd@0
+    0 -> epd@1

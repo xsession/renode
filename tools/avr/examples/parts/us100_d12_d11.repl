@@ -1,0 +1,8 @@
+// US-100 with the jumper off (trigger/echo mode): Trig on D12 (PB4), Echo on D11 (PB3), as NewPing's examples wire a sensor
+sonar: Parts.US100 @ portb 4
+
+portb:
+    4 -> sonar@0
+
+sonar:
+    Echo -> portb@3

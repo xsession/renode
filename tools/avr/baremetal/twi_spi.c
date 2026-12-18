@@ -1,7 +1,8 @@
 /* TWI and SPI registers: a TWI START gives status 0x08, SLA+W to an address nobody answers 0x20 (NACK), STOP; an SPI
  * master transfer (no slave) completes with SPIF; Timer0 fast PWM runs on OC0A. Checks the register maps, the
- * older ATmega16/32 one in particular.
+ * older ATmega16/32 one in particular (the ATmega8, without OCR0A and with SS on PB2, has twi_spi8.c).
  * families: classic old
+ * not-parts: atmega8
  * run: 0.005
  * expect: twi_start = 0x08
  * expect: twi_nack = 0x20

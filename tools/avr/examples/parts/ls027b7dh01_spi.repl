@@ -1,0 +1,10 @@
+// Sharp LS027B7DH01 400x240 memory LCD on the Uno's hardware SPI (SCK D13, MOSI D11). SCS is high active, so the
+// panel is an always-selected slave (-1) that listens while its SCS input is high: SCS D10 (PB2), DISP D8 (PB0,
+// U8g2's "reset" pin ends high). EXTCOMIN not connected.
+lcd: Parts.SharpMemoryLcd @ spi -1
+    width: 400
+    height: 240
+
+portb:
+    2 -> lcd@0
+    0 -> lcd@1

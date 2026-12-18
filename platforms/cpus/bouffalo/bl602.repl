@@ -1,0 +1,70 @@
+// UNFINISHED: needs the models BL602_UART and BL602_GLB built into Renode (batch 3 chips-hard); peripheral interrupts need core work (SiFive CLIC, see the report); then `embeddyn mechatronics target check cpus/bouffalo/bl602 --finish`.
+// Bouffalo Lab BL602 (BL602C/BL604; boards PineCone, Pinenut-12S, DT-BL10, Ai-Thinker Ai-WB2): one SiFive E24-class
+// RV32IMAFC core at up to 192 MHz, 276 KB SRAM (ITCM/DTCM/OCRAM + Wi-Fi RAM at 0x42008000, aliased at 0x22008000),
+// external QSPI flash executed in place at 0x23000000 (2 MB on most modules; 4 MB mapped here), 128 KB mask ROM at 0x21000000.
+// Sources: bl_iot_sdk (pine64 fork, components/bl602): bl602.h (memory map, interrupt IDs), uart_reg.h, glb_reg.h,
+// clic.h, evb/ld/flash.ld, evb/src/boot/gcc/start.S, freertos_riscv_ram/config/FreeRTOSConfig.h (mtime at 10 MHz);
+// SiFive E24 Core Complex Manual (CLIC: mtvec modes 2 = CLIC direct, 3 = CLIC vectored; CLINT-compatible msip/mtimecmp/
+// mtime at 0x02000000; per-hart clicIntIP/IE/Cfg at 0x02800000 + 0x000/0x400/0x800, cliccfg +0xC00).
+// What works: the core, memories, mtime/mtimecmp machine timer interrupt (cause 7) and software interrupt in CLINT
+// mode, UART0/1 (polled), GPIO (software GPIO function, output, input, interrupt status by polling).
+// Not available: peripheral interrupts. The BL602 SDK sets mtvec mode 2 (SiFive "CLIC direct"); the tree's RISC-V core
+// enters CLIC mode only with mode 3 and its CoreLocalInterruptController has the later draft register layout, not the
+// SiFive one (see the BL602 report: core work needed). Also missing: the mask ROM contents (the SDK calls ROM driver
+// functions through flash_rom.ld / bl602_romdriver), timers (TIMER 0x4000A500), DMA, SPI, I2C, PWM, ADC, flash
+// controller, security engine, PDS/HBN power control, Wi-Fi and BLE. GLB clock/reset registers are storage.
+
+cpu: CPU.RiscV32 @ sysbus
+    cpuType: "rv32imafc_zicsr_zifencei"
+    privilegedArchitecture: PrivilegedArchitecture.Priv1_10
+    timeProvider: clint
+    hartId: 0
+    PerformanceInMips: 192
+
+// SiFive CLIC shared region: CLINT-compatible msip (0x0), mtimecmp (0x4000), mtime (0xBFF8)
+clint: IRQControllers.CoreLevelInterruptor @ sysbus 0x02000000
+    frequency: 10000000
+    [0, 1] -> cpu@[3, 7]
+
+// Per-hart CLIC registers (clicIntIP/IE/Cfg, cliccfg): storage only, see above
+clicHart0: Memory.ArrayMemory @ sysbus 0x02800000
+    size: 0x1000
+
+rom: Memory.MappedMemory @ sysbus 0x21000000
+    size: 0x20000
+
+flash: Memory.MappedMemory @ sysbus 0x23000000
+    size: 0x400000
+
+sram: Memory.MappedMemory @ {
+        sysbus 0x42008000;
+        sysbus 0x22008000
+    }
+    size: 0x45000
+
+glb: GPIOPort.BL602_GLB @ sysbus 0x40000000
+
+uart0: UART.BL602_UART @ sysbus 0x4000A000
+
+uart1: UART.BL602_UART @ sysbus 0x4000A100
+
+sysbus:
+    init:
+        Tag <0x40001000, 0x40001FFF> "RF"
+        Tag <0x40002000, 0x40002FFF> "GPIP"
+        Tag <0x40003000, 0x40003FFF> "SEC_DBG"
+        Tag <0x40004000, 0x40004FFF> "SEC_ENG"
+        Tag <0x40005000, 0x40006FFF> "TZC"
+        Tag <0x40007000, 0x40007FFF> "EF_CTRL"
+        Tag <0x40008000, 0x40008FFF> "CCI"
+        Tag <0x40009000, 0x40009FFF> "L1C"
+        Tag <0x4000A200, 0x4000A2FF> "SPI"
+        Tag <0x4000A300, 0x4000A3FF> "I2C"
+        Tag <0x4000A400, 0x4000A4FF> "PWM"
+        Tag <0x4000A500, 0x4000A5FF> "TIMER"
+        Tag <0x4000A600, 0x4000A6FF> "IR"
+        Tag <0x4000B000, 0x4000BFFF> "SF_CTRL"
+        Tag <0x4000C000, 0x4000CFFF> "DMA"
+        Tag <0x4000D000, 0x4000DFFF> "SDU"
+        Tag <0x4000E000, 0x4000EFFF> "PDS"
+        Tag <0x4000F000, 0x4000FFFF> "HBN_AON"

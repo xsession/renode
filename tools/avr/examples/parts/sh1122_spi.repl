@@ -1,0 +1,6 @@
+// SH1122 256x64 grey OLED on the Uno's hardware SPI: CS D10 (PB2), D/C D9 (PB1), RES# D8 (PB0)
+lcd: Parts.SH1122 @ spi 10
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

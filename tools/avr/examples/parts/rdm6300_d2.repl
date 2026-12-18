@@ -1,0 +1,9 @@
+// RDM6300 on SoftwareSerial: module TX -> MCU RX D2 (PD2); the module has no RX (MCU TX D3 unconnected)
+rfiduart: Parts.PinUART @ portd 3
+    baud: 9600
+
+rfiduart:
+    TX -> portd@2
+
+rfid: Parts.RDM6300 @ sysbus
+    uart: rfiduart

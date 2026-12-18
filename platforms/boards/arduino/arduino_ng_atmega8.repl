@@ -1,0 +1,9 @@
+// Arduino NG (or older) / Arduino-compatible board with an ATmega8 at 16 MHz: the Uno pin map ("standard" variant),
+// LED_BUILTIN (D13) on PB5, Serial on the USART. Arduino AVR core board "atmegang", menu cpu=atmega8.
+
+using "platforms/cpus/microchip/atmega8.repl"
+
+led: Miscellaneous.LED @ portb 5
+
+portb:
+    5 -> led@0

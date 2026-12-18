@@ -1,0 +1,10 @@
+// HLW8012 (Sonoff POW front end: 1 mOhm shunt, 5 x 470k / 1k divider): CF -> D2 (PD2), CF1 -> D3 (PD3), SEL <- D5 (PD5)
+hlw: Parts.HLW8012 @ sysbus
+    voltage: 230
+    current: 5
+    powerFactor: 0.8
+    CF -> portd@2
+    CF1 -> portd@3
+
+portd:
+    5 -> hlw@0

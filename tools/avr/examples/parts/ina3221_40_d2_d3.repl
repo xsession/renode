@@ -1,0 +1,6 @@
+// INA3221 breakout at 0x40 (A0 to GND) on SDA/SCL (A4/A5); CRITICAL -> D2 (PD2), WARNING -> D3 (PD3), both active low
+ina3221: Sensors.INA3221 @ twi 0x40
+
+ina3221:
+    Critical -> portd@2
+    Warning -> portd@3

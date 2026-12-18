@@ -1,0 +1,6 @@
+// ST7302 reflective LCD (240x320 glass) on the Uno's hardware SPI: CS D10 (PB2), D/C D9 (PB1), RES# D8 (PB0)
+lcd: Parts.ST7302 @ spi 10
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

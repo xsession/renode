@@ -1,0 +1,10 @@
+// A bare ESP32 driving a RM690B0 QSPI panel on SPI3 (VSPI): SCK 18, D0-D3 23/19/22/21, CS GPIO5 (input 0), RST GPIO4 (input 1)
+using "platforms/cpus/espressif/esp32.repl"
+
+lcd: Parts.RM690B0 @ spi3
+    viewX: 16
+    viewWidth: 450
+
+gpio:
+    5 -> lcd@0
+    4 -> lcd@1

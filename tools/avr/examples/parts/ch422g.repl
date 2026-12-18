@@ -1,0 +1,30 @@
+// CH422G (its command addresses 0x24 system, 0x38 IO write, 0x23 OC write, 0x26 IO read): LED on IO0 (to GND),
+// LED from VCC into OC2 (lit while low), push button to GND on IO5
+ch: Parts.CH422G @ twi 0x24
+
+chio: Parts.CH422GCommand @ twi 0x38
+    chip: ch
+    command: "io"
+
+choc: Parts.CH422GCommand @ twi 0x23
+    chip: ch
+    command: "oc"
+
+chrd: Parts.CH422GCommand @ twi 0x26
+    chip: ch
+    command: "read"
+
+chled0: Miscellaneous.LED @ ch 0
+
+chledoc2: Miscellaneous.LED @ ch 10
+    invert: true
+
+chbutton: Parts.DigitalSensor @ sysbus
+    activeLow: true
+
+ch:
+    0 -> chled0@0
+    10 -> chledoc2@0
+
+chbutton:
+    Output -> ch@5

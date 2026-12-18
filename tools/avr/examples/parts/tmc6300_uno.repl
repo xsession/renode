@@ -1,0 +1,25 @@
+// TMC6300 (e.g. on a TMC6300-BOB breakout) on an Uno's six PWM pins, as the Simple FOC 6PWM examples pair them:
+// UH D3 (PD3), UL D11 (PB3), VH D5 (PD5), VL D6 (PD6), WH D9 (PB1), WL D10 (PB2); VIO/NSTDBY on D7 (PD7) for the
+// standby test (unconnected: high, VIO from the board's logic supply); DIAG -> D2 (PD2).
+// Motor: a small gimbal motor, 11 pole pairs, 5 ohm, 2 mH; VS 8 V.
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 11
+    resistance: 5.0
+    inductance: 0.002
+
+drv: Parts.TMC6300 @ sysbus
+    motor: motor
+    supply: 8
+
+portd:
+    3 -> drv@0
+    5 -> drv@2
+    6 -> drv@3
+
+portb:
+    3 -> drv@1
+    1 -> drv@4
+    2 -> drv@5
+
+drv:
+    Diag -> portd@2

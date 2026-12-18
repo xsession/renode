@@ -1,0 +1,4 @@
+// RoboClaw 2x15A at packet-serial address 0x80, 38400 baud, on Serial1 of an Arduino Mega (TX1 D18 -> S1,
+// S2 -> RX1 D19); motors with encoders up to 3000 counts per second, battery 12 V
+claw: Parts.RoboClaw @ sysbus
+    uart: usart1

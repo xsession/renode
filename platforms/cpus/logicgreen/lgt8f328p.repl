@@ -1,0 +1,82 @@
+// LogicGreen LGT8F328P (LGT8FX8P family, LQFP32): an ATmega328P-compatible MCU. 32 KB flash, 2 KB SRAM, data EEPROM
+// emulated in the top of the flash (0/1/2/4/8 KB, each KB taking 2 KB of flash), 32 MHz internal RC oscillator, 12-bit ADC,
+// 8-bit DAC (output DAO = PD4), Timer 3 (16 bits), ports E and F, two comparators, a differential amplifier and a
+// multiply/divide unit (DSU). Made from the ATmega328P chip file (`using`), which this part runs unchanged code for;
+// the registers the ATmega328P lacks are added below as plain memory.
+//
+// Sources: the LGT8FX8P databook (LogicGreen, v1.0.4/1.0.5, as summarised by the lgt8fx Arduino core's README) and the
+// register addresses of the lgt8fx core's cores/lgt8f/lgtx8p.h (dbuezas/lgt8fx on GitHub); the LQFP32 board survey on
+// wolles-elektronikkiste.de (2 KB SRAM, 32 KB flash, DAC on D4, Timer 3 outputs on PD1/PD2, 10-bit analogRead default).
+//
+// Modelled as on the ATmega328P (from the using'd file): the AVR core (cpuType atmega328p: same vectors 0-25 and
+// memory map), ports B, C, D, Timer 0/1/2, USART0, SPI, TWI, the 10-bit ADC on channels 0-7, the EEPROM registers
+// EECR/EEDR/EEAR (as a 1 KB EEPROM: the lgt8fx core's default size), the watchdog, sleep and external/pin-change interrupts.
+// The clock is the ATmega328P file's 16 MHz (the lgt8fx core's "16 MHz" clock menu; the chip's own default is the internal
+// 32 MHz: change cpu PerformanceInMips and the peripherals' frequency together).
+//
+// NOT modelled (differences a program can see):
+// - instruction timing: the LGT8 core runs most instructions in fewer cycles (LD/ST/PUSH/POP/CALL ...), so cycle-counted
+//   loops (delayMicroseconds, SoftwareSerial, V-USB built for an ATmega) run faster on the chip than here;
+// - the ADC is 10 bits here; the chip converts 12 bits (ADCSRC/ADCSRD, offset registers OFR0/OFR1, internal references
+//   1.024/2.048/4.096 V, differential amplifier DAPCR);
+// - the DAC (DACON 0xA0, DALR 0xA1), Timer 3 (0x90-0x9F, TIMSK3 0x71, TIFR3 I/O 0x18) and its vectors, the Timer 0/1
+//   dead-time and 64 MHz modes (TCCR0C, DTR0, TCCR1D, DTR1, TCKCSR), the high-drive outputs (HDR), the pin remapping
+//   (PMX0/PMX1/PMX2), the clock control PMCR (32 MHz RC / crystal switching), the DSU, comparator 1 (C1SR/C1XR/C1TR),
+//   the E2PROM controller ECCR and its 32-bit data registers, GUID, VCAL, LDOCR: all are plain memory below
+//   (reads give what was written), so firmware that sets them runs on; TCCR1D (0x83) and DTR1 (0x8C) fall inside the
+//   ATmega328P Timer 1 block and are handled (ignored) by its model;
+// - the EEPROM wears the flash on the chip (the EEPROM here is separate memory; the flash keeps the program's top KBs);
+// - ports E and F as pins: their registers are AVR ports below, but no package pins are wired.
+
+using "platforms/cpus/microchip/atmega328p.repl"
+
+// Port E (IPINE/IDDRE/IPORTE at I/O 0x0C-0x0E) and port F (PINF/DDRF/PORTF at I/O 0x12-0x14)
+porte: AVR.AVR_Port @ sysbus <0x80002C, +0x3>
+
+portf: AVR.AVR_Port @ sysbus <0x800032, +0x3>
+
+// LGT-only registers as plain memory (data-space addresses; I/O address + 0x20 for the I/O ones)
+lgtDsu: Memory.ArrayMemory @ sysbus 0x800020        // DSCR DSIR DSSD (I/O 0x00-0x02)
+    size: 0x3
+
+lgtDsu2: Memory.ArrayMemory @ sysbus 0x80002F       // C1SR DSDX DSDY (I/O 0x0F-0x11)
+    size: 0x3
+
+lgtTimer3Flags: Memory.ArrayMemory @ sysbus 0x800038    // TIFR3 SPFR C1XR (I/O 0x18-0x1A)
+    size: 0x3
+
+lgtTccr0c: Memory.ArrayMemory @ sysbus 0x800049     // TCCR0C / DSX0 (I/O 0x29)
+    size: 0x1
+
+lgtDtr0: Memory.ArrayMemory @ sysbus 0x80004F       // DTR0 (I/O 0x2F)
+    size: 0x1
+
+lgtEccr: Memory.ArrayMemory @ sysbus 0x800056       // ECCR (I/O 0x36)
+    size: 0x1
+
+lgtDsuData: Memory.ArrayMemory @ sysbus 0x800058    // DSAL DSAH E2PDH C1TR E2PD3 (I/O 0x38-0x3C)
+    size: 0x5
+
+lgtVdt: Memory.ArrayMemory @ sysbus 0x800062        // VDTCR, reserved
+    size: 0x2
+
+lgtPrr1: Memory.ArrayMemory @ sysbus 0x800065       // PRR1
+    size: 0x1
+
+lgtRckcal: Memory.ArrayMemory @ sysbus 0x800067     // RCKCAL
+    size: 0x1
+
+lgtExtra71: Memory.ArrayMemory @ sysbus 0x800071    // TIMSK3, reserved, PCMSK3, PCMSK4, IVBASE, DIDR2
+    size: 0x6
+
+lgtTimer3Dac: Memory.ArrayMemory @ sysbus 0x800090  // Timer 3, DACON, DALR, OFR0/1, ADT0, EPINE/EDDRE/EPORTE, ADT1, ADMSC, ADCSRD, IOCWK, DPS2R
+    size: 0x20
+
+lgtVcal: Memory.ArrayMemory @ sysbus 0x8000C8       // VCAL, VCAL3, VCAL1, VCAL2, LDOCR
+    size: 0x8
+
+lgtDap: Memory.ArrayMemory @ sysbus 0x8000DC        // DAPCR DAPTR DAPTC
+    size: 0x3
+
+lgtControl: Memory.ArrayMemory @ sysbus 0x8000E0    // HDR, OCPUE, PSSR, TCKCSR, PMX1, PMX0, IOCR (PMX2), PMCR, GUID0-3
+    size: 0x17

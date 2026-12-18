@@ -1,0 +1,8 @@
+// SSD1322 256x64 grey OLED, ZJY module (COM scan reversed, window from column 18h) on the Uno's hardware SPI: CS D10 (PB2), D/C D9 (PB1), RES# D8 (PB0)
+lcd: Parts.SSD1322 @ spi 10
+    segmentOffset: 128
+    bondRemapA: 0x16
+
+portb:
+    1 -> lcd@0
+    0 -> lcd@4

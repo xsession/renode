@@ -1,0 +1,13 @@
+// Two Hiwonder LX-16A bus servos (IDs 1 and 2, 115200) on Serial1 of an Arduino Mega (TX1 D18 / RX1 D19) through
+// the Hiwonder BusLinker / an auto-direction half-duplex adapter; both start at 500 (120°)
+lxbus: Parts.HalfDuplexServoBus @ sysbus
+    uart: usart1
+    baud: 115200
+
+lx1: Parts.LX16A @ sysbus
+    bus: lxbus
+    id: 1
+
+lx2: Parts.LX16A @ sysbus
+    bus: lxbus
+    id: 2

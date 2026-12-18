@@ -1,0 +1,34 @@
+// DRV8301 board (e.g. a BOOSTXL-DRV8301-style board) on an Uno: nSCS <- D8 (PB0, SPI slave address 8 * 1 + 0), SDI <- D11,
+// SDO -> D12, SCLK <- D13; INH_A D3, INL_A D11, INH_B D5, INL_B D6, INH_C D9, INL_C D10 (the Simple FOC 6PWM pins: INL_A
+// shares D11 with MOSI, so the sketches configure the DRV8301 before the PWM starts), EN_GATE D7, nFAULT -> D2,
+// nOCTW -> D4 (INPUT_PULLUP), SO1 -> A0, SO2 -> A1 (VREF 3.3 V, 10 mOhm low-side shunts in phases A and B); FETs
+// 50 mOhm. Motor: 11 pole pairs, 2 ohm, 0.1 mH; PVDD 12 V.
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 11
+    resistance: 2.0
+    inductance: 0.0001
+
+drv: Parts.DRV8301 @ spi 8
+    motor: motor
+    pvdd: 12
+    adc: adc
+    so1Channel: 0
+    so2Channel: 1
+    vref: 3.3
+    shunt: 0.01
+    rdsOn: 0.05
+
+portd:
+    3 -> drv@0
+    5 -> drv@2
+    6 -> drv@3
+    7 -> drv@6
+
+portb:
+    3 -> drv@1
+    1 -> drv@4
+    2 -> drv@5
+
+drv:
+    Fault -> portd@2
+    OverCurrentWarning -> portd@4

@@ -1,0 +1,27 @@
+// SCT-013-000 (33 Ohm burden, bias 2.5 V) -> A0, SCT-013-030 (1 V at 30 A) -> A1, TEMT6000 breakout -> A2,
+// 10k NTC module (KY-013, NTC on the VCC side) -> A3, A3144 Hall switch (KY-003, the tree's Parts.HallSwitch) -> D3
+ct: Parts.SCT013 @ sysbus
+    adc: adc
+    channel: 0
+    variant: "000"
+    burden: 33
+    current: 10
+
+ct30: Parts.SCT013 @ sysbus
+    adc: adc
+    channel: 1
+    variant: "030"
+    current: 15
+
+light: Parts.TEMT6000 @ sysbus
+    adc: adc
+    channel: 2
+    illuminance: 100
+
+ntc: Parts.NtcThermistorModule @ sysbus
+    adc: adc
+    channel: 3
+    temperature: 25
+
+hall: Parts.HallSwitch @ sysbus
+    Output -> portd@3

@@ -65,12 +65,29 @@ def pic16x(chip, define, port, pin):
     return case
 
 
+def pic16b(chip, define, int_port, int_pin, pwm, pwm_hz, middle, ioc):
+    """t_pic16b.c (PIC16F628A / PIC16F1459): the steps of pic() (an ADC input only on the 1459), interrupt-on-change on RB4 and
+    the PWM (CCP1 / PWM1: PR2 99, prescale 1, 25 %); the timers are checked against each other as in pic16x()."""
+    steps = (['sysbus.adc SetVoltage 4 1.25'] if chip == 'pic16f1459' else []) + [
+        f'sysbus.{int_port} OnGPIO {int_pin} false', 'sysbus.portb OnGPIO 4 true', run(1.0), f'sysbus.{int_port} OnGPIO {int_pin} true', run(0.3),
+        f'sysbus.{int_port} OnGPIO {int_pin} false', *typed('ABCDE'), run(0.3), f'sysbus.{int_port} OnGPIO {int_pin} true', run(0.3),
+        'sysbus.portb OnGPIO 4 false', run(0.05), 'sysbus.portb OnGPIO 4 true', run(0.3), f'sysbus.{pwm} DutyCycle', f'sysbus.{pwm} Frequency']
+    wants = ['START', r'T0=(\d+)', r'T1=(\d+)', r'T2=(\d+)', *middle, 'PWM', 'READY', 'RX=5', 'LAST=69', 'EXT=1', 'SLEEP', 'WOKE=1',
+             'IOCREADY', ioc, 'END']
+    return dict(tool='XC8', chip=f'microchip/{chip}', source='t_pic16b.c', uart='uart', define=define, steps=steps, wants=wants,
+                numbers=[(0.25, 1e-3), (pwm_hz, 1.0)], timers=True)
+
+
 EE = 'ee: Miscellaneous.AT24Cxx @ i2c 0x50 {{ sizeKbits: {} }}\nflashchip: Miscellaneous.W25Qxx @ spi {}\n'
 COMMON = [r'EE=220', 'READY', 'RX=5', 'LAST=69', 'SLEEP', 'WOKE=1']
 CASES = {
     'pic16f877a': pic('pic16f877a', '16F877A', ['START', 'T0=33\\d\\d', 'T1=13', 'T2=42\\d\\d', 'ADC=256', *COMMON, 'END']),
     'pic16f887': pic16x('pic16f887', '16F887', 'portb', 0),
     'pic16f690': pic16x('pic16f690', '16F690', 'porta', 2),
+    # EE: sum of i*7+3 for i < 8 = 220, EE127 erased; IOC: RBIF on both edges (RB4 high -> low -> high) = 2
+    'pic16f628a': pic16b('pic16f628a', '16F628A', 'portb', 0, 'ccp1', 10000.0, ['EE=220', 'EE127=255'], 'IOC=2'),
+    # ADC: 1.25 V of 5 V = 256; an erased flash row reads 0x3FFF; FLASH = 3 * (0 + ... + 31) = 1488; IOCBP4: rising edges only = 1
+    'pic16f1459': pic16b('pic16f1459', '16F1459', 'portc', 1, 'pwm1', 40000.0, ['ADC=256', 'ERASED=16383', 'FLASH=1488'], 'IOC=1'),
     'pic12f1822': pic('pic12f1822', '12F1822', ['START', 'ADC=256', *COMMON, 'RST', 'START'], 'porta', 2),
     'pic18f4520': pic('pic18f4520', '18F4520', ['START', 'ADC=256', *COMMON, 'RST', 'START']),
     'pic18f4550': pic18('pic18f4550', '18F4550', 10000.0),
@@ -110,6 +127,8 @@ def build(case, work):
     if case['tool'] == 'XC8':
         out = os.path.join(work, 'pic.elf')
         family = {'16': 'PIC16Fxxx_DFP', '12': 'PIC12-16F1xxx_DFP', '18': 'PIC18Fxxxx_DFP'}[case['define'][:2]]
+        if re.match(r'1[26]F1\d{3}', case['define']):
+            family = 'PIC12-16F1xxx_DFP'
         if re.match(r'18F\d+K', case['define']):
             family = 'PIC18F-K_DFP'
         packs = sorted(glob.glob(os.path.join(os.environ.get('XC8_PACKS', ''), family, '*', 'xc8')))

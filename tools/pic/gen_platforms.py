@@ -76,6 +76,47 @@ PIC18F45K22 = dict(PIC18X, sheet="DS40001412", oscillator="fixed", frequency=160
                                           "uart: PIC.PIC_USART @ sysbus\n    dataspace: dataspace\n    number: 1\n")).rstrip() + "\n\n" + _k22_extra())
 
 
+# PIC16F628A (DS40044): 18 pins. RA4 = T0CKI, open drain; RA5 = MCLR, input only; RB0 = INT; RB4-RB7 interrupt on change;
+# RB1 = RX, RB2 = TX; RB3 = CCP1; RB6 = T1CKI (T1OSO), RB7 = T1OSI. No A/D converter, no MSSP, no self-write of the
+# program memory (EECON1 has no EEPGD: it serves the 128-byte data EEPROM only). CONFIG: WDTE = bit 2.
+PIC16F628A = dict(sheet="DS40044", core="midrange", watchdog="option-bit2", oscillator="fixed", frequency=4000000,
+    ports={"A": dict(inputOnly=0x20, openDrain=0x10),
+           "B": dict(interrupts="0:INT", changeMask=0xF0)},
+    timer0="A4", timer1=dict(pin="B6"), timer2={}, ccp={1: "B3"}, uart=1, nvm=dict(row=1),
+    missing="the comparators (CMCON keeps what is written; C1OUT/C2OUT read 0) and the voltage reference VRCON, "
+            "the clock selection (the core runs at `frequency`: 4 MHz = INTOSC or a 4 MHz crystal; PCON.OSCF = 0, the 48 kHz "
+            "mode, is not followed), synchronous USART, the Timer 1 oscillator as a crystal (T1OSCEN: RB6 counts)",
+    post=lambda t: t.replace("16 pins.", "16 I/O pins (18-pin package)."))
+
+# PIC16F1459 (DS40001639): 20 pins. RA0 = D+, RA1 = D- (input only when the USB module is off: digital inputs),
+# RA3 = MCLR (input only), RA4 = AN3/T1G, RA5 = T1CKI; RB4 = AN10/SDI/SDA, RB5 = AN11/RX, RB6 = SCK/SCL, RB7 = TX;
+# RC0-RC3 = AN4-AN7, RC1 = INT, RC5 = T0CKI/PWM1, RC6 = AN8/PWM2, RC7 = AN9/SDO. Interrupt on change: ports A and B.
+# ADC channels 29 temperature, 30 DAC, 31 FVR (as the PIC12F1822). No data EEPROM, PWM1/PWM2 instead of CCPs, 32-word rows.
+PIC16F1459 = dict(F1822, sheet="DS40001639", oscillator="fixed", frequency=16000000,
+    ports={"A": dict(width=6, inputOnly=0x0B, analog="4:3", changeMask=0x3B),
+           "B": dict(analog="4:10 5:11", changeMask=0xF0),
+           "C": dict(analog="0:4 1:5 2:6 3:7 6:8 7:9", interrupts="1:INT")},
+    timer0="C5", timer1=dict(pin="A5", gatePin="A4"), timer2=dict(lastPrescale=64), pwm={1: "C5", 2: "C6"}, ccp={}, uart=1, mssp=1,
+    adc=dict(inputs="29:temperature 30:dac 31:reference"), nvm=dict(row=32, erase=32),
+    missing="the USB module (its SFRs keep what is written; the 512-byte dual-port USB RAM is RAM), the active clock tuning, "
+            "the clock selection (the core runs at `frequency`: 16 MHz = HFINTOSC with OSCCON.IRCF = 1111, which programs set; "
+            "the power-on 500 kHz, IRCF/SCS switching, the 3x/4x PLL (48 MHz for USB: set `frequency` to 48000000) are not "
+            "followed; OSCSTAT reads stable), the complementary waveform generator CWG1, the comparators C1/C2, the DAC output, "
+            "the reference clock output, SPI and I2C slave modes, synchronous EUSART, the alternate pins of APFCON",
+    post=lambda t: _f1459(t))
+
+
+def _f1459(text):
+    """The device file lists banks 0-6 (0x20-0x32F, shared with the USB module) as dual-port RAM (DPRDataSector), which the
+    generator does not count: 512 bytes there + 512 bytes of GPR = the data sheet's 1024 bytes."""
+    text, n = re.subn(r'(?m)^    ram: "330-36F ', '    ram: "20-7F A0-EF 120-16F 1A0-1EF 220-26F 2A0-2EF 320-36F ', text)
+    assert n == 1
+    return (text.replace("512 bytes of RAM, 22 pins.", "1024 bytes of RAM (512 of them dual-port, shared with USB), 17 I/O pins "
+                         "(20-pin package: RA0, RA1, RA3-RA5, RB4-RB7, RC0-RC7).")
+            .replace("and the EEPROM. `frequency`", "and the EEPROM (none on this part). `frequency`"))
+
+
+
 def _access_bank(text):
     """Access bank 0x00-0x5F and 0xF60-0xFFF (PIC18F4550, PIC18F45K22; the PIC18 default is the 4520's 0x80)."""
     return re.sub(r'(cpu: CPU.PIC18 @ sysbus\n    cpuType: "[^"]+"\n)', lambda m: m[1] + "    accessSplit: 0x60\n", text)
@@ -103,6 +144,7 @@ def _k22_extra():
 CHIPS = {
     "PIC10F200": BASE, "PIC10F202": BASE, "PIC10F320": F322, "PIC10F322": F322, "PIC12F629": dict(SMALL, adc=None), "PIC12F675": SMALL,
     "PIC16F873A": MID28, "PIC16F874A": MID40, "PIC16F876A": MID28, "PIC16F877A": MID40, "PIC12F1822": F1822, "PIC16F1823": F1823,
+    "PIC16F628A": PIC16F628A, "PIC16F1459": PIC16F1459,
     "PIC18F2420": PIC18X28, "PIC18F2520": PIC18X28, "PIC18F4420": PIC18X, "PIC18F4520": PIC18X,
     "PIC18F4550": PIC18F4550, "PIC18F45K22": PIC18F45K22,
 }

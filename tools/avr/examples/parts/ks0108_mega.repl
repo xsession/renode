@@ -1,0 +1,21 @@
+// 128x64 KS0108 LCD module on the Mega's GPIO: DB0-DB7 on D22-D29 (PA0-PA7), E D30 (PC7), D/I D31 (PC6),
+// CS1 D32 (PC5), CS2 D33 (PC4), RST D34 (PC3); R/W tied low (write only). Inputs: 0 D/I, 1 E, 2 R/W, 3 CS1,
+// 4 RST, 5 CS2, 8-15 DB0-DB7.
+lcd: Parts.KS0108 @ sysbus
+
+porta:
+    0 -> lcd@8
+    1 -> lcd@9
+    2 -> lcd@10
+    3 -> lcd@11
+    4 -> lcd@12
+    5 -> lcd@13
+    6 -> lcd@14
+    7 -> lcd@15
+
+portc:
+    7 -> lcd@1
+    6 -> lcd@0
+    5 -> lcd@3
+    4 -> lcd@5
+    3 -> lcd@4
