@@ -1,0 +1,6 @@
+// FT6336U capacitive touch controller on I2C at 0x38; INT (low active) -> D2 (PD2)
+touch: Parts.FT6206 @ twi 0x38
+    variant: "FT6336U"
+
+touch:
+    Interrupt -> portd@2

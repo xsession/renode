@@ -1,0 +1,5 @@
+// BNO086 sensor hub at 0x4A (SA0 low) on SDA/SCL (A4/A5); H_INTN -> D2 (PD2)
+imu: Sensors.BNO086 @ twi 0x4A
+
+imu:
+    Interrupt -> portd@2

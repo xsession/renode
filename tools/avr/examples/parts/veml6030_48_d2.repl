@@ -1,0 +1,5 @@
+// VEML6030 ambient light sensor at 0x48 (ADDR high, as on the SparkFun board) on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+als: Sensors.VEML6030 @ twi 0x48
+
+als:
+    Interrupt -> portd@2

@@ -1,0 +1,2 @@
+// Chirp! / I2C soil moisture sensor (Catnip Electronics) at 0x20 on SDA/SCL (A4/A5)
+chirp: Sensors.CHIRP @ twi 0x20

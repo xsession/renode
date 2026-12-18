@@ -1,0 +1,72 @@
+// WCH CH582M (CH582F/CH583M: same die family): QingKe V4A RISC-V (RV32IMAC) at up to 80 MHz, 448 KB code flash (+ 32 KB data
+// flash), 32 KB SRAM, UART0-3, TMR0-3, SPI0, I2C, PWM, USB, BLE 5.3 radio. Sources: openwch/ch583 EVT (EXAM/SRC):
+// StdPeriphDriver/inc/CH583SFR.h (register addresses and bits, IRQn), RVMSIS/core_riscv.h (PFIC, SysTick CTLR/SR/CNT/CMP at
+// 0xE000F000), Startup/startup_CH583.S (mtvec = vector table | 3, QingKe CSRs 0xBC0/0x804), Ld/Link.ld (FLASH 0 448K, RAM
+// 0x20000000 32K), CH58x_sys.c (SetSysClock: no ready flags to wait for).
+// Interrupts: 12 SysTick, 14 SWI, 16 TMR0, 17 GPIO_A, 18 GPIO_B, 19 SPI0, 20/21 BLE, 22/23 USB, 24 TMR1, 25 TMR2, 26 UART0,
+// 27 UART1, 28 RTC, 29 ADC, 30 I2C, 31 PWMX/SPI1, 32 TMR3, 33 UART2, 34 UART3, 35 WDOG_BAT.
+// SysTick counts at 60 MHz, the Fsys of the EVT examples' SetSysClock(CLK_SOURCE_PLL_60MHz); after reset the chip runs at
+// 6.4 MHz (set systick.frequency for firmware that keeps it).
+// Not modelled: BLE (out of scope), the SYS block (0x40001000-0x4000109F: clock, safe access, reset, power, GPIO
+// interrupt registers - storage), TMR0-3, SPI0/1, I2C, PWMX, ADC/TouchKey, USB, RTC, watchdog, flash ROM controller
+// (storage), the QingKe HPE hardware stacking (handlers must save registers themselves).
+
+cpu: CPU.RiscV32 @ sysbus
+    cpuType: "rv32imac_zicsr_zifencei"
+    privilegedArchitecture: PrivilegedArchitecture.Priv1_11
+    timeProvider: empty
+    hartId: 0
+
+pfic: WCH.WCH_PFIC @ sysbus 0xE000E000
+    cpu: cpu
+    0 -> cpu@11
+
+systick: WCH.WCH_SysTick @ sysbus 0xE000F000
+    frequency: 60000000
+    IRQ -> pfic@12
+    SWI -> pfic@14
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x70000
+
+dataFlash: Memory.MappedMemory @ sysbus 0x00070000
+    size: 0x8000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x8000
+
+sys: Memory.ArrayMemory @ sysbus 0x40001000
+    size: 0xA0
+
+flashController: Memory.ArrayMemory @ sysbus 0x40001800
+    size: 0x10
+
+gpioPortA: GPIOPort.CH58x_GPIO @ sysbus 0x400010A0
+    numberOfPins: 16
+
+gpioPortB: GPIOPort.CH58x_GPIO @ sysbus 0x400010C0
+    numberOfPins: 24
+
+uart0: UART.CH58x_UART @ sysbus 0x40003000
+    frequency: 60000000
+    IRQ -> pfic@26
+
+uart1: UART.CH58x_UART @ sysbus 0x40003400
+    frequency: 60000000
+    IRQ -> pfic@27
+
+uart2: UART.CH58x_UART @ sysbus 0x40003800
+    frequency: 60000000
+    IRQ -> pfic@33
+
+uart3: UART.CH58x_UART @ sysbus 0x40003C00
+    frequency: 60000000
+    IRQ -> pfic@34
+
+sysbus:
+    init:
+        Tag <0x40002000 0x1000> "TMR0-TMR3"
+        Tag <0x40004000 0x800> "SPI0, SPI1"
+        Tag <0x40004800 0x400> "I2C"
+        Tag <0x40005000 0x400> "PWMX"
+        Tag <0x40008000 0x800> "USB, USB2"

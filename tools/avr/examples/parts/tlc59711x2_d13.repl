@@ -1,0 +1,7 @@
+// two TLC59711 breakouts in a chain: SCKI <- D13 (PB5), SDTI <- D11 (PB3), bit-banged
+ledc: Parts.TLC59711 @ sysbus
+    chips: 2
+
+portb:
+    5 -> ledc@0
+    3 -> ledc@1

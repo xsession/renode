@@ -1,0 +1,4 @@
+// MCP4018-103 at 0x2F; terminal A at 5 V (B is ground inside); W -> A0
+pot: Parts.MCP4018 @ twi 0x2F
+    adc: adc
+    channel: 0

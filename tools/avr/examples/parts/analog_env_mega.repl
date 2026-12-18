@@ -1,0 +1,67 @@
+// Mega analog inputs: ML8511 -> A0 (EN from D8 = PH5), MiCS-5524 -> A1 (EN from D9 = PH6), MiCS-6814 RED/OX/NH3 -> A2/A3/A4,
+// MQ-6 -> A5, MQ-131 -> A6 (FC-22 style boards, RL 1 kOhm), GL5528 LDR module -> A7 (DO -> D22 = PA0, trimmer at 100 lx),
+// KY-026 -> A8 (DO -> D23 = PA1), SEN0244 TDS -> A9, SEN0161 pH -> A10, PH-4502C -> A11 (DO -> D24 = PA2)
+uv: Parts.ML8511 @ sysbus
+    adc: adc
+    channel: 0
+    intensity: 5
+    vdd: 3.3
+
+mics: Parts.MiCS5524 @ sysbus
+    adc: adc
+    channel: 1
+
+mics6814: Parts.MiCS6814 @ sysbus
+    adc: adc
+    redChannel: 2
+    oxChannel: 3
+    nh3Channel: 4
+
+mq6: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 5
+    type: "mq6"
+    warmUpTime: 0
+
+mq131: Parts.MQGasSensor @ sysbus
+    adc: adc
+    channel: 6
+    type: "mq131"
+    warmUpTime: 0
+
+ldr: Parts.AnalogSensor @ sysbus
+    adc: adc
+    channel: 7
+    kind: "ldr"
+    value: 10
+    threshold: 100
+
+flame: Parts.FlameSensorModule @ sysbus
+    adc: adc
+    channel: 8
+
+tds: Parts.SEN0244 @ sysbus
+    adc: adc
+    channel: 9
+    tds: 300
+
+ph: Parts.SEN0161 @ sysbus
+    adc: adc
+    channel: 10
+
+ph2: Parts.PH4502C @ sysbus
+    adc: adc
+    channel: 11
+
+ldr:
+    DigitalOut -> porta@0
+
+flame:
+    DigitalOut -> porta@1
+
+ph2:
+    DigitalOut -> porta@2
+
+porth:
+    5 -> uv@0
+    6 -> mics@0

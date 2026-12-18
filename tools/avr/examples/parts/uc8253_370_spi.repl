@@ -1,0 +1,13 @@
+// 3.7 inch 240 x 416 e-paper GDEY037T03 with the UC8253 controller, the UC81xx model in its UC8151 mode: hardware SPI
+// with CS <- D10 (PB2, slave address 10), D/C <- D9 (PB1), RES# <- D8 (PB0), BUSY_N -> D7 (PD7)
+epd: Parts.UC81xx @ spi 10
+    width: 240
+    height: 416
+    family: 8151
+
+portb:
+    1 -> epd@0
+    0 -> epd@1
+
+epd:
+    Busy -> portd@7

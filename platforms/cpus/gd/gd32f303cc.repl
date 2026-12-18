@@ -1,0 +1,141 @@
+// GigaDevice GD32F303CC (LQFP48): Arm Cortex-M4F at up to 120 MHz, 256 KB flash, 48 KB SRAM (high-density line).
+// Sources: GigaDevice GD32F30x firmware library as in zephyrproject-rtos/hal_gigadevice (gd32f30x/cmsis/.../gd32f30x.h:
+// memory and bus bases, IRQn for GD32F30X_HD; gd32f30x_usart.h, gd32f30x_gpio.h, gd32f30x_pmu.h: register offsets and bits);
+// sizes 256 KB / 48 KB from the GD32F303 product listings. USART, GPIO/AFIO, EXTI, TIMER, RCU and FMC sit at the STM32F10x
+// addresses and the first registers have the STM32F1 layout (checked offset by offset for USART STAT0/DATA/BAUD/CTL0-2/GP,
+// GPIO CTL0/CTL1/ISTAT/OCTL/BOP/BC/LOCK, AFIO EC/PCF0/EXTISS0-3), so the STM32F1 models are used.
+// Differences not modelled: USART CTL3/RT/STAT1 (+0x80..0x88: storage-free, reads 0), GPIOx_SPD (+0x3C), AFIO_PCF1/CPSCTL,
+// RCU PLLMF bits 27 and 29-30 (multipliers above 16: the STM32F1 RCC model stops at x16), RCU_ADDCTL/ADDINT (CK48M, IRC48M),
+// PMU high-driver mode (PMU_CS reads HDRF|HDSRF set so SystemInit's 120 MHz path does not wait for ever), DMA, ADC, DAC, SPI,
+// I2C, USBD, CAN, SDIO, EXMC, RTC/BKP, CTC, watchdogs.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 8000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ { sysbus 0x08000000; sysbus 0x00000000 }
+    size: 0x40000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0xC000
+
+// boot loader / option bytes area
+systemMemory: Memory.MappedMemory @ sysbus 0x1FFFF000
+    size: 0x800
+
+rcu: STM32.STM32F1_RCC @ sysbus 0x40021000
+    systick: nvic
+    apb1Timers: [timer1, timer2, timer3, timer4, timer5, timer6]
+    apb2Timers: [timer0]
+    IRQ -> nvic@5
+
+fmc: STM32.STM32F1_FlashController @ sysbus 0x40022000
+    flash: flash
+    pageSize: 0x800
+    IRQ -> nvic@4
+
+pmuCtl: Memory.ArrayMemory @ sysbus 0x40007000
+    size: 0x4
+
+usart0: UART.STM32_UART @ sysbus <0x40013800, +0x400>
+    -> nvic@37
+
+usart1: UART.STM32_UART @ sysbus <0x40004400, +0x400>
+    -> nvic@38
+
+usart2: UART.STM32_UART @ sysbus <0x40004800, +0x400>
+    -> nvic@39
+
+exti: IRQControllers.STM32F4_EXTI @ sysbus 0x40010400
+    numberOfOutputLines: 19
+    [0-4] -> nvic@[6-10]
+    [5-9] -> nvicInput23@[0-4]
+    [10-15] -> nvicInput40@[0-5]
+
+nvicInput23: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 5
+    -> nvic@23
+
+nvicInput40: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 6
+    -> nvic@40
+
+gpioPortA: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010800, +0x400>
+
+gpioPortB: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010C00, +0x400>
+
+gpioPortC: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011000, +0x400>
+
+gpioPortD: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011400, +0x400>
+
+// ports E-G are on the die (the high-density line's GPIO_BASE + 0x1000..0x1800) but not bonded out on the 48-pin package,
+// which has PA0-15, PB0-15, PC13-15, PD0-1
+gpioPortE: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011800, +0x400>
+
+gpioPortF: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011C00, +0x400>
+
+gpioPortG: GPIOPort.STM32F1GPIOPort @ sysbus <0x40012000, +0x400>
+
+afio: GPIOPort.STM32F1AFIO @ sysbus 0x40010000
+    gpioPorts: [gpioPortA, gpioPortB, gpioPortC, gpioPortD, gpioPortE, gpioPortF, gpioPortG]
+    [0-15] -> exti@[0-15]
+
+timer0: Timers.STM32_Timer @ sysbus 0x40012C00
+    UpdateInterrupt -> nvic@25
+    CaptureCompareInterrupt -> nvic@27
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer1: Timers.STM32_Timer @ sysbus 0x40000000
+    IRQ -> nvic@28
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer2: Timers.STM32_Timer @ sysbus 0x40000400
+    IRQ -> nvic@29
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer3: Timers.STM32_Timer @ sysbus 0x40000800
+    IRQ -> nvic@30
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer4: Timers.STM32_Timer @ sysbus 0x40000C00
+    IRQ -> nvic@50
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer5: Timers.STM32_Timer @ sysbus 0x40001000
+    IRQ -> nvic@54
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer6: Timers.STM32_Timer @ sysbus 0x40001400
+    IRQ -> nvic@55
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+sysbus:
+    init:
+        Tag <0x40007004 0x4> "PMU_CS (HDRF, HDSRF)" 0x30000
+        Tag <0x40020000 0x800> "DMA0, DMA1"
+        Tag <0x40012400 0x400> "ADC0"
+        Tag <0x40012800 0x400> "ADC1"
+        Tag <0x40013000 0x400> "SPI0"
+        Tag <0x40003800 0x800> "SPI1, SPI2"
+        Tag <0x40005400 0x800> "I2C0, I2C1"
+        Tag <0x40005C00 0x400> "USBD"
+        Tag <0x40006400 0x400> "CAN0"
+        Tag <0x40006C00 0x400> "BKP"
+        Tag <0x40002800 0x400> "RTC"
+        Tag <0x40002C00 0x400> "WWDGT"
+        Tag <0x40003000 0x400> "FWDGT"
+        Tag <0x40007400 0x400> "DAC"
+        Tag <0x4000C800 0x400> "CTC"
+        Tag <0x40023000 0x400> "CRC"

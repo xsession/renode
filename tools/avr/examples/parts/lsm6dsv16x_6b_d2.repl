@@ -1,0 +1,5 @@
+// LSM6DSV16X IMU at 0x6B (SA0 high, the SparkFun board) on SDA/SCL (A4/A5); INT1 -> D2 (PD2)
+imu: Sensors.LSM6DSV16X @ twi 0x6B
+
+imu:
+    Interrupt -> portd@2

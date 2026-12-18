@@ -1,0 +1,3 @@
+// Grow R503 fingerprint module on the Mega's Serial1 (USART1: TX1 D18 -> module RX, RX1 D19 <- module TX)
+fp: Parts.R503 @ sysbus
+    uart: usart1

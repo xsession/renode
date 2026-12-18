@@ -1,0 +1,97 @@
+// Not modelled: mask ROM (romapi_*), E907 P/xthead extensions, timers, DMA, SPI, I2C, PWM, flash/PSRAM controllers, power blocks; radio out of scope
+// Bouffalo Lab BL616 / BL618 (BL616: QFN40, BL618: QFN56 with more GPIOs and PSRAM; modules Ai-Thinker Ai-M61/M62,
+// Sipeed M0P): one T-Head E907 RV32IMAFCP core at up to 320 MHz, 320 KB OCRAM at 0x20FC0000 + 160 KB WRAM at 0x21010000,
+// external QSPI flash executed in place at 0xA0000000, Wi-Fi 6 / BLE 5.3 / 802.15.4 radio, USB 2.0 HS, Ethernet, UART0/1, SPI,
+// I2C0/1, PWM, timers, DMA, GPIO0-34.
+// Sources: bouffalo_sdk (Apache-2.0): drivers/lhal/config/bl616/bl616_memorymap.h (memories and their aliases, peripheral
+// bases), drivers/soc/bl616/std/include/hardware/bl616.h (interrupt IDs: IRQ_NUM_BASE 16, UART0 16+28, UART1 16+29, GPIO_INT0
+// 16+44, MTIME 7), drivers/soc/bl616/std/startup/start.S (mtvec = trap handler | 3, mtvt CSR 0x307: CLIC mode),
+// drivers/lhal/include/arch/risc-v/t-head/Core/Include/core_rv32.h (CLIC at 0xE0800000: CLICCFG/CLICINFO/MINTTHRESH, then
+// per-interrupt IP/IE/ATTR/CTL bytes at 0x1000 + 4 id; CORET mtimecmp at 0xE0004000, mtime at 0xE000BFF8 = a CLINT at
+// 0xE0000000), drivers/lhal/include/hardware/uart_reg.h and gpio_reg.h, drivers/lhal/src/bflb_mtimer.c (machine timer at
+// 1 MHz) and bsp/board/bl616dk/board.c (40 MHz crystal; UART clock = XCLK 40 MHz; MCU clock 320 MHz from the Wi-Fi PLL).
+// Models: the tree's CoreLocalInterruptController (the CLIC layout of core_rv32.h is the draft-spec one it implements) and
+// CoreLevelInterruptor (machine timer/software interrupts as CLIC IDs 7/3), BL602_UART for UART0/1 (uart_reg.h has the BL602
+// offsets and, for the non-BL702 parts, the same 6-bit FIFO counts and 5-bit thresholds), and the new BL616_GLB for GPIO.
+// The core is rv32imafc: the E907's P (packed SIMD) extension and the T-Head custom extensions (xtheadcmo etc.) are not
+// available, and the E907 cache/MHCR CSRs are not modelled.
+// Not modelled (tags): the radio (out of scope), the mask ROM (the SDK's romapi_* calls go there), SF_CTRL/flash controller,
+// PSRAM controller, DMA, SPI, I2C, PWM, TIMER, IR, I2S, audio, USB, EMAC, SDH, security engine, eFuse, PDS/HBN/AON power.
+
+cpu: CPU.RiscV32 @ sysbus
+    cpuType: "rv32imafc_zicsr_zifencei"
+    privilegedArchitecture: PrivilegedArchitecture.PrivUnratified
+    timeProvider: clint
+    hartId: 0
+    PerformanceInMips: 320
+
+clint: IRQControllers.CoreLevelInterruptor @ sysbus 0xE0000000
+    frequency: 1000000
+    [0, 1] -> clic@[3, 7]
+
+clic: IRQControllers.CoreLocalInterruptController @ {
+        sysbus <0xE0800000, +0x5000>;
+        cpu <0x1000, +0x4A1>
+    }
+    cpu: cpu
+
+ocram: Memory.MappedMemory @ {
+        sysbus 0x20FC0000;
+        sysbus 0x22FC0000;
+        sysbus 0x60FC0000;
+        sysbus 0x62FC0000
+    }
+    size: 0x50000
+
+wram: Memory.MappedMemory @ {
+        sysbus 0x21010000;
+        sysbus 0x23010000;
+        sysbus 0x61010000;
+        sysbus 0x63010000
+    }
+    size: 0x28000
+
+flash: Memory.MappedMemory @ sysbus 0xA0000000
+    size: 0x400000
+
+glb: GPIOPort.BL616_GLB @ sysbus 0x20000000
+    IRQ -> clic@60
+
+uart0: UART.BL602_UART @ sysbus 0x2000A000
+    clockFrequency: 40000000
+    IRQ -> clic@44
+
+uart1: UART.BL602_UART @ sysbus 0x2000A100
+    clockFrequency: 40000000
+    IRQ -> clic@45
+
+sysbus:
+    init:
+        Tag <0x20001000 0x1000> "MIX"
+        Tag <0x20002000 0x1000> "GPIP/PHY/AGC"
+        Tag <0x20004000 0x1000> "SEC_ENG"
+        Tag <0x20005000 0x2000> "TZC"
+        Tag <0x20008000 0x1000> "CCI"
+        Tag <0x20009000 0x1000> "MCU_MISC/L1C"
+        Tag <0x2000A200 0x100> "SPI"
+        Tag <0x2000A300 0x100> "I2C0"
+        Tag <0x2000A400 0x100> "PWM"
+        Tag <0x2000A500 0x100> "TIMER"
+        Tag <0x2000A600 0x100> "IR"
+        Tag <0x2000A700 0x100> "CKS"
+        Tag <0x2000A800 0x100> "DBI"
+        Tag <0x2000A900 0x100> "I2C1"
+        Tag <0x2000AB00 0x200> "I2S/AUADC"
+        Tag <0x2000B000 0x1000> "SF_CTRL"
+        Tag <0x2000C000 0x1000> "DMA"
+        Tag <0x2000D000 0x1000> "SDU"
+        Tag <0x2000E000 0x1000> "PDS"
+        Tag <0x2000F000 0x1000> "HBN/AON"
+        Tag <0x20050000 0x1000> "MM_MISC"
+        Tag <0x20052000 0x1000> "PSRAM_CTRL"
+        Tag <0x20055000 0x1000> "AUDAC"
+        Tag <0x20056000 0x1000> "EFUSE"
+        Tag <0x20060000 0x1000> "SDH"
+        Tag <0x20070000 0x1000> "EMAC"
+        Tag <0x20072000 0x1000> "USB"
+        Tag <0x24A00000 0x1000> "PLFM_DMA"

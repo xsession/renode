@@ -1,0 +1,76 @@
+// Renesas (Dialog) DA14531 (SmartBond TINY, DA14531-00 / DA14531MOD): Arm Cortex-M0+ at 16 MHz, 48 KB SysRAM at 0x07FC0000
+// (three blocks 16 + 12 + 20 KB), 32 KB OTP at 0x07F80000, boot ROM, BLE 5.1 radio, UART (UART1) and UART2, SPI, I2C, GPADC,
+// TIMER0/TIMER1, P0_0..P0_11. Sources: SDK6 device header da14531.h (register addresses, reset values, IRQn: UART 2, UART2 3,
+// GPIO0-4 10-14, SWTIM 15) and arch.h (OTP 0x07F80000..0x07F88000), system_DA14531.c (system clock 16 MHz), the SDK6 linker
+// memory map mem_DA14531.lds in renesas/ble-sdk6-examples (SRAM_BASE_ADDR 0x07FC0000, the three RAM blocks), and the svd2rust
+// PAC rapitag/da14531 generated from the vendor SVD (peripheral bases; UART and GPIO register blocks).
+// The boot ROM copies the application from OTP/SPI flash into SysRAM and remaps SysRAM to 0 (SYS_CTRL_REG.REMAP_ADR0);
+// here the ROM is not present and SysRAM is seen at 0 and at 0x07FC0000 from reset, so an image built for SysRAM runs
+// directly (vector table at 0).
+// UART/UART2: the register map (PAC: RBR/THR/DLL 0, IER/DLH 4, IIR/FCR 8, LCR 0xC, MCR 0x10, LSR 0x14, MSR 0x18, SCR 0x1C,
+// then the Synopsys DW APB extras SRBR/STHR 0x30-0x6C, FAR 0x70, USR 0x7C, TFL 0x80, RFL 0x84, SRR 0x88, ..., DLF 0xC0) is a
+// 16550 with 32-bit register spacing, so the tree's NS16550 (wideRegisters) is used: RBR/THR, IER, IIR/FCR, LCR, MCR, LSR,
+// MSR, SCR and the divisor latch work; the DW extras do not (USR, TFL, RFL read 0; DLF is not used; 0x30-0x4C hit
+// NS16550 extension registers and are stored only). The tree's RenesasDA14_UART (DA1459x) has the same map but sets
+// LSR.DR when the CPU writes THR and not when a character arrives (also in upstream renode-infrastructure master), so a
+// receive loop on LSR.DR reads empty bytes; it is not used here.
+// P0 is the new DA14531_GPIO model (batch-4 chips-new).
+// Not modelled (tags): the BLE core and radio (out of scope), CRG_TOP/CRG_AON/CRG_TIM clock and power control (storage),
+// TIMER0/TIMER1 (SWTIM), RTC, WKUP/QUADEC, GPIO interrupts, SPI, I2C, GPADC, KBRD, OTP controller, watchdog, DMA.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 16000000
+    IRQ -> cpu@0
+
+sysram: Memory.MappedMemory @ {
+        sysbus 0x07FC0000;
+        sysbus 0x00000000
+    }
+    size: 0xC000
+
+otp: Memory.MappedMemory @ sysbus 0x07F80000
+    size: 0x8000
+
+uart: UART.NS16550 @ sysbus 0x50001000
+    wideRegisters: true
+    IRQ -> nvic@2
+
+uart2: UART.NS16550 @ sysbus 0x50001100
+    wideRegisters: true
+    IRQ -> nvic@3
+
+gpio: GPIOPort.DA14531_GPIO @ sysbus 0x50003000
+
+crg_top: Memory.ArrayMemory @ sysbus 0x50000000
+    size: 0x100
+
+crg_aon: Memory.ArrayMemory @ sysbus 0x50000300
+    size: 0x100
+
+sysbus:
+    init:
+        Tag <0x40000000 0x1000> "BLE core"
+        Tag <0x40001000 0x400> "RFCU"
+        Tag <0x40003000 0x1000> "ADPLLDIG"
+        Tag <0x40080000 0x1000> "PATCH"
+        Tag <0x07F40000 0x100> "OTPC"
+        Tag <0x50000100 0x100> "WKUP"
+        Tag <0x50000200 0x100> "QUADEC"
+        Tag <0x50001200 0x100> "SPI"
+        Tag <0x50001300 0x100> "I2C"
+        Tag <0x50001400 0x100> "KBRD"
+        Tag <0x50001500 0x100> "GPADC"
+        Tag <0x50001600 0x100> "ANAMISC"
+        Tag <0x50003100 0x100> "SYS_WDOG"
+        Tag <0x50003200 0x100> "CHIP_VERSION"
+        Tag <0x50003300 0x100> "GPREG"
+        Tag <0x50003400 0x100> "TIMER0"
+        Tag <0x50003500 0x100> "RFMON"
+        Tag <0x50004000 0x100> "TIMER1"
+        Tag <0x50004100 0x100> "RTC"
+        Tag <0x50004200 0x100> "CRG_TIM"

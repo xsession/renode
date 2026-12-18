@@ -1,0 +1,3 @@
+// TLC59116 at 0x60 (A3..A0 low), REXT 1 kOhm, 16 LEDs; RESET pin pulled up
+ledc: Parts.TLC59116 @ twi 0x60
+    rext: 1000

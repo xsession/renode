@@ -1,0 +1,3 @@
+// LPD8806 strip of 8 LEDs (GRB) on hardware SPI: DI on MOSI D11, CI on SCK D13
+leds: Parts.LPD8806 @ spi -1
+    count: 8

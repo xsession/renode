@@ -1,0 +1,2 @@
+// IST8310 magnetometer at 0x0E on SDA/SCL (A4/A5)
+mag: Sensors.IST8310 @ twi 0x0E

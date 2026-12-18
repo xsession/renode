@@ -1,0 +1,6 @@
+// ST25DV64KC dynamic NFC tag on SDA/SCL (A4/A5): user memory and dynamic registers at 0x53, system area at 0x57
+tag: Parts.ST25DV @ twi 0x53
+    variant: "ST25DV64KC"
+
+tagsys: Parts.ST25DV_System @ twi 0x57
+    tag: tag

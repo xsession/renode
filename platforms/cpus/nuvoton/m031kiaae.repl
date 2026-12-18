@@ -1,0 +1,101 @@
+// UNFINISHED: TIMER0-3, GPIO, PDMA, I2C, SPI, PWM, ADC, USBD are tagged (no models); UART0-7 are UART.NuMicro_UART.
+// Nuvoton M031KIAAE (NuMicro M031, the NuMaker-M031KI's part): Cortex-M0 at up to 72 MHz, 512 KB flash, 96 KB SRAM,
+// UART0-7 (UART0/2, 1/3, 4/6, 5/7 share an NVIC line each), HIRC 48 MHz.
+// Sources: OpenNuvoton M031BSP Library/Device/Nuvoton/M031/Include: M031Series.h (base addresses: AHB/APB at 0x40000000,
+// UART0 +0x70000, UART1-7 +0x71000..+0x77000, TIMER0/1 +0x50000/+0x50020, TIMER2/3 +0x51000/+0x51020, GPIO +0x4000),
+// irqn.h (UART02 12, UART13 13, UART57 17, UART46 27, TMR0-3 8-11, GPIO_PAPBPGPH 4, GPIO_PCPDPEPF 5), uart_reg.h (the
+// UART register map), system_M031Series.h (__HIRC 48 MHz); Zephyr dts/arm/nuvoton/m031kia.dtsi (512 KB flash, 96 KB
+// SRAM at 0x20000000) and m031x.dtsi (HIRC fixed clock 48 MHz). SysTick here at 48 MHz: HCLK from HIRC, the clock
+// Zephyr's dtsi gives; the CLKSEL0 reset value itself was not checked.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 48000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x80000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x18000
+
+uartIrq12: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@12
+
+uartIrq13: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@13
+
+uartIrq17: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@17
+
+uartIrq27: Miscellaneous.CombinedInput @ none
+    numberOfInputs: 2
+    -> nvic@27
+
+uart0: UART.NuMicro_UART @ sysbus 0x40070000
+    IRQ -> uartIrq12@0
+
+uart1: UART.NuMicro_UART @ sysbus 0x40071000
+    IRQ -> uartIrq13@0
+
+uart2: UART.NuMicro_UART @ sysbus 0x40072000
+    IRQ -> uartIrq12@1
+
+uart3: UART.NuMicro_UART @ sysbus 0x40073000
+    IRQ -> uartIrq13@1
+
+uart4: UART.NuMicro_UART @ sysbus 0x40074000
+    IRQ -> uartIrq27@0
+
+uart5: UART.NuMicro_UART @ sysbus 0x40075000
+    IRQ -> uartIrq17@0
+
+uart6: UART.NuMicro_UART @ sysbus 0x40076000
+    IRQ -> uartIrq27@1
+
+uart7: UART.NuMicro_UART @ sysbus 0x40077000
+    IRQ -> uartIrq17@1
+
+// CLK_STATUS (0x40000250): clock-stable flags read back what is written, so start-up loops waiting for them end
+clkStatus: Python.PythonPeripheral @ sysbus 0x40000250
+    size: 0x4
+    initable: true
+    filename: "scripts/pydev/flipflop.py"
+
+sysbus:
+    init:
+        Tag <0x40000000 0x100> "SYS"
+        // REGLCTL bit 0 reads 1 = write protection disabled (sys_reg.h), so unlock sequences see it unlocked
+        Tag <0x40000100 0x4> "SYS_REGLCTL" 0x1
+        Tag <0x40000200 0x50> "CLK"
+        Tag <0x40000300 0x100> "INT/NMI"
+        Tag <0x40004000 0x1000> "GPIO"
+        Tag <0x40008000 0x1000> "PDMA"
+        Tag <0x4000C000 0x1000> "FMC"
+        Tag <0x40014000 0x1000> "HDIV"
+        Tag <0x40031000 0x1000> "CRC"
+        Tag <0x40040000 0x100> "WDT"
+        Tag <0x40040100 0x100> "WWDT"
+        Tag <0x40041000 0x1000> "RTC"
+        Tag <0x40043000 0x1000> "ADC"
+        Tag <0x40045000 0x1000> "ACMP01"
+        Tag <0x40050000 0x40> "TIMER0/1"
+        Tag <0x40051000 0x40> "TIMER2/3"
+        Tag <0x40058000 0x1000> "PWM0"
+        Tag <0x40059000 0x1000> "PWM1"
+        Tag <0x4005A000 0x1000> "BPWM0"
+        Tag <0x4005B000 0x1000> "BPWM1"
+        Tag <0x40060000 0x1000> "QSPI0"
+        Tag <0x40061000 0x1000> "SPI0"
+        Tag <0x40080000 0x1000> "I2C0"
+        Tag <0x40081000 0x1000> "I2C1"
+        Tag <0x400C0000 0x1000> "USBD"
+        Tag <0x400D0000 0x1000> "USCI0"
+        Tag <0x400D1000 0x1000> "USCI1"

@@ -1,0 +1,93 @@
+// Not modelled: mask ROM contents, GPIO, timers, SPI, I2C, flash controller, GDMA, KM0 core + IPC, RSIP remap; Wi-Fi/BLE out of scope
+// Realtek RTL8720DN (AmebaD family, RTL8721D die; boards e.g. BW16, Seeed Wio Terminal's Wi-Fi core): KM4 high-power core
+// (Real-M300, Armv8-M mainline with FPU and TrustZone, 200 MHz) - the core emulated here - plus a KM0 low-power core
+// (Real-M200, Armv8-M baseline, not emulated), 512 KB KM4 SRAM at 0x10000000, 128 KB extension SRAM, 64 KB KM0 SRAM, mask
+// ROM at 0x10100000, external SPI flash at 0x08000000 with the KM4 image executed through the 0x0E000000 virtual window,
+// dual-band 802.11n Wi-Fi + BLE 5 (not emulated), UART0 (KM4), UART1 (BT), LOG_UART (UART2) and LUART (UART3) in the KM0
+// domain, SPI, I2C, GPIO A/B, timers, GDMA, USB OTG, LCDC, audio, crypto.
+// Sources: AmebaD SDK as shipped in Ameba-AIoT/ameba-arduino-d (MIT; Arduino_package/hardware/system/component/soc/realtek/
+// amebad/fwlib/include/hal_platform.h: peripheral bases of the KM4 view and UART_TypeDef; rtl8721d_vector.h: KM4 IRQ
+// numbers; rtl8721d_uart.h: UART bits; variants/common_libs/amebad_img2_is_arduino_std.ld: memory map).
+// Models: tree NVIC (cortex-m33 core type for the Real-M300) and the new Ameba_UART for UART0/1/2/3.
+// Not modelled (tags): the KM0 core and the inter-core IPC, RSIP flash remapping (0x0E000000 is plain memory here; load the
+// KM4 image there), system control/pin mux (storage), GPIO, timers, SPI, I2C, GDMA, USB, LCDC, audio, crypto, ADC, captouch,
+// keyscan, PSRAM, Wi-Fi/BLE; the mask ROM contents (the SDK's boot flow and ROM driver calls need a ROM dump).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 200000000
+    -> cpu@0
+
+km0_sram: Memory.MappedMemory @ sysbus 0x00080000
+    size: 0x10000
+
+retention_ram: Memory.MappedMemory @ sysbus 0x000C0000
+    size: 0x1000
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x400000
+
+km4_img2: Memory.MappedMemory @ sysbus 0x0E000000
+    size: 0x400000
+
+sram: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x80000
+
+ext_sram: Memory.MappedMemory @ sysbus 0x100E0000
+    size: 0x20000
+
+rom: Memory.MappedMemory @ sysbus 0x10100000
+    size: 0xD8000
+
+sysctrl_hp: Memory.ArrayMemory @ sysbus 0x40000000
+    size: 0x1000
+
+sysctrl_lp: Memory.ArrayMemory @ sysbus 0x48000000
+    size: 0x1000
+
+uart0: UART.Ameba_UART @ sysbus 0x40004000
+    IRQ -> nvic@34
+
+uart1: UART.Ameba_UART @ sysbus 0x4000A000
+    IRQ -> nvic@35
+
+log_uart: UART.Ameba_UART @ sysbus 0x48012000
+    IRQ -> nvic@3
+
+luart: UART.Ameba_UART @ sysbus 0x4800E000
+    IRQ -> nvic@9
+
+sysbus:
+    init:
+        Tag <0x40002000 0x800> "TIMERM4"
+        Tag <0x40002800 0x400> "VENDOR/WDG"
+        Tag <0x40006000 0x1000> "IPCM4"
+        Tag <0x40008000 0x1000> "USI"
+        Tag <0x4000C000 0x1000> "RXI300M4"
+        Tag <0x4000E000 0x1000> "SPI1"
+        Tag <0x40010000 0x1000> "AUDIO"
+        Tag <0x40012000 0x1000> "IR"
+        Tag <0x40014000 0x1000> "PSRAM"
+        Tag <0x40020000 0x1000> "I2S0"
+        Tag <0x40022000 0x1000> "CRYPTO"
+        Tag <0x40026000 0x1000> "SDIOH"
+        Tag <0x4002A000 0x1000> "GDMA0"
+        Tag <0x4002C000 0x1000> "SDIO_DEVICE"
+        Tag <0x40040000 0x10000> "USB_OTG"
+        Tag <0x40070000 0x1000> "LCDC"
+        Tag <0x40078000 0x1000> "SPI0"
+        Tag <0x40080000 0x10000> "WIFI"
+        Tag <0x48002000 0x800> "TIMERM0"
+        Tag <0x48002800 0x400> "VENDOR_LP"
+        Tag <0x48006000 0x1000> "IPCM0"
+        Tag <0x4800A000 0x1000> "KEYSCAN"
+        Tag <0x4800C000 0x1000> "I2C0"
+        Tag <0x48010000 0x1000> "GDMA_LP"
+        Tag <0x48014000 0x1000> "GPIO"
+        Tag <0x48018000 0x1000> "RXI300M0"
+        Tag <0x4801A000 0x1000> "SGPIO"
+        Tag <0x4801C000 0x1000> "CTC/ADC/CMP"
+        Tag <0x4801E000 0x1000> "QDEC"

@@ -1,0 +1,2 @@
+// PCA9533/01 at 0x62, four LEDs to VDD through resistors
+blinker: Parts.PCA9533 @ twi 0x62

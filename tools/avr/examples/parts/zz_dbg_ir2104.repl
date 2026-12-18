@@ -1,0 +1,27 @@
+// Three IR2104 half-bridge drivers + six N-FETs on 12 V driving a small BLDC motor (1 ohm, 0.1 mH phases, 7 pole
+// pairs): IN A/B/C <- D9 (PB1), D10 (PB2), D11 (PB3); SD A/B/C <- D4 (PD4), D7 (PD7), D8 (PB0); halls -> D3, D5, D6.
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 7
+    resistance: 1.0
+    inductance: 0.0001
+
+bridge: Parts.GateDriverBridgeDbg @ sysbus
+    chip: "IR2104"
+    motor: motor
+    supply: 12
+    vcc: 12
+
+portb:
+    1 -> bridge@0
+    2 -> bridge@1
+    3 -> bridge@2
+    0 -> bridge@5
+
+portd:
+    4 -> bridge@3
+    7 -> bridge@4
+
+motor:
+    HallA -> portd@3
+    HallB -> portd@5
+    HallC -> portd@6

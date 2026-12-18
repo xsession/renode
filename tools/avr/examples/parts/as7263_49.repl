@@ -1,0 +1,5 @@
+// AS7263 NIR spectral sensor at 0x49 (I2C mode) on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+spec: Sensors.AS7263 @ twi 0x49
+
+spec:
+    Interrupt -> portd@2

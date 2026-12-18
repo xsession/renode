@@ -1,0 +1,13 @@
+// Quectel L76K GNSS module on SoftwareSerial: MCU RX D4 (PD4) <- receiver TX, MCU TX D3 (PD3) -> receiver RX, 9600 bps
+gpsuart: Parts.PinUART @ portd 3
+    baud: 9600
+
+portd:
+    3 -> gpsuart@0
+
+gpsuart:
+    TX -> portd@4
+
+gps: Parts.QuectelL76K @ sysbus
+    uart: gpsuart
+    baud: 9600

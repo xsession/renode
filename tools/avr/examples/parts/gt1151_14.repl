@@ -1,0 +1,3 @@
+// GT1151 capacitive touch controller on I2C at 0x14 (Waveshare touch e-paper HAT); INT -> D2 (PD2)
+touch: Parts.GT1151 @ twi 0x14
+    IRQ -> portd@2

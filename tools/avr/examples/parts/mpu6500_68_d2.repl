@@ -1,0 +1,5 @@
+// MPU-6500 IMU at 0x68 (AD0 to GND) on SDA/SCL (A4/A5); INT -> D2 (PD2)
+imu: Sensors.MPU6500 @ twi 0x68
+
+imu:
+    Interrupt -> portd@2

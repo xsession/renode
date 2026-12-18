@@ -1,0 +1,5 @@
+// NS2009 resistive touch controller on I2C at 0x48 (A0 = 0); PENIRQ (low active) -> D2 (PD2)
+touch: Parts.NS2009 @ twi 0x48
+
+touch:
+    Interrupt -> portd@2

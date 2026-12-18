@@ -1,0 +1,9 @@
+// TDA2030A module on a single 24 V supply, the data sheet's gain network R1 22k / R2 680 (31.4 dB), input <- D8 (PB0)
+// through the module's volume pot at 2 %; SD-less part: GPIO 2 left unwired.
+amp: Parts.AudioAmplifier @ sysbus
+    chip: "TDA2030A"
+    supply: 24
+    volume: 0.02
+
+portb:
+    0 -> amp@0

@@ -1,0 +1,127 @@
+// Analog Devices (Maxim) MAX32690: Cortex-M4F at 120 MHz + RISC-V RV32 core (not emulated), 3 MB flash at 0x10000000 + 256 KB
+// flash bank 1 at 0x10300000, 1152 KB SRAM at 0x20000000, Bluetooth LE 5.2 radio (not modelled).
+// Sources: MSDK Libraries/CMSIS/Device/Maxim/MAX32690/Include/max32690.h (MXC_BASE_* addresses, the Arm IRQn table whose
+// comments give exception numbers: UART0/1/2/3 14/15/34/88, TMR0-5 5-10, I2C0/1/2 13/36/62, SPI0-3 16-18/56, GPIO0-3
+// 24-26/58, WDT0/1 1/57, RTC 3, TRNG 4, ADC 20, FLC0/1 23/87, DMA0 28, CAN0/1 107/108; MXC_FLASH0/1_MEM_*, MXC_INFO_MEM_*,
+// MXC_SRAM_MEM_*) and system_max32690.h/.c (IPO 120 MHz, which SystemInit selects; SysTick here at that clock).
+// Models as the tree's max78000.repl (the same MAX326xx generation): MAX32655_UART, MAX32650 GCR/WDT/timer/I2C/SPI/GPIO.
+// MAX32650_Timer has the older timer layout; the MAX32690 TMR (dual 16/32-bit, CTRL0/CTRL1) only works for simple use.
+// Clock: MAX32650_GCR sets the SysTick clock from CLKCTRL SYSCLK_SEL/DIV (offset 0x08, the same field positions as the
+// MAX32690's gcr_regs.h: SEL bits 9-11, DIV bits 6-8; IPO = 4 = 120 MHz, IBRO = 5, ERTCO = 6 match). Its table gives
+// selection 0 50 MHz (MAX32650 HIRC) where the MAX32690 has ISO 60 MHz, and ERFO (2) 0 instead of 32 MHz: firmware that
+// runs at the reset clock sees SysTick 50/60 too slow until it selects IPO as SystemInit does. A model gap, not fixed here.
+// UART3, TMR4/5, WDT1 and GPIO3 sit in the low-power block at 0x40080000; UART3/TMR4/TMR5 are tagged there.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 120000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x340000
+
+info: Memory.MappedMemory @ sysbus 0x10800000
+    size: 0x4000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x120000
+
+gcr: Miscellaneous.MAX32650_GCR @ sysbus 0x40000000
+    nvic: nvic
+
+wdt0: Timers.MAX32650_WDT @ sysbus 0x40003000
+    gcr: gcr
+    IRQ -> nvic@1
+
+wdt1: Timers.MAX32650_WDT @ sysbus 0x40080800
+    gcr: gcr
+    IRQ -> nvic@57
+
+timer0: Timers.MAX32650_Timer @ sysbus 0x40010000
+    gcr: gcr
+    IRQ -> nvic@5
+
+timer1: Timers.MAX32650_Timer @ sysbus 0x40011000
+    gcr: gcr
+    IRQ -> nvic@6
+
+timer2: Timers.MAX32650_Timer @ sysbus 0x40012000
+    gcr: gcr
+    IRQ -> nvic@7
+
+timer3: Timers.MAX32650_Timer @ sysbus 0x40013000
+    gcr: gcr
+    IRQ -> nvic@8
+
+i2c0: I2C.MAX32650_I2C @ sysbus 0x4001D000
+    IRQ -> nvic@13
+
+i2c1: I2C.MAX32650_I2C @ sysbus 0x4001E000
+    IRQ -> nvic@36
+
+i2c2: I2C.MAX32650_I2C @ sysbus 0x4001F000
+    IRQ -> nvic@62
+
+uart0: UART.MAX32655_UART @ sysbus 0x40042000
+    IRQ -> nvic@14
+
+uart1: UART.MAX32655_UART @ sysbus 0x40043000
+    IRQ -> nvic@15
+
+uart2: UART.MAX32655_UART @ sysbus 0x40044000
+    IRQ -> nvic@34
+
+spi0: SPI.MAX32650_SPI @ sysbus 0x40046000
+    numberOfSlaves: 4
+    IRQ -> nvic@16
+
+spi1: SPI.MAX32650_SPI @ sysbus 0x40047000
+    numberOfSlaves: 4
+    IRQ -> nvic@17
+
+spi2: SPI.MAX32650_SPI @ sysbus 0x40048000
+    numberOfSlaves: 4
+    IRQ -> nvic@18
+
+spi3: SPI.MAX32650_SPI @ sysbus 0x400BE000
+    numberOfSlaves: 4
+    IRQ -> nvic@56
+
+gpio0: GPIOPort.MAX32650_GPIO @ sysbus 0x40008000
+    numberOfPins: 32
+    IRQ -> nvic@24
+
+gpio1: GPIOPort.MAX32650_GPIO @ sysbus 0x40009000
+    numberOfPins: 32
+    IRQ -> nvic@25
+
+gpio2: GPIOPort.MAX32650_GPIO @ sysbus 0x4000A000
+    numberOfPins: 32
+    IRQ -> nvic@26
+
+gpio3: GPIOPort.MAX32650_GPIO @ sysbus 0x40080400
+    numberOfPins: 32
+    IRQ -> nvic@58
+
+sysbus:
+    init:
+        Tag <0x40000400 0x400> "SIR"
+        Tag <0x40006000 0x400> "RTC"
+        Tag <0x40006800 0x400> "PWRSEQ"
+        Tag <0x4000C000 0x1000> "GPIO4"
+        Tag <0x40026000 0x2000> "SPIXFM/SPIXFC"
+        Tag <0x40028000 0x1000> "DMA"
+        Tag <0x40029000 0x800> "FLC0/FLC1"
+        Tag <0x4002A100 0x4> "ICC0 CTRL" 0xFFFFFFFF
+        Tag <0x4002A900 0x4> "ICC1 CTRL" 0x10000
+        Tag <0x40034000 0x1000> "ADC"
+        Tag <0x4004D000 0x1000> "TRNG"
+        Tag <0x40064000 0x2000> "CAN0/CAN1"
+        Tag <0x40080000 0x400> "LPGCR"
+        Tag <0x40080C00 0x800> "TMR4/TMR5"
+        Tag <0x40081400 0x400> "UART3"
+        Tag <0x400BE400 0x400> "SPI4"

@@ -1,0 +1,111 @@
+// Microchip PIC12F683: 2048 words of flash, 128 bytes of RAM, 256 bytes of EEPROM, 6 I/O pins (8-pin package; GP3 is input only). Data sheet: DS41211.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
+//
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: gpio 0 is GP0; input n sets its level, output n shows it.
+// Not modelled: the comparator (CMCON0/CMCON1 keep what is written), the clock tree (the core runs at `frequency`, 8 MHz = the internal oscillator with OSCCON.IRCF = 111, which programs set; the power-on 4 MHz, IRCF/SCS switching, the 31 kHz LFINTOSC, two-speed start-up and the fail-safe monitor are not followed; OSCCON keeps what is written), WDTCON (SWDTEN and the WDTPS prescaler: the watchdog is CONFIG.WDTE with the OPTION postscaler, about 18 ms), the ultra low-power wake-up, the Timer 1 gate source CMCON1.T1GSS.
+// EEDAT is listed as EEDATA (the name the NVM model reads).
+
+cpu: CPU.PIC12 @ sysbus
+    cpuType: "pic12f683"
+    core: "midrange"
+    words: 2048
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x1000
+
+config: PIC.PIC_Memory @ sysbus 0x4000
+    size: 0x20
+    erased: 0x3FFF
+    factory: "6:0460"
+
+eeprom: PIC.PIC_Memory @ sysbus 0x4200
+    size: 0x200
+    erased: 0xFF
+
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    calibration: 0x3480
+    frequency: 8000000
+    oscillator: "fixed"
+    watchdog: "option-bit3"
+    config: 0x400E
+    ram: "20-7F A0-BF"
+    mirrors: "8B-8B:B F0-FF:70"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+GPIO 5 00 3F 00 GP:0:6
+INTCON B 00 FF 00 GPIF:0 INTF:1 T0IF:2 GPIE:3 INTE:4 T0IE:5 PEIE:6 GIE:7
+PIR1 C 00 EF 00 TMR1IF:0 TMR2IF:1 OSFIF:2 CMIF:3 CCP1IF:5 ADIF:6 EEIF:7
+TMR1L E 00 FF 00 TMR1L:0:8
+TMR1H F 00 FF 00 TMR1H:0:8
+T1CON 10 00 FF 00 TMR1ON:0 TMR1CS:1 nT1SYNC:2 T1OSCEN:3 T1CKPS:4:2 TMR1GE:6 T1GINV:7
+TMR2 11 00 FF 00 TMR2:0:8
+T2CON 12 00 7F 00 T2CKPS:0:2 TMR2ON:2 TOUTPS:3:4
+CCPR1L 13 00 FF 00 CCPR1L:0:8
+CCPR1H 14 00 FF 00 CCPR1H:0:8
+CCP1CON 15 00 3F 00 CCP1M:0:4 DC1B:4:2
+WDTCON 18 08 1F 00 SWDTEN:0 WDTPS:1:4
+CMCON0 19 00 5F 40 CM:0:3 CIS:3 CINV:4 COUT:6
+CMCON1 1A 02 03 00 CMSYNC:0 T1GSS:1
+ADRESH 1E 00 FF 00 ADRESH:0:8
+ADCON0 1F 00 CF 00 ADON:0 GO_nDONE:1 CHS:2:2 VCFG:6 ADFM:7
+OPTION_REG 81 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 INTEDG:6 nGPPU:7
+TRISIO 85 3F 3F 08 TRISIO:0:6
+PIE1 8C 00 EF 00 TMR1IE:0 TMR2IE:1 OSFIE:2 CMIE:3 CCP1IE:5 ADIE:6 EEIE:7
+PCON 8E 10 33 00 nBOD:0 nPOR:1 SBODEN:4 ULPWUE:5
+OSCCON 8F 60 7F 0E SCS:0 LTS:1 HTS:2 OSTS:3 IRCF:4:3
+OSCTUNE 90 00 1F 00 TUN:0:5
+PR2 92 FF FF 00 PR2:0:8
+WPU 95 37 37 00 WPU:0:3 WPU4:4 WPU5:5
+IOC 96 00 3F 00 IOC:0:6
+VRCON 99 00 AF 00 VR:0:4 VRR:5 VREN:7
+EEDATA 9A 00 FF 00 EEDAT:0:8 EEDATA:0:8
+EEADR 9B 00 FF 00 EEADR:0:8
+EECON1 9C 00 0F 00 03 00 RD:0 WR:1 WREN:2 WRERR:3
+EECON2 9D 00 FF 00 EECON2:0:8
+ADRESL 9E 00 FF 00 ADRESL:0:8
+ANSEL 9F 0F 7F 00 ANS:0:4 ADCS:4:3
+'''
+
+gpio: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "GPIO"
+    width: 6
+    inputOnly: 0x8
+    analog: "0:0 1:1 2:2 4:3"
+    interrupts: "2:INT"
+    changeMask: 0x3F
+
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "GPIO2"
+
+timer1: PIC.PIC_Timer1 @ sysbus
+    dataspace: dataspace
+    number: 1
+    pin: "GPIO5"
+    gatePin: "GPIO4"
+
+timer2: PIC.PIC_Timer2 @ sysbus
+    dataspace: dataspace
+
+ccp1: PIC.PIC_CCP @ sysbus
+    dataspace: dataspace
+    timer2: timer2
+    number: 1
+    timer1: timer1
+    pin: "GPIO2"
+
+adc: PIC.PIC_ADC @ sysbus
+    dataspace: dataspace
+    family: "ansel"
+    ports: "GPIO"
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 2048
+    eeprom: 0x4200
+    eepromSize: 256

@@ -1,0 +1,9 @@
+// MAX31850K thermocouple converter on the 1-Wire bus on D2 (PD2), 4.7 kOhm pull-up; AD3..AD0 = 0101
+tc: Parts.MAX31850 @ portd 2
+    address: 5
+
+portd:
+    10 -> tc@0
+
+tc:
+    Data -> portd@2

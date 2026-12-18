@@ -1,0 +1,3 @@
+// Telaire T6713 CO2 module on the Mega's Serial1 (USART1, 19200 8E1, Modbus RTU slave 0x15)
+co2: Parts.T6713 @ sysbus
+    uart: usart1

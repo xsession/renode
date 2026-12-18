@@ -1,0 +1,2 @@
+// WitMotion WT901 (I2C) at 0x50 (SDA A4, SCL A5)
+imu: Parts.WT901 @ twi 0x50

@@ -1,0 +1,5 @@
+// GP8403 DAC module at 0x58 (A2..A0 low); VOUT0 -> A0 through a 1:1 divider (10 V range into the 5 V ADC)
+dac: Parts.GP8403 @ twi 0x58
+    adc: adc
+    channel0: 0
+    divider: 2.0

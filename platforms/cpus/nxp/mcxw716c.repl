@@ -1,0 +1,89 @@
+// NXP MCXW716C (MCXW716CMFTA/CxxxA): Arm Cortex-M33 (FPU, TrustZone) at up to 96 MHz, 1 MB flash, 128 KB RAM (CTCM 16 KB at
+// 0x04000000 + STCM 112 KB at 0x20000000), LPUART0/1, GPIOA-D, LPIT0, TPM0-2, LPTMR0/1, LPSPI, LPI2C, FlexCAN, ADC, and a
+// 2.4 GHz radio (BLE 5.3 / 802.15.4 / Zigbee/Thread/Matter) with its own core. Sources: MCUXpresso SDK device files
+// (nxp-mcuxpresso/mcux-sdk devices/MCXW716C: MCXW716C.h IRQn, base addresses and register structs; MCXW716C_features.h
+// FSL_FEATURE_FLASH_PFLASH_BLOCK_SIZE 0x100000; gcc/startup_MCXW716C.S RAM ranges 0x04000000-0x04004000 and
+// 0x20000000-0x2001C000), drivers/gpio/fsl_gpio.h.
+// Models: NXP_LPUART (LPUART0/1, BAUD at 0x10), NXP_RGPIO (GPIOA-D; IRQ = interrupt 0 of each port), S32K_LPIT (LPIT0: the
+// same VERID/PARAM/MCR/MSR/MIER/SETTEN/CLRTEN/TVALn/CVALn/TCTRLn map, checked against LPIT_Type).
+// Interrupts: 44/45 LPUART0/1, 36 LPIT0, 59/61/63/65 GPIOA-D interrupt 0, 37/38 TPM0/1. Non-secure aliases only (GPIOA-C
+// at 0x48010000..0x48030000, GPIOD at 0x40046000; the secure aliases at +0x10000000 are not mapped).
+// Not modelled: the radio and its core (out of scope), SCG0, SPC0, CMC0, MRCC/SYSCON-like gates (storage: the SDK clock
+// set-up that waits for SCG valid flags does not finish), PORTA-D (storage), TPM, LPTMR, LPSPI, LPI2C, I3C, FlexCAN,
+// ADC, VREF, EWM/WDOG, CRC, eDMA, ELE security, the flash controller FMU (storage). LPUART/LPIT clocks are fixed (12 MHz).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 48000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x100000
+
+ctcm: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x4000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x1C000
+
+lpuart0: UART.NXP_LPUART @ sysbus 0x40038000
+    frequency: 12000000
+    IRQ -> nvic@44
+
+lpuart1: UART.NXP_LPUART @ sysbus 0x40039000
+    frequency: 12000000
+    IRQ -> nvic@45
+
+gpioA: GPIOPort.NXP_RGPIO @ sysbus 0x48010000
+    IRQ -> nvic@59
+
+gpioB: GPIOPort.NXP_RGPIO @ sysbus 0x48020000
+    IRQ -> nvic@61
+
+gpioC: GPIOPort.NXP_RGPIO @ sysbus 0x48030000
+    IRQ -> nvic@63
+
+gpioD: GPIOPort.NXP_RGPIO @ sysbus 0x40046000
+    IRQ -> nvic@65
+
+lpit0: Timers.S32K_LPIT @ sysbus 0x4002F000
+    frequency: 12000000
+    IRQ -> nvic@36
+
+cmc0: Memory.ArrayMemory @ sysbus 0x40001000
+    size: 0x1000
+
+smscm: Memory.ArrayMemory @ sysbus 0x40015000
+    size: 0x1000
+
+spc0: Memory.ArrayMemory @ sysbus 0x40016000
+    size: 0x1000
+
+scg0: Memory.ArrayMemory @ sysbus 0x4001E000
+    size: 0x1000
+
+fmu0: Memory.ArrayMemory @ sysbus 0x40020000
+    size: 0x1000
+
+portA: Memory.ArrayMemory @ sysbus 0x40042000
+    size: 0x1000
+
+portB: Memory.ArrayMemory @ sysbus 0x40043000
+    size: 0x1000
+
+portC: Memory.ArrayMemory @ sysbus 0x40044000
+    size: 0x1000
+
+portD: Memory.ArrayMemory @ sysbus 0x40045000
+    size: 0x1000
+
+sysbus:
+    init:
+        Tag <0x4002D000 0x2000> "LPTMR0, LPTMR1"
+        Tag <0x40031000 0x2000> "TPM0, TPM1"
+        Tag <0x48984000 0x1000> "TPM2"
+        Tag <0x48948000 0x1000> "CIU2 (radio)"

@@ -1,0 +1,7 @@
+// MY9291 LED driver (one chip, 4 channels) bit-banged: DI <- D4 (PD4), DCKI <- D5 (PD5).
+ledd: Parts.MY92xx @ sysbus
+    chip: "MY9291"
+
+portd:
+    4 -> ledd@0
+    5 -> ledd@1

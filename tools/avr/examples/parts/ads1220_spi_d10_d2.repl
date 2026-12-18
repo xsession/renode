@@ -1,0 +1,7 @@
+// ADS1220 module on hardware SPI (mode 1): DOUT/DRDY -> D12, DIN <- D11, SCLK <- D13, CS <- D10 (PB2, slave address
+// 8 * 1 + 2); DRDY -> D2 (PD2); AVDD = 3.3 V
+ads1220: Sensors.ADS1220 @ spi 10
+    supply: 3.3
+
+ads1220:
+    Interrupt -> portd@2

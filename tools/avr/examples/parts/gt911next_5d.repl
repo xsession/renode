@@ -1,0 +1,3 @@
+// The GT911 replacement (compiled as GT911Next for the test) on I2C at 0x5D; INT -> D2 (PD2)
+touch: Parts.GT911 @ twi 0x5D
+    IRQ -> portd@2

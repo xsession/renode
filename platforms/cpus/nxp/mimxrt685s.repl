@@ -1,0 +1,181 @@
+// NXP i.MX RT685S (MIMXRT685SFVKB): Cortex-M33 (TrustZone-M, FPU) at 300 MHz + HiFi4 DSP (not emulated), 4.5 MB SRAM
+// seen at 0x00000000 (code) and 0x20000000 (data), and +0x10000000 for secure accesses; external flash on FlexSPI (XIP
+// window 0x08000000); Flexcomm 0-7 (here USARTs), CTIMER0-4, OS timer, TRNG, USB SRAM.
+// Sources: MCUXpresso SDK device header MIMXRT685S_cm33.h (base addresses, IRQ numbers: FLEXCOMM0-5 14-19,
+// FLEXCOMM6/7 43/44, CTIMER0-4 10/11/39/13/40, OS_EVENT 41, FLEXSPI 42, RNG 31) and the linker file
+// MIMXRT685Sxxxx_cm33_ram.ld (m_data 0x20180000, m_usb_sram 0x40140000 16 KB, m_flash 0x08000000).
+// Models and helpers as in the tree's imxrt500.repl (i.MX RT595, the same RT5xx/6xx platform): LPC_USART, LPC_CTimer,
+// NXP_OsTimer, LPC_Clock0 for CLKCTL0, flip-flop helpers for CLKCTL1 and the reset controllers; SysTick at a fixed 1 MHz
+// as there. Not modelled: boot ROM, FLEXCOMM14 (SPI) / 15 (I2C), USDHC0/1, USB HS, GPIO, DMA, DSP.
+
+cpu0: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic0
+
+nvic0: IRQControllers.NVIC @ {
+        sysbus 0xe000e000;
+        sysbus 0xf000e000
+    }
+    -> cpu0@0
+    systickFrequency: 1000000
+
+sram: Memory.MappedMemory @ {
+        sysbus 0x00000000;
+        sysbus 0x10000000;
+        sysbus 0x20000000;
+        sysbus 0x30000000
+    }
+    size: 0x480000
+
+flexspi: SPI.IMXRT_FlexSPI @ {
+        sysbus 0x40134000;
+        sysbus 0x50134000
+    }
+    ->nvic0@42
+
+// XIP window of the FlexSPI flash; a board can replace it
+flexspi_mem: Memory.MappedMemory @ {
+        sysbus 0x08000000;
+        sysbus 0x18000000
+    }
+    size: 0x800000
+
+usb_ram: Memory.MappedMemory @ {
+        sysbus 0x40140000;
+        sysbus 0x50140000
+    }
+    size: 0x4000
+
+ctimer0: Timers.LPC_CTimer @ {
+        sysbus 0x40028000;
+        sysbus 0x50028000
+    }
+    ->nvic0@10
+
+ctimer1: Timers.LPC_CTimer @ {
+        sysbus 0x40029000;
+        sysbus 0x50029000
+    }
+    ->nvic0@11
+
+ctimer2: Timers.LPC_CTimer @ {
+        sysbus 0x4002A000;
+        sysbus 0x5002A000
+    }
+    ->nvic0@39
+
+ctimer3: Timers.LPC_CTimer @ {
+        sysbus 0x4002B000;
+        sysbus 0x5002B000
+    }
+    ->nvic0@13
+
+ctimer4: Timers.LPC_CTimer @ {
+        sysbus 0x4002C000;
+        sysbus 0x5002C000
+    }
+    ->nvic0@40
+
+ostimer: Timers.NXP_OsTimer @ {
+        sysbus 0x40113000;
+        sysbus 0x50113000
+    }
+    frequency: 1000000
+    ->nvic0@41
+
+flexcomm0: UART.LPC_USART @ {
+        sysbus 0x40106000;
+        sysbus 0x50106000
+    }
+    ->nvic0@14
+
+flexcomm1: UART.LPC_USART @ {
+        sysbus 0x40107000;
+        sysbus 0x50107000
+    }
+    ->nvic0@15
+
+flexcomm2: UART.LPC_USART @ {
+        sysbus 0x40108000;
+        sysbus 0x50108000
+    }
+    ->nvic0@16
+
+flexcomm3: UART.LPC_USART @ {
+        sysbus 0x40109000;
+        sysbus 0x50109000
+    }
+    ->nvic0@17
+
+flexcomm4: UART.LPC_USART @ {
+        sysbus 0x40122000;
+        sysbus 0x50122000
+    }
+    ->nvic0@18
+
+flexcomm5: UART.LPC_USART @ {
+        sysbus 0x40123000;
+        sysbus 0x50123000
+    }
+    ->nvic0@19
+
+flexcomm6: UART.LPC_USART @ {
+        sysbus 0x40124000;
+        sysbus 0x50124000
+    }
+    ->nvic0@43
+
+flexcomm7: UART.LPC_USART @ {
+        sysbus 0x40125000;
+        sysbus 0x50125000
+    }
+    ->nvic0@44
+
+clkctl0: Miscellaneous.LPC_Clock0 @ {
+        sysbus 0x40001000;
+        sysbus 0x50001000
+    }
+
+clkctl1: Python.PythonPeripheral @ {
+        sysbus 0x40021000;
+        sysbus 0x50021000
+    }
+    size: 0x1000
+    initable: true
+    filename: "scripts/pydev/flipflop.py"
+
+rstctl0: Python.PythonPeripheral @ {
+        sysbus 0x40000000;
+        sysbus 0x50000000
+    }
+    size: 0x1000
+    initable: true
+    filename: "scripts/pydev/flipflop.py"
+
+rstctl1: Python.PythonPeripheral @ {
+        sysbus 0x40020000;
+        sysbus 0x50020000
+    }
+    size: 0x1000
+    initable: true
+    filename: "scripts/pydev/flipflop.py"
+
+trng: Miscellaneous.IMX_TRNG @ {
+        sysbus 0x40138000;
+        sysbus 0x50138000
+    }
+    ->nvic0@31
+
+dwt: Miscellaneous.DWT @ {
+        sysbus 0xe0001000;
+        sysbus 0xf0001000
+    }
+    frequency: 72000000
+
+sysbus:
+    init:
+        Tag <0x40100000 0x4000> "GPIO"
+        Tag <0x40126000 0x1000> "FLEXCOMM14 (SPI)"
+        Tag <0x40127000 0x1000> "FLEXCOMM15 (I2C)"
+        Tag <0x40136000 0x2000> "USDHC0/1"
+        Tag <0x40144000 0x1000> "USBHSD"

@@ -1,0 +1,3 @@
+// DFRobot C4001 (SEN0609/SEN0610) with the board's switch on I2C, at 0x2A (address switch at 0)
+radar: Parts.C4001 @ twi 0x2A
+    i2c: true

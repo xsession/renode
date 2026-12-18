@@ -1,0 +1,5 @@
+// MAX30101 pulse oximeter at 0x57 on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+ppg: Sensors.MAX30101 @ twi 0x57
+
+ppg:
+    Interrupt -> portd@2

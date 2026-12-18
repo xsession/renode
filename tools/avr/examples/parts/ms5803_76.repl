@@ -1,0 +1,2 @@
+// MS5803-14BA pressure sensor at 0x76 (PS high, CSB high) on SDA/SCL (A4/A5)
+depth: Sensors.MS5803 @ twi 0x76

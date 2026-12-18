@@ -1,0 +1,3 @@
+// HDC2010 humidity and temperature sensor at 0x40 (ADDR to GND) on SDA/SCL (A4/A5)
+hdc: Sensors.HDC2080 @ twi 0x40
+    variant: "HDC2010"

@@ -1,0 +1,5 @@
+// TMP1075 temperature sensor at 0x48 (A2..A0 to GND) on SDA/SCL (A4/A5); ALERT -> D2 (PD2), active low after power-on
+tmp1075: Sensors.TMP1075 @ twi 0x48
+
+tmp1075:
+    Interrupt -> portd@2

@@ -1,0 +1,84 @@
+// Puya PY32F002A (PY32F002AF15P6, -L15U6, -W15U6 ...): Arm Cortex-M0+ at up to 24 MHz, 20 KB flash, 3 KB SRAM, USART1, SPI1,
+// I2C, TIM1, TIM16, LPTIM, ADC, 2 comparators; GPIO ports A, B, F. Sources: py32f002ax5.h of the PY32F0xx CMSIS pack (as in
+// IOsetting/py32f0-template: IRQn, base addresses, FLASH_END/SRAM_END, register structs) and the PY32F002Axx SVD of the same
+// project (register offsets, reset values, bit fields); system_py32f0xx.c (HSI table, calibration word at 0x1FFF0F04).
+// Register layouts: USART = STM32F1 style (SR, DR, BRR, CR1-3, GTPR) -> STM32_UART; GPIO = STM32 G0 style (MODER..BRR, reset
+// MODER 0xEBFFFFFF / PUPDR 0x24000000 on port A, 0xFFFFFFFF on B and F) -> STM32_GPIOPort; TIM1/TIM16 = STM32 timers;
+// RCC = PY32F0_RCC (HSI 4-24 MHz by ICSCR.HSI_FS).
+// Not modelled: EXTI (its layout differs from the STM32 models: RTSR 0x00, FTSR 0x04, SWIER 0x08, PR 0x0C, EXTICR 0x60,
+// IMR 0x80), the flash interface (ACR/KEYR/SR/CR kept as storage: programming does nothing), LPTIM, ADC, COMP, SPI1, I2C,
+// IWDG, CRC, SYSCFG (storage), the factory boot loader and calibration bytes (zeros: SystemInit then selects HSI 8 MHz).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 8000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ { sysbus 0x08000000; sysbus 0x00000000 }
+    size: 0x5000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0xC00
+
+// system memory (boot loader), user option bytes and the factory information (HSI/LSI calibration) at 0x1FFF0F00
+systemMemory: Memory.MappedMemory @ sysbus 0x1FFF0000
+    size: 0x1000
+
+rcc: Miscellaneous.PY32F0_RCC @ sysbus 0x40021000
+    systick: nvic
+    timers: [timer1, timer16]
+    IRQ -> nvic@4
+
+flashInterface: Memory.ArrayMemory @ sysbus 0x40022000
+    size: 0x400
+
+syscfg: Memory.ArrayMemory @ sysbus 0x40010000
+    size: 0x400
+
+usart1: UART.STM32_UART @ sysbus <0x40013800, +0x400>
+    frequency: 8000000
+    -> nvic@27
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x50000000, +0x400>
+    modeResetValue: 0xEBFFFFFF
+    outputSpeedResetValue: 0x0C000000
+    pullUpPullDownResetValue: 0x24000000
+    numberOfAFs: 16
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x50000400, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    pullUpPullDownResetValue: 0x00000000
+    numberOfAFs: 16
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ sysbus <0x50001400, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    pullUpPullDownResetValue: 0x00000000
+    numberOfAFs: 16
+
+timer1: Timers.STM32_Timer @ sysbus 0x40012C00
+    UpdateInterrupt -> nvic@13
+    CaptureCompareInterrupt -> nvic@14
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+timer16: Timers.STM32_Timer @ sysbus 0x40014400
+    IRQ -> nvic@21
+    frequency: 8000000
+    initialLimit: 0xFFFF
+
+sysbus:
+    init:
+        Tag <0x40021800 0x400> "EXTI"
+        Tag <0x40007C00 0x400> "LPTIM"
+        Tag <0x40012400 0x400> "ADC"
+        Tag <0x40010200 0x10> "COMP1, COMP2"
+        Tag <0x40013000 0x400> "SPI1"
+        Tag <0x40005400 0x400> "I2C"
+        Tag <0x40003000 0x400> "IWDG"
+        Tag <0x40007000 0x400> "PWR"
+        Tag <0x40023000 0x400> "CRC"
+        Tag <0x40015800 0x400> "DBGMCU"

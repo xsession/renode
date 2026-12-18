@@ -1,0 +1,19 @@
+// KY-038 sound module: AO -> A0, DO -> D2; HC-020K slot speed sensor (20 slots) -> D3; AM312 PIR -> D4
+snd: Parts.SoundSensorModule @ sysbus
+    adc: adc
+    channel: 0
+
+slot: Parts.SlotSpeedSensor @ sysbus
+    slots: 20
+    rpm: 300
+
+pir: Parts.AM312 @ sysbus
+
+snd:
+    DigitalOut -> portd@2
+
+slot:
+    Output -> portd@3
+
+pir:
+    Output -> portd@4

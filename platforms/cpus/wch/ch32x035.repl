@@ -1,0 +1,79 @@
+// WCH CH32X035 (CH32X035C8T6, -F8U6, -G8U6, -R8T6 ...): QingKe V4C RISC-V (RV32IMAC + WCH's XW compressed extension) at up to
+// 48 MHz from the internal 48 MHz HSI (no PLL), 62 KB code flash, 20 KB SRAM, USART1-4, TIM1-3, USB FS, USB PD, PIOC.
+// Sources: openwch/ch32x035 (EVT example project CH32X035C8T6++): ch32x035.h (IRQn, base addresses, GPIO/USART/RCC/AFIO
+// structs), Ld/Link.ld (FLASH 0x00000000 62K, RAM 0x20000000 20K), system_ch32x035.c (HSI 48 MHz, HPRE dividers),
+// .cproject (rv32imac + "XW"). USART: STATR/DATAR/BRR/CTLR1-3/GPR = the STM32F1 layout -> STM32_UART; GPIO: CFGLR/CFGHR/
+// INDR/OUTDR/BSHR/BCR/LCKR = the STM32F1 layout -> STM32F1GPIOPort, plus CFGXR/BSXR at 0x1C/0x20 for pins 16-23.
+// Interrupts: 12 SysTick, 14 software, 20 EXTI7_0, 32 USART1, 39 USART2, 42 USART3, 43 USART4, 35 TIM1_UP, 38 TIM2_UP, 54 TIM3.
+// Not modelled: pins 16-23 of the ports (CFGXR/BSXR: the F1 model has 16 pins), the XW instructions (firmware built by
+// MounRiver's toolchain with XW enabled does not run; build with plain rv32imac), the HPE hardware stacking of the
+// QingKe core, the HCLK divider (SysTick runs at the 48 MHz of SetSysClockTo48_HSI, the EVT default), TIM1-3, DMA, ADC,
+// OPA/comparators, I2C, SPI, USBFS, USBPD, PIOC, AFIO/EXTI, flash interface, PWR, IWDG/WWDG.
+
+cpu: CPU.RiscV32 @ sysbus
+    cpuType: "rv32imac_zicsr_zifencei"
+    privilegedArchitecture: PrivilegedArchitecture.Priv1_11
+    timeProvider: empty
+    hartId: 0
+
+pfic: WCH.WCH_PFIC @ sysbus 0xE000E000
+    cpu: cpu
+    0 -> cpu@11
+
+systick: WCH.WCH_SysTick @ sysbus 0xE000F000
+    frequency: 48000000
+    IRQ -> pfic@12
+    SWI -> pfic@14
+
+// 62 KB on the chip; Renode maps whole 4 KB pages
+flash: Memory.MappedMemory @ {
+        sysbus 0x00000000;
+        sysbus 0x08000000
+    }
+    size: 0x10000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x5000
+
+// system flash (boot loader) and option bytes: blank
+bootrom: Memory.MappedMemory @ sysbus 0x1FFF0000
+    size: 0x10000
+
+rcc: WCH.WCH_RCC @ sysbus 0x40021000
+
+usart1: UART.STM32_UART @ sysbus <0x40013800, +0x400>
+    frequency: 48000000
+    IRQ -> pfic@32
+
+usart2: UART.STM32_UART @ sysbus <0x40004400, +0x400>
+    frequency: 48000000
+    IRQ -> pfic@39
+
+usart3: UART.STM32_UART @ sysbus <0x40004800, +0x400>
+    frequency: 48000000
+    IRQ -> pfic@42
+
+usart4: UART.STM32_UART @ sysbus <0x40004C00, +0x400>
+    frequency: 48000000
+    IRQ -> pfic@43
+
+gpioPortA: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010800, +0x400>
+
+gpioPortB: GPIOPort.STM32F1GPIOPort @ sysbus <0x40010C00, +0x400>
+
+gpioPortC: GPIOPort.STM32F1GPIOPort @ sysbus <0x40011000, +0x400>
+
+sysbus:
+    init:
+        Tag <0x40000000 0x800> "TIM2, TIM3"
+        Tag <0x40012C00 0x400> "TIM1"
+        Tag <0x40007000 0x400> "PWR"
+        Tag <0x40010000 0x400> "AFIO"
+        Tag <0x40010400 0x400> "EXTI"
+        Tag <0x40020000 0x400> "DMA1"
+        Tag <0x40022000 0x400> "FLASH"
+        Tag <0x40026000 0x400> "OPA"
+        Tag <0x40026C00 0x400> "PIOC"
+        Tag <0x40012400 0x400> "ADC1"
+        Tag <0x40013000 0x400> "SPI1"
+        Tag <0x40005400 0x400> "I2C1"

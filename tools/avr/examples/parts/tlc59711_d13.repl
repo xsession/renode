@@ -1,0 +1,7 @@
+// TLC59711 breakout: SCKI <- D13 (PB5), SDTI <- D11 (PB3), bit-banged
+ledc: Parts.TLC59711 @ sysbus
+    chips: 1
+
+portb:
+    5 -> ledc@0
+    3 -> ledc@1

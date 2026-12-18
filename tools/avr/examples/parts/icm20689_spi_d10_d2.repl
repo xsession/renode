@@ -1,0 +1,6 @@
+// ICM-20689 IMU on hardware SPI: SDO -> D12, SDI <- D11, SCLK <- D13, nCS <- D10 (PB2, 8 * 1 + 2); INT -> D2 (PD2)
+imu: Sensors.MPU6500 @ spi 10
+    variant: "ICM20689"
+
+imu:
+    Interrupt -> portd@2

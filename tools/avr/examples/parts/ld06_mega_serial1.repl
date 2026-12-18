@@ -1,0 +1,3 @@
+// LDROBOT LD06 lidar on the Mega's Serial1 (RX1 D19 <- lidar Tx, 230400 baud)
+lidar: Parts.LD06 @ sysbus
+    uart: usart1

@@ -1,0 +1,7 @@
+// PT4115 LED driver module (RS 0.13 ohm: 0.77 A nominal, VIN 12 V), DIM <- D9 (PB1).
+ledd: Parts.PT4115 @ sysbus
+    rs: 0.13
+    vin: 12
+
+portb:
+    1 -> ledd@0

@@ -1,0 +1,8 @@
+// AD7705 module (4.9152 MHz crystal, 2.5 V reference) on hardware SPI: DOUT -> D12, DIN <- D11, SCLK <- D13, CS <- D10
+// (PB2, slave address 8 * 1 + 2); DRDY -> D2 (PD2)
+adc7705: Sensors.AD7705 @ spi 10
+    reference: 2.5
+    masterClock: 4915200
+
+adc7705:
+    Interrupt -> portd@2

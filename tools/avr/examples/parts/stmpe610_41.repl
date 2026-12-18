@@ -1,0 +1,5 @@
+// STMPE610 resistive touch controller on I2C at 0x41 (ADDR0 low; Adafruit's default); INT -> D2 (PD2)
+touch: Parts.STMPE610 @ twi 0x41
+
+touch:
+    Interrupt -> portd@2

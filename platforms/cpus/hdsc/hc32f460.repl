@@ -1,0 +1,95 @@
+// HDSC/XHSC HC32F460 (HC32F460KETA, -PETB, -JETA: the 512 KB "E" parts): Arm Cortex-M4F at up to 200 MHz, 512 KB flash,
+// 188 KB SRAM at 0x1FFF8000 (SRAMH 32 KB + SRAM1 64 KB + SRAM2 64 KB + SRAM3 28 KB, one contiguous range) and 4 KB
+// retention SRAM at 0x200F0000, 1 KB OTP at 0x03000C00. Sources: hc32f460.h of the HC32F460 DDL (as packaged in
+// shadow578/framework-hc32f46x-ddl: peripheral bases, IRQn 0-143, en_int_src_t, register structs), its hc32f46x_param.ld
+// (memory), hc32f460_gpio.c, hc32f460_interrupts.c, hc32f460_clk.c, system_hc32f460.c.
+// Interrupts: NVIC IRQ 0-127 take the event source chosen in INTC SELn, IRQ 128-143 are the shared vectors (VSSEL);
+// the INTC model routes the sources below. Modelled: USART1-4 (polled and interrupts), PORT A-E/H with EIRQ0-15, SYSREG
+// clock selection (HRC/MRC/XTAL/MPLL -> SysTick).
+// Not modelled (tags or storage): Timer0/TimerA/Timer4/Timer6, ADC, DMA, SPI, I2C, I2S, CAN, USB FS, SDIO, QSPI, AES/HASH/
+// TRNG/CRC, RTC, WDT/SWDT, EFM (flash controller: storage), SRAMC, MSTP/FCG clock gates (storage: every peripheral runs).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 8000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x80000
+
+otp: Memory.MappedMemory @ sysbus 0x03000C00
+    size: 0x400
+
+sram: Memory.MappedMemory @ sysbus 0x1FFF8000
+    size: 0x2F000
+
+retentionSram: Memory.MappedMemory @ sysbus 0x200F0000
+    size: 0x1000
+
+intc: IRQControllers.HC32F460_INTC @ sysbus 0x40051000
+    [0-143] -> nvic@[0-143]
+
+sysreg: Miscellaneous.HC32F460_SYSREG @ sysbus 0x40054000
+    systick: nvic
+
+port: GPIOPort.HC32F460_PORT @ sysbus 0x40053800
+    [96-111] -> intc@[0-15]
+
+usart1: UART.HC32F460_USART @ sysbus 0x4001D000
+    ErrorIRQ -> intc@278
+    RxIRQ -> intc@279
+    TxIRQ -> intc@280
+    TxCompleteIRQ -> intc@281
+
+usart2: UART.HC32F460_USART @ sysbus 0x4001D400
+    ErrorIRQ -> intc@283
+    RxIRQ -> intc@284
+    TxIRQ -> intc@285
+    TxCompleteIRQ -> intc@286
+
+usart3: UART.HC32F460_USART @ sysbus 0x40021000
+    ErrorIRQ -> intc@288
+    RxIRQ -> intc@289
+    TxIRQ -> intc@290
+    TxCompleteIRQ -> intc@291
+
+usart4: UART.HC32F460_USART @ sysbus 0x40021400
+    ErrorIRQ -> intc@293
+    RxIRQ -> intc@294
+    TxIRQ -> intc@295
+    TxCompleteIRQ -> intc@296
+
+// EFM (flash wait states, FAPRT/FRMC ...), MSTP (FCG0-3 peripheral clock gates), SRAMC: kept as storage
+efm: Memory.ArrayMemory @ sysbus 0x40010400
+    size: 0x400
+
+mstp: Memory.ArrayMemory @ sysbus 0x40048000
+    size: 0x400
+
+sramc: Memory.ArrayMemory @ sysbus 0x40050800
+    size: 0x400
+
+sysbus:
+    init:
+        Tag <0x40024000 0x800> "TMR01, TMR02"
+        Tag <0x40015000 0x1800> "TMRA1-6"
+        Tag <0x40017000 0x400> "TMR41"
+        Tag <0x40024800 0x800> "TMR42, TMR43"
+        Tag <0x40018000 0xC00> "TMR61-63"
+        Tag <0x40040000 0x800> "ADC1, ADC2"
+        Tag <0x40053000 0x800> "DMA1, DMA2"
+        Tag <0x4001C000 0x800> "SPI1, SPI2"
+        Tag <0x40020000 0x800> "SPI3, SPI4"
+        Tag <0x4004E000 0xC00> "I2C1-3"
+        Tag <0x40070400 0x400> "CAN"
+        Tag <0x400C0000 0x40000> "USBFS"
+        Tag <0x4004C000 0x400> "RTC"
+        Tag <0x40049000 0x800> "WDT, SWDT"
+        Tag <0x40008000 0x1000> "AES, HASH, CRC"
+        Tag <0x40041000 0x400> "TRNG"
+        Tag <0x40010800 0x400> "AOS"
+        Tag <0x40055400 0x400> "PERIC"

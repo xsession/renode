@@ -1,0 +1,13 @@
+// Senseair S8 on SoftwareSerial: MCU RX D2 (PD2) <- sensor TX, MCU TX D3 (PD3) -> sensor RX, 9600 bps, Modbus RTU
+// (the PinUART listens to the bus view 8+bit of the TX pin: high while the pin is still an input)
+s8uart: Parts.PinUART @ portd 3
+    baud: 9600
+
+portd:
+    11 -> s8uart@0
+
+s8uart:
+    TX -> portd@2
+
+s8: Parts.SenseairS8 @ sysbus
+    uart: s8uart

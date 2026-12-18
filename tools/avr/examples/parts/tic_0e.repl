@@ -1,0 +1,4 @@
+// Pololu Tic T825 on the Uno's I2C at its default address 14 (0x0E), VIN 12 V.
+tic: Parts.PololuTic @ twi 0x0E
+    model: "T825"
+    vin: 12

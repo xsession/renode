@@ -1,0 +1,66 @@
+// TI CC2340R5 (SimpleLink Low Power F3, CC2340R52/R53 parts): Arm Cortex-M0+ at 48 MHz, 512 KB flash, 36 KB SRAM, 2.4 GHz
+// radio (BLE 5.3 / proprietary) with its own LRF engine, UART0, SPI0, I2C0, LGPT0-3 timers, SYSTIM, RTC, ADC, AES, DIO0-25.
+// Sources: Zephyr dts/arm/ti/cc23x0.dtsi and cc2340r5.dtsi (memories, CPU 48 MHz, interrupt numbers, 26 DIOs); TI SimpleLink
+// LPF3 device headers in zephyrproject-rtos/hal_ti simplelink_lpf3/source/ti/devices/cc23x0r5/inc: hw_memmap.h (bases),
+// hw_ints.h (INT_GPIO_COMB = 21 = IRQ 5, INT_UART0_COMB = 27 = IRQ 11), hw_uart.h, hw_gpio.h, hw_ioc.h.
+// UART0 is the tree's PL011: hw_uart.h has the PL011 map (DR 0, RSR_ECR 4, FR 0x18, IBRD 0x24, FBRD 0x28, LCRH 0x2C, CTL
+// 0x30, IFLS 0x34, IMSC 0x38, RIS 0x3C, MIS 0x40, ICR 0x44, DMACTL 0x48) with the same bits for UARTEN/TXE/RXE, TXFF/RXFE,
+// RX/TX/RT interrupts; the CC23 additions EOT (b11) and DMA-done (b12/13) interrupts are not modelled, and the PL011 ID
+// registers at 0xFE0-0xFFC read the ARM values (CC23 has none there). The FIFO depth is not given in the header: 1 here.
+// GPIO: CC23X0_GPIO + CC23X0_IOC (new models, batch-4 chips-new).
+// Boot: the ROM boot code (0x0F000000) that checks CCFG and the trims from FCFG is not emulated: the CPU starts from the
+// vector table in flash at 0. FCFG and CCFG are plain memory (all 0 unless loaded).
+// Not modelled (tags): the radio (LRFD, out of scope), CKMD/CLKCTL/PMCTL clock and power control, SYSTIM, RTC, LGPT0-3,
+// SPI0, I2C0, ADC, AES, DMA, EVTSVT/EVTULL event fabric, VIMS, flash controller.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 48000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x80000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x9000
+
+fcfg: Memory.MappedMemory @ sysbus 0x4E000000
+    size: 0x1000
+
+ccfg: Memory.MappedMemory @ sysbus 0x4E020000
+    size: 0x1000
+
+ioc: Miscellaneous.CC23X0_IOC @ sysbus 0x40003000
+
+gpio: GPIOPort.CC23X0_GPIO @ sysbus 0x40023000
+    ioc: ioc
+    IRQ -> nvic@5
+
+uart0: UART.PL011 @ sysbus 0x40034000
+    frequency: 48000000
+    -> nvic@11
+
+sysbus:
+    init:
+        Tag <0x40000000 0x1000> "PMCTL"
+        Tag <0x40001000 0x1000> "CKMD"
+        Tag <0x40002000 0x1000> "RTC"
+        Tag <0x40004000 0x1000> "SYS0"
+        Tag <0x40005000 0x1000> "EVTULL"
+        Tag <0x40006000 0x1000> "PMUD"
+        Tag <0x40020000 0x1000> "CLKCTL"
+        Tag <0x40021000 0x1000> "FLASH"
+        Tag <0x40022000 0x1000> "SYSTIM"
+        Tag <0x40024000 0x1000> "VIMS"
+        Tag <0x40025000 0x1000> "EVTSVT"
+        Tag <0x40026000 0x1000> "DMA"
+        Tag <0x40030000 0x1000> "SPI0"
+        Tag <0x40038000 0x1000> "I2C0"
+        Tag <0x40050000 0x1000> "ADC"
+        Tag <0x40060000 0x4000> "LGPT0-3"
+        Tag <0x40080000 0x20000> "LRFD (radio)"
+        Tag <0x400C0000 0x1000> "AES"

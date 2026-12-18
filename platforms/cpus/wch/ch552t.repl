@@ -1,0 +1,54 @@
+// UNFINISHED: the tree's 8051 models lack the CH552's own blocks (CLOCK_CFG/SAFE_MOD clock set-up, T2MOD fast timer clocks, UART1 with SBAUD1, the ROM_* flash/Data-Flash interface, P1/P3 pin modes, USB device, PWM, SPI, ADC, touch keys, extended interrupts IE_EX); see below.
+// WCH CH552T (TSSOP20; CH552G is SOP16): enhanced 1T 8051 (E8051), 16 KB flash-ROM (14 KB application + 2 KB boot loader at
+// 0x3800), 128 B Data-Flash, 256 B internal RAM, 1 KB xRAM (shared with the USB buffers), internal 24 MHz clock from a PLL.
+// Sources: the CH554/CH552 SFR header (ch554.h in Blinkinlabs/ch554_sdcc, after WCH's CH554.H): SFR addresses, CLOCK_CFG
+// divider table (Fsys 187.5 kHz .. 32 MHz from Fpll), T2MOD timer-clock bits (reset use Fsys/12 for timers 0/1/2), 8052
+// Timer 2 at T2CON 0xC8 / RCAP2 0xCA / T2 0xCC; WCH product page for the memory sizes.
+//
+// What the tree's MCS51 models give: the standard 8051 instruction set, ports P1 and P3 (quasi-bidirectional, which is the
+// reset mode of P1_MOD_OC/P1_DIR_PU and P3_MOD_OC/P3_DIR_PU), Timer 0/1 in modes 0-3, the 8052 Timer 2 (auto-reload, baud
+// generator), UART0 (SCON/SBUF) with the Timer 1 or Timer 2 baud rate, IE/IP interrupts with INT0/INT1, IDLE/power-down.
+// `frequency: 24000000` with `clocks: 12`: timers count Fsys/12 as after reset (T2MOD = 0); the core counts 12 clocks per
+// machine cycle, so instructions run slower than on the real 1T core. The clock set by CLOCK_CFG is not followed.
+// Missing for this part:
+// - CLOCK_CFG (0xB9) and SAFE_MOD (0xA1, 55h/AAh sequence; reads give the chip ID 0x52 on the real part): storage only.
+// - T2MOD (0xC9) bTMR_CLK/bT2_CLK/bT1_CLK/bT0_CLK fast timer clocks, Timer 2 capture (T2CAP1).
+// - UART1 (SCON1 0xC0, SBUF1 0xC1, SBAUD1 0xC2), the extended interrupt enables IE_EX (0xE8) / IP_EX (0xE9) and their vectors
+//   (0x3B and up), GPIO_IE (0xC7) pin wake-up interrupts.
+// - Flash-ROM and Data-Flash programming (ROM_ADDR 0x84/0x85, ROM_DATA 0x8E/0x8F, ROM_CTRL 0x86; Data-Flash at 0xC000 of the
+//   code space): writes do nothing.
+// - P1_MOD_OC/P1_DIR_PU (0x92/0x93), P3_MOD_OC/P3_DIR_PU (0x96/0x97) push-pull and open-drain modes, PIN_FUNC (0xC6).
+// - USB device (USB_CTRL 0xE2, UDEV_CTRL 0xD1, endpoints, the USB buffers in xRAM), PWM1/PWM2, SPI0, ADC, touch keys,
+//   WDOG_COUNT/GLOBAL_CFG watchdog, RESET_KEEP, WAKE_CTRL.
+// - XBUS_AUX (0xA2) DPS: the core's dual pointer is the Atmel kind (DPTR1 at 0x84/0x85, which on this part are ROM_ADDR).
+
+cpu: CPU.MCS51 @ sysbus
+    cpuType: "ch552t"
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x4000
+
+ram: MCS51.MCS51_RAM @ sysbus 0x100000
+    cpu: cpu
+    size: 256
+
+xram: Memory.MappedMemory @ sysbus 0x200000
+    size: 0x400
+
+system: MCS51.MCS51_System @ sysbus 0x300000
+    cpu: cpu
+    frequency: 24000000
+    clocks: 12
+    timer2: true
+    watchdog: false
+
+port1: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 1
+
+port3: MCS51.MCS51_Port @ sysbus
+    system: system
+    number: 3
+
+uart: MCS51.MCS51_UART @ sysbus
+    system: system

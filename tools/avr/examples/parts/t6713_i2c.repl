@@ -1,0 +1,2 @@
+// Telaire T6713 CO2 module on I2C at 0x15 (A4 SDA, A5 SCL; pin 6 left open at power-up)
+co2: Parts.T6713 @ twi 0x15

@@ -1,0 +1,16 @@
+// Noctua NF-A4x10 5V PWM (Noctua specification page: 5000 rpm max, 1050 rpm at 20 % PWM, 0 rpm at 0 % PWM) as the
+// tree's 4-wire PWM fan: control <- D9 (PB1, OC1A at 25 kHz), tach -> D2 (PD2, INPUT_PULLUP). Below 20 % the fan
+// is taken to hold 1050 rpm and stop only at 0 % (type B: the spec page gives only the two points). Spin-up time
+// constant: not published, 0.5 s as the tree's fan example.
+fan: Parts.PwmFan @ sysbus
+    maxRpm: 5000
+    minRpm: 1050
+    minDuty: 0.2
+    type: "B"
+    timeConstant: 0.5
+
+portb:
+    1 -> fan@0
+
+fan:
+    Tach -> portd@2

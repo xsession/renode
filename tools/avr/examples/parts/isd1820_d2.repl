@@ -1,0 +1,12 @@
+// ISD1820 voice module (ROSC 100k: 10 s) on an Uno: REC <- D2 (PD2), PLAYE <- D3 (PD3), PLAYL <- D4 (PD4),
+// RECLED -> D5 (PD5).
+voice: Parts.ISD1820 @ sysbus
+    duration: 10
+
+portd:
+    2 -> voice@0
+    3 -> voice@1
+    4 -> voice@2
+
+voice:
+    RecLed -> portd@5

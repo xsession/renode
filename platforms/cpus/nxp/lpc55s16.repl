@@ -1,0 +1,30 @@
+// NXP LPC55S16 / LPC55S14: Cortex-M33 (TrustZone-M, FPU) up to 150 MHz, 256 KB flash, 96 KB SRAM (SRAM0-2 64 KB at
+// 0x20000000, USB SRAM 16 KB at 0x20010000, SRAM-X 16 KB at 0x04000000), Flexcomm 0-7 (here all USARTs), CTIMER0-4,
+// CAN-FD (tagged). The peripherals, their addresses and IRQ numbers are those of the LPC55S69 file this one uses: the
+// MCUXpresso SDK header LPC55S16.h gives the same FLEXCOMM0-7 (0x40086000-0x4008A000, 0x40096000-0x40098000; IRQ 14-21)
+// and CTIMER0-4 (0x40008000, 0x40009000, 0x40028000-0x4002A000; IRQ 10, 11, 36, 13, 37). Memories from the SDK linker
+// file LPC55S16_flash.ld (m_data 0x20000000 64 KB, m_usb_sram 0x20010000 16 KB, m_sramx 0x04000000 16 KB) and the flash
+// end from LPC55S16.h (FLASH_NMPA_BASE 0x3FC00: flash is 256 KB). Clocks are not modelled (SysTick 150 MHz as on the
+// LPC55S69 file). Not modelled: FLEXCOMM8 (high-speed SPI), CAN-FD 0x4009D000 (IRQ 43/44), USB FS/HS, GPIO, PINT, DMA.
+using "platforms/cpus/nxp/lpc55s69.repl"
+
+flash:
+    size: 0x40000
+
+sramx:
+    size: 0x4000
+
+sram:
+    size: 0x10000
+
+usbSram: Memory.MappedMemory @ {
+        sysbus 0x20010000;
+        sysbus 0x30010000
+    }
+    size: 0x4000
+
+sysbus:
+    init add:
+        Tag <0x4009D000 0x1000> "CAN0"
+        Tag <0x5009D000 0x1000> "CAN0 (secure)"
+        Tag <0x4009F000 0x1000> "FLEXCOMM8 (HS SPI)"

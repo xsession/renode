@@ -1,0 +1,28 @@
+// Silicon Labs EFR32BG22C224F512IM40: Blue Gecko series 2 config 2, Cortex-M33 at 76.8 MHz, 512 KB flash (8 KB pages),
+// 32 KB SRAM, Bluetooth LE 5.2 radio. The tree's efr32xg22.repl is this die (EFR32xG22); this file gives it the
+// BG22C224F512's memory sizes the way the tree's BRD4182A/BRD4402A board files do (flash minus the last page, which is
+// the lock-bits page, MSC flashSize/flashPageSize).
+// Sources: Gecko SDK 4.4 platform/Device/SiliconLabs/EFR32BG22/Include/efr32bg22c224f512im40.h (FLASH_SIZE 0x80000,
+// FLASH_PAGE_SIZE 0x2000, SRAM_SIZE 0x8000, every base address and IRQn of efr32xg22.repl checked against it: USART0
+// 0x4005C000 RX/TX 13/14, TIMER0-4 0x40048000.. 7-11, EUART0 62/63, GPIO odd/even 25/26, RTCC 12, MSC 49).
+// The SysTick clock (38.4 MHz) and the 38.4 MHz HFXO are the xG22 file's / board files' choices; the HFXO frequency
+// belongs to the board's crystal. DEVINFO keeps the xG22 file's EFR32MG22 family code: the tree's DeviceFamily list has
+// no BG22 entry.
+
+using "platforms/cpus/silabs/efr32s2/efr32xg22.repl"
+
+sram:
+    size: 0x8000
+
+flash:
+    size: 0x7E000
+
+lockbitsdata: Miscellaneous.SiLabs.SiLabs_LockbitsData @ sysbus 0x7E000
+    size: 0x2000
+
+msc:
+    flashSize: 0x80000
+    flashPageSize: 0x2000
+
+cmu:
+    hfxoFrequency: 38400000

@@ -1,0 +1,10 @@
+// ADS1292R breakout (ProtoCentral pinout names) on hardware SPI mode 1: DOUT -> D12, DIN <- D11, SCLK <- D13, CS <- D10
+// (PB2, slave address 8 * 1 + 2); DRDY -> D2 (PD2), START <- D5 (PD5), PWDN/RESET <- D4 (PD4)
+ecg: Sensors.ADS1292R @ spi 10
+
+portd:
+    5 -> ecg@0
+    4 -> ecg@1
+
+ecg:
+    Interrupt -> portd@2

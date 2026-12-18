@@ -1,0 +1,3 @@
+// HD107S strip of 8 LEDs (APA102 protocol) on hardware SPI: DI on MOSI D11 (PB3), CI on SCK D13 (PB5); no chip select
+leds: Parts.APA102 @ spi -1
+    count: 8

@@ -1,0 +1,9 @@
+// AC light dimmer module on 50 Hz mains with a resistive lamp: Z-C -> D2 (PD2, INT0), PWM (gate) <- D3 (PD3).
+dimmer: Parts.AcDimmer @ sysbus
+    frequency: 50
+
+portd:
+    3 -> dimmer@0
+
+dimmer:
+    ZeroCross -> portd@2

@@ -1,0 +1,21 @@
+// iPower GM2804 gimbal motor on a SimpleFOC Shield v2 (L6234) on an Uno, the shield's single-board pads:
+// PWM A D9 (PB1), B D5 (PD5), C D6 (PD6), enable D8 (PB0); VM 12 V.
+// Motor: 12N14P = 7 pole pairs, 9 ohm phase resistance (iFlight's listing: 9 ohm +-5 %; RobotShop lists 5.57 ohm).
+// Inductance, back-EMF constant, inertia: not published - the BldcMotor defaults (2 mH, 0.05 V s/rad, 2e-5 kg m^2).
+motor: Parts.BldcMotor @ sysbus
+    polePairs: 7
+    resistance: 9.0
+    inductance: 0.002
+
+shield: Parts.TripleHalfBridge @ sysbus
+    chip: "L6234"
+    motor: motor
+    supply: 12
+
+portb:
+    1 -> shield@0
+    0 -> shield@8
+
+portd:
+    5 -> shield@1
+    6 -> shield@2

@@ -1,0 +1,110 @@
+// NXP S32K144: Cortex-M4F up to 112 MHz, 512 KB program flash, FlexNVM at 0x10000000, FlexRAM at 0x14000000, SRAM_L 32 KB at
+// 0x1FFF8000 + SRAM_U 28 KB at 0x20000000, LPUART0-2, LPSPI0-2, LPIT0, LPTMR0, PORTA-E/PTA-PTE, SCG; FlexCAN0-2, FTM0-3,
+// ADC0/1, LPI2C0 tagged. Sources: S32K144.h and its per-block headers in Zephyr's hal_nxp (s32/drivers/s32k1/BaseNXP/header:
+// IP_*_BASE addresses, IRQn table: LPUART0/1/2 31/33/35, LPSPI0-2 26-28, LPIT0 channels 48-51, LPTMR0 58, PORTA-E 59-63),
+// the S32K144_64_flash.ld default linker file posted on NXP's community site (m_text to 0x80000 = 512 KB flash, m_data
+// 0x1FFF8000 32 KB, m_data_2 0x20000000 28 KB). Models and their settings are the tree's s32k118.repl ones (S32K1 family).
+// FlexNVM 64 KB and FlexRAM 4 KB: sizes not taken from a document I had open (S32K1xx data sheet feature table; check).
+// LPIT0: the S32K_LPIT model has one IRQ output; it drives channel 0's line 48 here.
+
+program: Memory.MappedMemory @ sysbus 0x0
+    size: 0x80000
+
+flexnvm: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x10000
+
+flexram: Memory.MappedMemory @ sysbus 0x14000000
+    size: 0x1000
+
+sram_l: Memory.MappedMemory @ sysbus 0x1FFF8000
+    size: 0x8000
+
+sram_u: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x7000
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 48000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+dwt: Miscellaneous.DWT @ sysbus 0xE0001000
+    frequency: 48000000
+
+lpspi0: SPI.IMXRT_LPSPI @ sysbus 0x4002C000
+    -> nvic@26
+
+lpspi1: SPI.IMXRT_LPSPI @ sysbus 0x4002D000
+    -> nvic@27
+
+lpspi2: SPI.IMXRT_LPSPI @ sysbus 0x4002E000
+    -> nvic@28
+
+lpuart0: UART.NXP_LPUART @ sysbus 0x4006A000
+    IRQ -> nvic@31
+
+lpuart1: UART.NXP_LPUART @ sysbus 0x4006B000
+    IRQ -> nvic@33
+
+lpuart2: UART.NXP_LPUART @ sysbus 0x4006C000
+    IRQ -> nvic@35
+
+lpit: Timers.S32K_LPIT @ sysbus 0x40037000
+    frequency: 5000
+    IRQ -> nvic@48
+
+lptmr: Timers.S32K_LPTMR @ sysbus 0x40040000
+    -> nvic@58
+    frequency: 80000000
+
+portA: GPIOPort.NXPGPIOPort @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF000; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0x40049000; size: 0xD0; region: "port" }
+    }
+    numberOfPins: 18
+    -> nvic@59
+
+portB: GPIOPort.NXPGPIOPort @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF040; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0x4004A000; size: 0xD0; region: "port" }
+    }
+    numberOfPins: 18
+    -> nvic@60
+
+portC: GPIOPort.NXPGPIOPort @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF080; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0x4004B000; size: 0xD0; region: "port" }
+    }
+    numberOfPins: 18
+    -> nvic@61
+
+portD: GPIOPort.NXPGPIOPort @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF0C0; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0x4004C000; size: 0xD0; region: "port" }
+    }
+    numberOfPins: 18
+    -> nvic@62
+
+portE: GPIOPort.NXPGPIOPort @ {
+        sysbus new Bus.BusMultiRegistration { address: 0x400FF100; size: 0x40; region: "gpio" };
+        sysbus new Bus.BusMultiRegistration { address: 0x4004D000; size: 0xD0; region: "port" }
+    }
+    numberOfPins: 18
+    -> nvic@63
+
+scg: Miscellaneous.S32K_SCG @ sysbus 0x40064000
+
+sysbus:
+    init:
+        Tag <0x40024000, 0x40024FFF> "FLEXCAN0"
+        Tag <0x40025000, 0x40025FFF> "FLEXCAN1"
+        Tag <0x4002B000, 0x4002BFFF> "FLEXCAN2"
+        Tag <0x40038000, 0x4003AFFF> "FTM0-2"
+        Tag <0x40026000, 0x40026FFF> "FTM3"
+        Tag <0x4003B000, 0x4003BFFF> "ADC0"
+        Tag <0x40027000, 0x40027FFF> "ADC1"
+        Tag <0x40066000, 0x40066FFF> "LPI2C0"
+        Tag <0x40038000, 0x40038003> "FTM0:SC" 0x1

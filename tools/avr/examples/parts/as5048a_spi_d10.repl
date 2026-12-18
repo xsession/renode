@@ -1,0 +1,2 @@
+// AS5048A angle encoder on hardware SPI: MISO -> D12, MOSI <- D11, CLK <- D13, CSn <- D10 (PB2, 8 * 1 + 2)
+enc: Sensors.AS5048A @ spi 10

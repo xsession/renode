@@ -1,0 +1,5 @@
+// ADXL362 accelerometer on hardware SPI: MISO -> D12, MOSI <- D11, SCLK <- D13, CS <- D10 (PB2, 8 * 1 + 2); INT1 -> D2 (PD2)
+accel: Sensors.ADXL362 @ spi 10
+
+accel:
+    Interrupt -> portd@2

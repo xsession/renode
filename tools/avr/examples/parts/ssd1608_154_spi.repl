@@ -1,0 +1,15 @@
+// 1.54 inch 200 x 200 e-paper GDEP015OC1 with the SSD1608 (IL3829) controller, the SSD168x model: hardware SPI with
+// CS <- D10 (PB2, slave address 10), D/C <- D9 (PB1), RES# <- D8 (PB0), BUSY -> D7 (PD7)
+epd: Parts.SSD168x @ spi 10
+    width: 200
+    height: 200
+    sources: 240
+    gates: 320
+    firstSource: 0
+
+portb:
+    1 -> epd@0
+    0 -> epd@1
+
+epd:
+    Busy -> portd@7

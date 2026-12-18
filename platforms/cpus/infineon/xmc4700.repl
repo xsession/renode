@@ -1,0 +1,120 @@
+// Infineon XMC4700 (XMC4700-F144K2048 / -F100K2048): Arm Cortex-M4F at 144 MHz, 2 MB flash (cached at 0x08000000, uncached
+// at 0x0C000000), 96 KB PSRAM at 0x1FFE8000, 256 KB DSRAM at 0x20000000 (DSRAM1 128 KB + DSRAM2 128 KB, contiguous), boot ROM
+// at 0, USIC0-2 (two channels each), PORT0-9/14/15, CCU4/CCU8, VADC, DAC, MultiCAN, Ethernet, USB, SDMMC, EBU.
+// Sources: Infineon mtb-xmclib-cat3 CMSIS/Infineon/COMPONENT_XMC4700 (Include/XMC4700.h for IRQn, base addresses and the
+// USIC_CH_TypeDef/PORT0_Type layouts; Source/system_XMC4700.c: fPLL 288 MHz -> fSYS = fCPU = fPB = 144 MHz), Zephyr
+// dts/arm/infineon/cat3/xmc/xmc4700_F144x2048.dtsi and xmc4xxx.dtsi (memories, port pin counts of PORT0-6/14/15).
+// Models (tree): XMC1_USIC on all six channels (the USIC channel layout of XMC4700.h is the XMC1100/XMC4500 one: checked
+// KSCFG..IN offsets); the six service requests of a module go to NVIC 84-89 (USIC0), 90-95 (USIC1), 96-101 (USIC2), both
+// channels of a module on the same lines. XMC1_Port for the ports (PORTx_Type: OUT, OMR, IOCR0-12, IN, PDR0/1 at the XMC1
+// PHCR offsets 0x40/0x44, stored only and reading 0 after reset, PDISC, PPS, HWSEL). PORT7-9 exist in XMC4700.h but not on
+// the F144 Zephyr pin list: their pin counts here (16) are not checked.
+// Clocks: SysTick and the USIC run at the 144 MHz of SystemInit; SystemInit itself is not modelled beyond the XMC4500 tags
+// (PLLSTAT reads lock), so start code that keeps the reset clock (fOFI 24 MHz) gets wrong baud rates.
+// Not modelled (tags): SCU clock/power/reset beyond the tags, ERU0/1 (external interrupts), CCU40-43/CCU80-81, POSIF,
+// VADC, DSD, DAC, MultiCAN, Ethernet, USB, SDMMC, EBU, GPDMA, FCE, RTC, WDT, the flash controller (FLASH0/PREF/PMU0).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xFC
+    systickFrequency: 144000000
+    IRQ -> cpu@0
+
+// cached at 0x08000000, uncached at 0x0C000000
+pflash: Memory.MappedMemory @ {
+        sysbus 0x08000000;
+        sysbus 0x0C000000
+    }
+    size: 0x200000
+
+rom: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x8000
+
+psram: Memory.MappedMemory @ sysbus 0x1FFE8000
+    size: 0x18000
+
+dsram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x40000
+
+usic0ch0: UART.XMC1_USIC @ sysbus 0x40030000
+    frequency: 144000000
+    [0-5] -> nvic@[84-89]
+
+usic0ch1: UART.XMC1_USIC @ sysbus 0x40030200
+    frequency: 144000000
+    [0-5] -> nvic@[84-89]
+
+usic1ch0: UART.XMC1_USIC @ sysbus 0x48020000
+    frequency: 144000000
+    [0-5] -> nvic@[90-95]
+
+usic1ch1: UART.XMC1_USIC @ sysbus 0x48020200
+    frequency: 144000000
+    [0-5] -> nvic@[90-95]
+
+usic2ch0: UART.XMC1_USIC @ sysbus 0x48024000
+    frequency: 144000000
+    [0-5] -> nvic@[96-101]
+
+usic2ch1: UART.XMC1_USIC @ sysbus 0x48024200
+    frequency: 144000000
+    [0-5] -> nvic@[96-101]
+
+port0: GPIOPort.XMC1_Port @ sysbus 0x48028000
+    numberOfPins: 16
+
+port1: GPIOPort.XMC1_Port @ sysbus 0x48028100
+    numberOfPins: 16
+
+port2: GPIOPort.XMC1_Port @ sysbus 0x48028200
+    numberOfPins: 16
+
+port3: GPIOPort.XMC1_Port @ sysbus 0x48028300
+    numberOfPins: 16
+
+port4: GPIOPort.XMC1_Port @ sysbus 0x48028400
+    numberOfPins: 8
+
+port5: GPIOPort.XMC1_Port @ sysbus 0x48028500
+    numberOfPins: 12
+
+port6: GPIOPort.XMC1_Port @ sysbus 0x48028600
+    numberOfPins: 7
+
+port7: GPIOPort.XMC1_Port @ sysbus 0x48028700
+    numberOfPins: 16
+
+port8: GPIOPort.XMC1_Port @ sysbus 0x48028800
+    numberOfPins: 16
+
+port9: GPIOPort.XMC1_Port @ sysbus 0x48028900
+    numberOfPins: 16
+
+port14: GPIOPort.XMC1_Port @ sysbus 0x48028E00
+    numberOfPins: 16
+
+port15: GPIOPort.XMC1_Port @ sysbus 0x48028F00
+    numberOfPins: 16
+
+sysbus:
+    init:
+        Tag <0x50004200 0x4> "SCU POWER PWRSTAT" 0x1
+        Tag <0x50004418 0x4> "SCU RESET PRSTAT1" 0x0
+        Tag <0x50004710 0x4> "SCU PLL PLLSTAT" 0xFFFFFFBE
+        Tag <0x50004714 0x4> "SCU PLL CON0"
+        Tag <0x50004800 0x100> "ERU0"
+        Tag <0x40044000 0x100> "ERU1"
+        Tag <0x4000C000 0xC000> "CCU40-CCU42"
+        Tag <0x48004000 0x4000> "CCU43"
+        Tag <0x40020000 0x8000> "CCU80, CCU81"
+        Tag <0x40004000 0x4000> "VADC"
+        Tag <0x48018000 0x1000> "DAC"
+        Tag <0x48014000 0x4000> "MultiCAN"
+        Tag <0x5000C000 0x4000> "ETH0"
+        Tag <0x50014000 0x8000> "GPDMA0/1"
+        Tag <0x50040000 0x40000> "USB0"
+        Tag <0x58001000 0x1000> "FLASH0"
+        Tag <0x58004000 0x1000> "PREF"

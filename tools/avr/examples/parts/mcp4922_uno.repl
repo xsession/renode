@@ -1,0 +1,13 @@
+// MCP4922 on an Uno: CS D10 (PB2: SPI slave 8 * 1 + 2), LDAC D9 (PB1), SHDN D8 (PB0), VOUTA -> A0, VOUTB -> A1;
+// VREFA 5 V, VREFB 2.5 V, VDD 5 V
+dac: Parts.MCP4922 @ spi 10
+    chip: "MCP4922"
+    adc: adc
+    channelA: 0
+    channelB: 1
+    vrefA: 5.0
+    vrefB: 2.5
+
+portb:
+    1 -> dac@0
+    0 -> dac@1

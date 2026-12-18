@@ -1,0 +1,2 @@
+// MT6701 angle encoder in SSI mode on hardware SPI: DO -> D12 (MISO), CLK <- D13, CSN <- D10 (PB2, 8 * 1 + 2)
+enc: Sensors.MT6701 @ spi 10

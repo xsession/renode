@@ -1,0 +1,5 @@
+// LC709203F fuel gauge at 0x0B on SDA/SCL (A4/A5); ALARMB (open drain, low) -> D2 (PD2)
+gauge: Sensors.LC709203F @ twi 0x0B
+
+gauge:
+    Interrupt -> portd@2

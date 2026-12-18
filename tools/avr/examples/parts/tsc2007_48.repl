@@ -1,0 +1,5 @@
+// TSC2007 resistive touch controller on I2C at 0x48 (A1 = A0 = 0); PENIRQ (low active) -> D2 (PD2)
+touch: Parts.TSC2007 @ twi 0x48
+
+touch:
+    Interrupt -> portd@2

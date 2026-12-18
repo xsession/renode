@@ -1,0 +1,276 @@
+// UNFINISHED: STM32N657X0 has no RCC, PWR, EXTI (N6 layout: separate rising/falling pending registers), RIF/RIFSC, BSEC,
+// XSPI or boot ROM model. There is no on-chip flash: the real boot ROM (0x18000000, not available) copies the first stage
+// boot loader from external serial flash (XSPI2) into AXI SRAM and starts it; here a program is loaded straight into RAM
+// (sysbus LoadELF + cpu VectorTableOffset). TrustZone is not modelled: every peripheral and memory is mapped at both its
+// non-secure (0x2xxx_xxxx / 0x4xxx_xxxx) and its secure (+0x10000000) address, and the core sees them the same way.
+// Clocks: the CPU runs on HSI 64 MHz after reset (system_stm32n6xx_fsbl.c: SystemCoreClock = HSI_VALUE, 64 MHz); SysTick
+// is fixed at that rate. Timer and UART kernel clocks after reset were not checked (no RCC model), so the timers' frequency
+// is the HSI value as a placeholder.
+// STM32N657X0: Cortex-M55 (Helium, FPU) 800 MHz, 4.2 MB SRAM, Neural-ART NPU (not modelled), USART1-3/6, UART4/5/7/8/9,
+// LPUART1, TIM1-18, GPIOA-H, N-Q.
+// Sources: ST cmsis-device-n6 Include/stm32n657xx.h (memory bases and sizes: ITCM 0x10000000 S / 0x0 NS 64-256 KB,
+// DTCM 0x30000000 / 0x20000000 128-256 KB, SRAM1-6 AXI from 0x34000000 / 0x24000000 (1 MB + 1 MB + 4 x 448 KB),
+// SRAM1/2 AHB 0x38000000 / 0x28000000 2 x 16 KB, BKPSRAM 0x3C000000 / 0x2C000000 8 KB, boot ROM 128 KB at
+// 0x18000000 / 0x08000000; peripheral bases; IRQn table; __NVIC_PRIO_BITS 4), Source/Templates/system_stm32n6xx_fsbl.c
+// (HSI 64 MHz reset clock). TCMs get their smallest sizes (64 KB ITCM, 128 KB DTCM) as the header gives a range.
+// USART: the STM32F7_USART model (CR1/BRR/ISR/TDR at the offsets of the N6 header's USART_TypeDef, same as H7/G4).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m55"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 64000000
+    IRQ -> cpu@0
+
+itcm: Memory.MappedMemory @ {
+        sysbus 0x00000000;
+        sysbus 0x10000000
+    }
+    size: 0x10000
+
+dtcm: Memory.MappedMemory @ {
+        sysbus 0x20000000;
+        sysbus 0x30000000
+    }
+    size: 0x20000
+
+// SRAM1_AXI (1 MB), SRAM2_AXI (1 MB), SRAM3-6_AXI (448 KB each), contiguous from 0x24000000
+axisram: Memory.MappedMemory @ {
+        sysbus 0x24000000;
+        sysbus 0x34000000
+    }
+    size: 0x3C0000
+
+ahbsram: Memory.MappedMemory @ {
+        sysbus 0x28000000;
+        sysbus 0x38000000
+    }
+    size: 0x8000
+
+bkpsram: Memory.MappedMemory @ {
+        sysbus 0x2C000000;
+        sysbus 0x3C000000
+    }
+    size: 0x2000
+
+usart1: UART.STM32F7_USART @ {
+        sysbus 0x42001000;
+        sysbus 0x52001000
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@159
+
+usart2: UART.STM32F7_USART @ {
+        sysbus 0x40004400;
+        sysbus 0x50004400
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@160
+
+usart3: UART.STM32F7_USART @ {
+        sysbus 0x40004800;
+        sysbus 0x50004800
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@161
+
+uart4: UART.STM32F7_USART @ {
+        sysbus 0x40004C00;
+        sysbus 0x50004C00
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@162
+
+uart5: UART.STM32F7_USART @ {
+        sysbus 0x40005000;
+        sysbus 0x50005000
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@163
+
+usart6: UART.STM32F7_USART @ {
+        sysbus 0x42001400;
+        sysbus 0x52001400
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@164
+
+uart7: UART.STM32F7_USART @ {
+        sysbus 0x40007800;
+        sysbus 0x50007800
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@165
+
+uart8: UART.STM32F7_USART @ {
+        sysbus 0x40007C00;
+        sysbus 0x50007C00
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@166
+
+uart9: UART.STM32F7_USART @ {
+        sysbus 0x42001800;
+        sysbus 0x52001800
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    IRQ -> nvic@167
+
+lpuart1: UART.STM32F7_USART @ {
+        sysbus 0x46000C00;
+        sysbus 0x56000C00
+    }
+    DisableTransmissionCompleteDelay: false
+    frequency: 64000000
+    lowPowerMode: true
+    IRQ -> nvic@169
+
+timer2: Timers.STM32_Timer @ {
+        sysbus 0x40000000;
+        sysbus 0x50000000
+    }
+    frequency: 64000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@116
+
+timer3: Timers.STM32_Timer @ {
+        sysbus 0x40000400;
+        sysbus 0x50000400
+    }
+    frequency: 64000000
+    initialLimit: 0xFFFF
+    -> nvic@117
+
+timer4: Timers.STM32_Timer @ {
+        sysbus 0x40000800;
+        sysbus 0x50000800
+    }
+    frequency: 64000000
+    initialLimit: 0xFFFF
+    -> nvic@118
+
+timer5: Timers.STM32_Timer @ {
+        sysbus 0x40000C00;
+        sysbus 0x50000C00
+    }
+    frequency: 64000000
+    initialLimit: 0xFFFFFFFF
+    -> nvic@119
+
+timer6: Timers.STM32_Timer @ {
+        sysbus 0x40001000;
+        sysbus 0x50001000
+    }
+    frequency: 64000000
+    initialLimit: 0xFFFF
+    -> nvic@120
+
+timer7: Timers.STM32_Timer @ {
+        sysbus 0x40001400;
+        sysbus 0x50001400
+    }
+    frequency: 64000000
+    initialLimit: 0xFFFF
+    -> nvic@121
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46020000, +0x400>;
+        sysbus <0x56020000, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46020400, +0x400>;
+        sysbus <0x56020400, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46020800, +0x400>;
+        sysbus <0x56020800, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46020C00, +0x400>;
+        sysbus <0x56020C00, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortE: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46021000, +0x400>;
+        sysbus <0x56021000, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortF: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46021400, +0x400>;
+        sysbus <0x56021400, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortG: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46021800, +0x400>;
+        sysbus <0x56021800, +0x400>
+    }
+    numberOfAFs: 16
+
+gpioPortH: GPIOPort.STM32_GPIOPort @ {
+        sysbus <0x46021C00, +0x400>;
+        sysbus <0x56021C00, +0x400>
+    }
+    numberOfAFs: 16
+
+dbgmcu: Memory.ArrayMemory @ {
+        sysbus 0x44001000;
+        sysbus 0x54001000
+    }
+    size: 0x400
+
+sysbus:
+    init:
+        Tag <0x42000000, 0x420007FF> "TIM1/TIM8"
+        Tag <0x52000000, 0x520007FF> "TIM1/TIM8"
+        Tag <0x42003C00, 0x42004FFF> "TIM9-TIM18"
+        Tag <0x52003C00, 0x52004FFF> "TIM9-TIM18"
+        Tag <0x40003000, 0x400037FF> "TIM10/TIM11"
+        Tag <0x50003000, 0x500037FF> "TIM10/TIM11"
+        Tag <0x40001800, 0x40001FFF> "TIM12-14"
+        Tag <0x50001800, 0x50001FFF> "TIM12-14"
+        Tag <0x46004000, 0x460043FF> "RTC"
+        Tag <0x56004000, 0x560043FF> "RTC"
+        Tag <0x46004400, 0x460047FF> "TAMP"
+        Tag <0x56004400, 0x560047FF> "TAMP"
+        Tag <0x46004800, 0x46004BFF> "IWDG"
+        Tag <0x56004800, 0x56004BFF> "IWDG"
+        Tag <0x46008000, 0x460083FF> "SYSCFG"
+        Tag <0x56008000, 0x560083FF> "SYSCFG"
+        Tag <0x46009000, 0x46009FFF> "BSEC"
+        Tag <0x56009000, 0x56009FFF> "BSEC"
+        Tag <0x46023400, 0x460243FF> "GPION-Q"
+        Tag <0x56023400, 0x560243FF> "GPION-Q"
+        Tag <0x46024800, 0x46024BFF> "PWR"
+        Tag <0x56024800, 0x56024BFF> "PWR"
+        Tag <0x46025000, 0x460253FF> "EXTI"
+        Tag <0x56025000, 0x560253FF> "EXTI"
+        Tag <0x46028000, 0x46028FFF> "RCC"
+        Tag <0x56028000, 0x56028FFF> "RCC"
+        Tag <0x44024000, 0x44024FFF> "RIFSC"
+        Tag <0x54024000, 0x54024FFF> "RIFSC"
+        Tag <0x48025000, 0x48025FFF> "XSPI1"
+        Tag <0x58025000, 0x58025FFF> "XSPI1"
+        Tag <0x4802A000, 0x4802AFFF> "XSPI2"
+        Tag <0x5802A000, 0x5802AFFF> "XSPI2"
+        Tag <0x4802D000, 0x4802DFFF> "XSPI3"
+        Tag <0x5802D000, 0x5802DFFF> "XSPI3"

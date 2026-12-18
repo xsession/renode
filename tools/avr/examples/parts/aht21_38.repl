@@ -1,0 +1,2 @@
+// AHT21 humidity and temperature sensor at 0x38 on SDA/SCL (A4/A5)
+aht21: Sensors.AHT21 @ twi 0x38

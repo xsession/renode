@@ -1,0 +1,52 @@
+// Not modelled: ARM968E-S core type (arm946e-s used), GPIO, timers/PWM, SPI, I2C, SARADC, WDT, flash controller + CRC layout, DMA; Wi-Fi/BLE out of scope
+// Beken BK7231N (QFN32; modules e.g. Tuya CB2S/CB3S, WB2S replacements): ARM968E-S (ARMv5TE, ARM/Thumb, no MMU/MPU) at
+// 120 MHz, 2 MB flash read through a flash controller that strips the per-32-byte CRC (the CPU sees plain code from 0),
+// 60 KB TCM + 4.5 KB ITCM at 0x003F0000, 192 KB SRAM at 0x00400000, 802.11n Wi-Fi + BLE 5.1 (not emulated), UART1/UART2,
+// SPI, I2C, PWM/timers, GPIO, SARADC, watchdog, general DMA.
+// Sources: OpenBK7231N (Beken SDK beken378 tree): driver/icu/icu.h, icu.c, include/icu_pub.h (ICU at 0x00802000, interrupt
+// bits, global IRQ/FIQ enable), driver/uart/uart.h + uart_bk.c (UART1 0x00802100, UART2 0x00802200, registers, 26 MHz
+// clock), driver/intc/intc.c (IRQ/FIQ dispatch through the ICU), build/bk7231n_ota.ld (flash from 0x10000 for the app,
+// TCM/ITCM/RAM), driver/entry/boot_vectors.S (ARM exception vectors at the image start), driver/gpio/gpio.h, wdt.h, pwm.h,
+// spi.h, i2c1.h, saradc.h, flash.h, general_dma.h, sys_ctrl.h (bases for the tags); libretiny boards/_base/beken-72xx.json
+// (120 MHz, 2 MB flash layout).
+// CPU: Renode has no ARM968E-S; the ARMv5TE arm946e-s core type is used (its MPU is off after reset, which matches a
+// 968E-S without one). The CP15 TCM region registers of the 946E-S are not those of the 968E-S, so TCMs are plain memory.
+// Models: new BK7231_ICU (IRQ -> cpu@0, FIQ -> cpu@1) and BK7231_UART.
+// Not modelled (tags): system control (storage), GPIO, timers/PWM, SPI, I2C, SARADC, watchdog, flash controller, DMA,
+// Wi-Fi/BLE (FIQ sources), the flash CRC layout (load decoded images), the boot loader at 0 (load the app with its vectors).
+
+cpu: CPU.ARMv7A @ sysbus
+    cpuType: "arm946e-s"
+
+icu: IRQControllers.BK7231_ICU @ sysbus 0x00802000
+    IRQ -> cpu@0
+    FIQ -> cpu@1
+
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x200000
+
+tcm: Memory.MappedMemory @ sysbus 0x003F0000
+    size: 0x10000
+
+sram: Memory.MappedMemory @ sysbus 0x00400000
+    size: 0x30000
+
+sysctrl: Memory.ArrayMemory @ sysbus 0x00800000
+    size: 0x1000
+
+uart1: UART.BK7231_UART @ sysbus 0x00802100
+    IRQ -> icu@0
+
+uart2: UART.BK7231_UART @ sysbus 0x00802200
+    IRQ -> icu@1
+
+sysbus:
+    init:
+        Tag <0x00802300 0x100> "I2C1"
+        Tag <0x00802700 0x100> "SPI"
+        Tag <0x00802800 0x100> "GPIO"
+        Tag <0x00802900 0x100> "WDT"
+        Tag <0x00802A00 0x200> "PWM/TIMER"
+        Tag <0x00802C00 0x100> "SARADC"
+        Tag <0x00803000 0x100> "FLASH_CTRL"
+        Tag <0x00809000 0x1000> "GENERAL_DMA"

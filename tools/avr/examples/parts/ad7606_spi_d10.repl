@@ -1,0 +1,21 @@
+// AD7606 module in serial mode (PAR/SER SEL high), DOUTA -> D12 (MISO), SCLK <- D13, CS <- D10 (PB2, slave address 8 * 1 + 2);
+// CONVST A <- D9 (PB1), CONVST B <- D8 (PB0), RESET <- D7 (PD7), RANGE <- D6 (PD6), OS0 <- D4 (PD4), OS1 <- D5 (PD5),
+// OS2 <- A0 (PC0); BUSY -> D2 (PD2), FRSTDATA -> D3 (PD3)
+ad7606: Sensors.AD7606 @ spi 10
+
+portb:
+    1 -> ad7606@0
+    0 -> ad7606@1
+
+portd:
+    7 -> ad7606@2
+    6 -> ad7606@3
+    4 -> ad7606@4
+    5 -> ad7606@5
+
+portc:
+    0 -> ad7606@6
+
+ad7606:
+    Interrupt -> portd@2
+    FirstData -> portd@3

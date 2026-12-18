@@ -1,0 +1,2 @@
+// MS5837-30BA water pressure sensor (Bar30) at 0x76 on SDA/SCL (A4/A5)
+depth: Sensors.MS5837 @ twi 0x76

@@ -1,0 +1,2 @@
+// BQ27441-G1 fuel gauge at 0x55 on SDA/SCL (A4/A5)
+gauge: Sensors.BQ27441 @ twi 0x55

@@ -1,0 +1,112 @@
+// NXP MCXA153 (MCXA153VLH/VFT/VFM): Arm Cortex-M33 (no FPU, no TrustZone) at up to 96 MHz, 128 KB flash, 24 KB SRAM at
+// 0x20000000 + 8 KB SRAMX at 0x04000000, LPUART0-2, LPSPI0/1, LPI2C0, I3C, CTIMER0-2, LPTMR, OSTIMER, FlexPWM, QDC, ADC,
+// 2 comparators, USB FS. Sources: MCUXpresso SDK device files (nxp-mcuxpresso/mcux-sdk devices/MCXA153: MCXA153.h for the
+// IRQn, base addresses and register structs; gcc/MCXA153_flash.ld for the memories), drivers/gpio/fsl_gpio.h (RGPIO ICR).
+// Models: NXP_LPUART (VERID/PARAM/GLOBAL/PINCFG then BAUD at 0x10, as the header's LPUART_Type), NXP_RGPIO (GPIO0-3),
+// LPC_CTimer (CTIMER0-2: the same register map IR..MSR as the LPC55 CTIMER, checked against CTIMER_Type).
+// Interrupts: 31-33 LPUART0-2, 39-41 CTIMER0-2, 71-74 GPIO0-3, 55 LPTMR0, 57 OS_EVENT, 62 ADC0.
+// Not modelled: the clock generator SCG0 and MRCC/SYSCON (storage: the SDK's clock set-up that waits for SCG valid flags
+// does not finish; code that keeps the reset clocks runs), PORT0-3 (storage: pin muxing, pulls and the input buffer
+// enable have no effect on the pins), SPC/CMC/VBAT power control, LPSPI, LPI2C, I3C, ADC, CMP, FlexPWM, QDC, LPTMR,
+// OSTIMER, UTICK, WWDT, DMA, CRC, USB, the flash controller FMU (storage). The CTIMER and LPUART clocks are fixed
+// properties (12 MHz, the FRO_12M).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 48000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x20000
+
+sramx: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x2000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x6000
+
+lpuart0: UART.NXP_LPUART @ sysbus 0x4009F000
+    frequency: 12000000
+    IRQ -> nvic@31
+
+lpuart1: UART.NXP_LPUART @ sysbus 0x400A0000
+    frequency: 12000000
+    IRQ -> nvic@32
+
+lpuart2: UART.NXP_LPUART @ sysbus 0x400A1000
+    frequency: 12000000
+    IRQ -> nvic@33
+
+gpio0: GPIOPort.NXP_RGPIO @ sysbus 0x40102000
+    IRQ -> nvic@71
+
+gpio1: GPIOPort.NXP_RGPIO @ sysbus 0x40103000
+    IRQ -> nvic@72
+
+gpio2: GPIOPort.NXP_RGPIO @ sysbus 0x40104000
+    IRQ -> nvic@73
+
+gpio3: GPIOPort.NXP_RGPIO @ sysbus 0x40105000
+    IRQ -> nvic@74
+
+ctimer0: Timers.LPC_CTimer @ sysbus 0x40004000
+    frequency: 12000000
+    IRQ -> nvic@39
+
+ctimer1: Timers.LPC_CTimer @ sysbus 0x40005000
+    frequency: 12000000
+    IRQ -> nvic@40
+
+ctimer2: Timers.LPC_CTimer @ sysbus 0x40006000
+    frequency: 12000000
+    IRQ -> nvic@41
+
+// MRCC (clock gates, selects, dividers) and SYSCON share 0x40091000; GLIKEY0 is at 0x40091D00
+syscon: Memory.ArrayMemory @ sysbus 0x40091000
+    size: 0xD00
+
+scg0: Memory.ArrayMemory @ sysbus 0x4008F000
+    size: 0x1000
+
+spc0: Memory.ArrayMemory @ sysbus 0x40090000
+    size: 0x1000
+
+port0: Memory.ArrayMemory @ sysbus 0x400BC000
+    size: 0x1000
+
+port1: Memory.ArrayMemory @ sysbus 0x400BD000
+    size: 0x1000
+
+port2: Memory.ArrayMemory @ sysbus 0x400BE000
+    size: 0x1000
+
+port3: Memory.ArrayMemory @ sysbus 0x400BF000
+    size: 0x1000
+
+fmu0: Memory.ArrayMemory @ sysbus 0x40095000
+    size: 0x1000
+
+sysbus:
+    init:
+        Tag <0x40001000 0x1000> "INPUTMUX0"
+        Tag <0x40009000 0x1000> "FREQME0"
+        Tag <0x4000B000 0x1000> "UTICK0"
+        Tag <0x4000C000 0x1000> "WWDT0"
+        Tag <0x40080000 0x8000> "DMA0"
+        Tag <0x40089000 0x1000> "AOI0"
+        Tag <0x4008A000 0x1000> "CRC0"
+        Tag <0x4008B000 0x1000> "CMC"
+        Tag <0x4008C000 0x2000> "EIM0, ERM0"
+        Tag <0x40091D00 0x100> "GLIKEY0"
+        Tag <0x40093000 0x1000> "VBAT0"
+        Tag <0x4009A000 0x1000> "LPI2C0"
+        Tag <0x4009C000 0x2000> "LPSPI0, LPSPI1"
+        Tag <0x400A4000 0x1000> "USB0"
+        Tag <0x400A9000 0x1000> "FLEXPWM0"
+        Tag <0x400AB000 0x1000> "LPTMR0"
+        Tag <0x400AD000 0x1000> "OSTIMER0"
+        Tag <0x400AF000 0x1000> "ADC0"

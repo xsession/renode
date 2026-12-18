@@ -1,0 +1,4 @@
+// SparkFun Qwiic Single Relay on the Uno's I2C (Qwiic cable), default address 0x18; firmware version 1.0 assumed.
+relay: Parts.QwiicRelay @ twi 0x18
+    versionMajor: 1
+    versionMinor: 0

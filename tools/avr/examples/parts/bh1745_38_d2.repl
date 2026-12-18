@@ -1,0 +1,5 @@
+// BH1745NUC colour sensor at 0x38 (ADDR to GND) on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+rgb: Sensors.BH1745 @ twi 0x38
+
+rgb:
+    Interrupt -> portd@2

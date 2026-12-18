@@ -1,0 +1,94 @@
+// UNFINISHED: TC0-TC4 / TCC0-2, RTC, EIC: no tree model has the SAM L21 register layout (SAMD21_Timer / SAMD21_RTC /
+// SAMD21_EIC are the SAM D21 layout, whose offsets differ), so they are tagged; firmware timing needs SysTick only.
+// Microchip ATSAMR34J18B: SAM L21 (Cortex-M0+ up to 48 MHz, 256 KB flash, 32 KB SRAM + 8 KB low-power SRAM) with an
+// SX1276 LoRa transceiver in the package on SERCOM4 (SPI). Sources: ASF3 sam0/utils/cmsis/samr34/include/samr34j18b.h
+// (base addresses, IRQn: SERCOM0-5 8-13, TCC0-2 14-16, TC0-4 17-21, RTC 2, EIC 3, ADC 22, AES 26, TRNG 27; FLASH_SIZE
+// 0x40000, HSRAM 0x20000000 32 KB, LPRAM 0x30000000 8 KB, PORT 0x40002800 / IOBUS 0x60000000), system_samr34.c
+// (__SYSTEM_CLOCK 4 MHz at reset: SysTick clock here), ASF3 sam0/boards/samr34_xplained_pro/samr34_xplained_pro.h
+// (radio: SX_RF_SPI SERCOM4, CS PB31, MOSI PB30, MISO PC19, SCK PC18, RESET PB15, DIO0 PB16 on EIC line 0),
+// OpenOCD at91samd.c (DSU DID: processor 1, family L 1, series 21 1, device select 0x28 = SAMR34J18; die/revision 0).
+// Note: the tree's atsaml21j18b.repl places SERCOM0-5, RTC and the NVIC lines differently from these headers (its
+// SERCOM0 is at 0x42000400 on line 9); this file does not use it.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m0+"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xC0
+    systickFrequency: 4000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+
+// NVM calibration, user row (0x00804000), OTP and temperature log
+nvm_aux: Memory.MappedMemory @ sysbus 0x00800000
+    size: 0x8000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x8000
+
+lpsram: Memory.MappedMemory @ sysbus 0x30000000
+    size: 0x2000
+
+sercom0: UART.SAMD5_UART @ sysbus 0x42000000
+    -> nvic@8
+
+sercom1: UART.SAMD5_UART @ sysbus 0x42000400
+    -> nvic@9
+
+sercom2: UART.SAMD5_UART @ sysbus 0x42000800
+    -> nvic@10
+
+sercom3: UART.SAMD5_UART @ sysbus 0x42000C00
+    -> nvic@11
+
+// SERCOM4 drives the in-package SX1276 (SPI master); NSS on PB31, RESET on PB15 (samr34_xplained_pro.h)
+sercom4: SPI.SAMD21_SPI @ sysbus 0x42001000
+    -> nvic@12
+
+lora: Wireless.SX127x @ sercom4
+    version: 0x12
+
+sercom5: UART.SAMD5_UART @ sysbus 0x43000400
+    -> nvic@13
+
+portA: GPIOPort.SAMD21_GPIO @ sysbus 0x40002800
+
+portB: GPIOPort.SAMD21_GPIO @ sysbus 0x40002880
+    31 -> lora@0
+    15 -> lora@1
+
+portC: GPIOPort.SAMD21_GPIO @ sysbus 0x40002900
+
+sysbus:
+    init:
+        Tag <0x40000000 0x400> "PM"
+        Tag <0x40000400 0x400> "MCLK"
+        Tag <0x40000800 0x400> "RSTC"
+        Tag <0x40000C00 0x400> "OSCCTRL"
+        Tag <0x40001000 0x400> "OSC32KCTRL"
+        Tag <0x40001400 0x400> "SUPC"
+        Tag <0x40001800 0x400> "GCLK"
+        Tag <0x40001C00 0x400> "WDT"
+        Tag <0x40002000 0x400> "RTC"
+        Tag <0x40002400 0x400> "EIC"
+        Tag <0x40002C00 0x400> "TAL"
+        Tag <0x41000000 0x1000> "USB"
+        Tag <0x41002000 0x18> "DSU"
+        Tag <0x41002018 0x4> "DSU:DID" 0x10810028
+        Tag <0x41004000 0x400> "NVMCTRL"
+        Tag <0x42001400 0xC00> "TCC0-2"
+        Tag <0x42002000 0x1000> "TC0-3"
+        Tag <0x42003000 0x400> "DAC"
+        Tag <0x42003400 0x400> "AES"
+        Tag <0x42003800 0x400> "TRNG"
+        Tag <0x43000000 0x400> "EVSYS"
+        Tag <0x43000800 0x400> "TC4"
+        Tag <0x43000C00 0x400> "ADC"
+        Tag <0x43001000 0x400> "AC"
+        Tag <0x43001400 0x400> "PTC"
+        Tag <0x43001C00 0x400> "CCL"
+        Tag <0x44000000 0x400> "PAC"
+        Tag <0x44000400 0x400> "DMAC"

@@ -1,0 +1,261 @@
+// ST STM8S105K4: 16 KB of flash, 2 KB of RAM, 1 KB of EEPROM, 32 pins (LQFP32: PA1-PA2, PB0-PB5, PC1-PC7, PD0-PD7, PE5, PF4).
+// Data sheet DS5855 (register map, interrupt table 10, option bytes, pinout), reference manual RM0016 (clock gating, block size).
+//
+// The STM8S103F3's models with the STM8S105's map: UART2 at 0x5240 (interrupts 20, 21) instead of UART1, TIM3 (0x5320,
+// interrupts 15/16, clock gate PCKEN16) and medium-density 128-byte flash blocks. TIM2, TIM3 and TIM4 of the STM8S105 have no
+// reserved bytes after CR1 (the STM8S103 has two), and TIM3 has no CCMR3/CCER2: the timer models sit in a hidden block at
+// 0x6000 / 0x6040 / 0x6080 and the data sheet addresses forward to them byte by byte (AVR.AVR_ByteForward), as
+// platforms/cpus/microchip/atmega8.repl does for its older register map.
+//
+// system: crystal is the frequency at OSCIN (0: none fitted; the chip starts from its 16 MHz oscillator).
+// portd 5 is PD5: output n shows the pin, output 8+n only whether the chip pulls it low, input n pulls it low or high.
+// SPI devices are registered with their chip select pin, 8 * port + bit ("@ spi 37" for PE5).
+// Voltages: "adc SetVoltage 4 2.5" (channel, volts).
+// Not modelled: SPI and I2C as slave, LIN, smartcard and IrDA (UART2 CR6 is storage), dead time of TIM1, the clock output,
+// SWIM, the boot ROM.
+
+cpu: CPU.STM8 @ sysbus
+    cpuType: "stm8s105k4"
+    ramSize: 0x800
+
+ram: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x800
+
+eeprom: Memory.ArrayMemory @ sysbus 0x004000
+    size: 0x400
+
+options: PIC.PIC_Memory @ sysbus 0x004800
+    size: 0x10
+    erased: 0x00FF
+    factory: "0:0000"
+
+flash: Memory.MappedMemory @ sysbus 0x008000
+    size: 0x4000
+
+system: STM8.STM8_System @ sysbus 0x005050
+    cpu: cpu
+    options: options
+    crystal: 0
+    tli: "D7"
+    beeper: "D4@7"
+
+itc: STM8.STM8_ITC @ sysbus 0x007F60
+    system: system
+
+program: STM8.STM8_Flash @ sysbus 0x804000
+    system: system
+    flash: 0x4000
+    eeprom: 0x400
+    block: 128
+
+porta: STM8.STM8_Port @ sysbus 0x005000
+    system: system
+    letter: "A"
+
+portb: STM8.STM8_Port @ sysbus 0x005005
+    system: system
+    letter: "B"
+
+portc: STM8.STM8_Port @ sysbus 0x00500A
+    system: system
+    letter: "C"
+
+portd: STM8.STM8_Port @ sysbus 0x00500F
+    system: system
+    letter: "D"
+
+porte: STM8.STM8_Port @ sysbus 0x005014
+    system: system
+    letter: "E"
+
+portf: STM8.STM8_Port @ sysbus 0x005019
+    system: system
+    letter: "F"
+
+tim1: STM8.STM8_Timer @ sysbus 0x005250
+    system: system
+    kind: 1
+    gate: 7
+    update: 11
+    compare: 12
+    pins: "1:C1 2:C2 3:C3 4:C4 4:D7@4 1N:B0@5 2N:B1@5 3N:B2@5 BKIN:D0@3"
+
+// TIM2, TIM3, TIM4: the models in the hidden block (see the header)
+tim2: STM8.STM8_Timer @ sysbus 0x006000
+    system: system
+    kind: 2
+    gate: 5
+    update: 13
+    compare: 14
+    pins: "1:D4!7 2:D3 3:A3!1 3:D2@1"
+
+tim3: STM8.STM8_Timer @ sysbus 0x006040
+    system: system
+    kind: 2
+    gate: 6
+    update: 15
+    compare: 16
+    pins: "1:D2!1 1:A3@1 2:D0"
+
+tim4: STM8.STM8_Timer @ sysbus 0x006080
+    system: system
+    kind: 4
+    gate: 4
+    update: 23
+
+uart2: STM8.STM8_UART @ sysbus 0x005240
+    system: system
+    transmit: 20
+    receive: 21
+
+spi: STM8.STM8_SPI @ sysbus 0x005200
+    system: system
+
+i2c: STM8.STM8_I2C @ sysbus 0x005210
+    system: system
+
+adc: STM8.STM8_ADC @ sysbus 0x0053E0
+    system: system
+
+// ---- TIM2 (0x5300-0x5314), TIM3 (0x5320-0x5330), TIM4 (0x5340-0x5346) forwarded to the models ----
+
+tim2_00: AVR.AVR_ByteForward @ sysbus 0x005300
+    target: 0x006000
+
+tim2_01: AVR.AVR_ByteForward @ sysbus 0x005301
+    target: 0x006003
+
+tim2_02: AVR.AVR_ByteForward @ sysbus 0x005302
+    target: 0x006004
+
+tim2_03: AVR.AVR_ByteForward @ sysbus 0x005303
+    target: 0x006005
+
+tim2_04: AVR.AVR_ByteForward @ sysbus 0x005304
+    target: 0x006006
+
+tim2_05: AVR.AVR_ByteForward @ sysbus 0x005305
+    target: 0x006007
+
+tim2_06: AVR.AVR_ByteForward @ sysbus 0x005306
+    target: 0x006008
+
+tim2_07: AVR.AVR_ByteForward @ sysbus 0x005307
+    target: 0x006009
+
+tim2_08: AVR.AVR_ByteForward @ sysbus 0x005308
+    target: 0x00600A
+
+tim2_09: AVR.AVR_ByteForward @ sysbus 0x005309
+    target: 0x00600B
+
+tim2_0a: AVR.AVR_ByteForward @ sysbus 0x00530A
+    target: 0x00600C
+
+tim2_0b: AVR.AVR_ByteForward @ sysbus 0x00530B
+    target: 0x00600D
+
+tim2_0c: AVR.AVR_ByteForward @ sysbus 0x00530C
+    target: 0x00600E
+
+tim2_0d: AVR.AVR_ByteForward @ sysbus 0x00530D
+    target: 0x00600F
+
+tim2_0e: AVR.AVR_ByteForward @ sysbus 0x00530E
+    target: 0x006010
+
+tim2_0f: AVR.AVR_ByteForward @ sysbus 0x00530F
+    target: 0x006011
+
+tim2_10: AVR.AVR_ByteForward @ sysbus 0x005310
+    target: 0x006012
+
+tim2_11: AVR.AVR_ByteForward @ sysbus 0x005311
+    target: 0x006013
+
+tim2_12: AVR.AVR_ByteForward @ sysbus 0x005312
+    target: 0x006014
+
+tim2_13: AVR.AVR_ByteForward @ sysbus 0x005313
+    target: 0x006015
+
+tim2_14: AVR.AVR_ByteForward @ sysbus 0x005314
+    target: 0x006016
+
+tim3_00: AVR.AVR_ByteForward @ sysbus 0x005320
+    target: 0x006040
+
+tim3_01: AVR.AVR_ByteForward @ sysbus 0x005321
+    target: 0x006043
+
+tim3_02: AVR.AVR_ByteForward @ sysbus 0x005322
+    target: 0x006044
+
+tim3_03: AVR.AVR_ByteForward @ sysbus 0x005323
+    target: 0x006045
+
+tim3_04: AVR.AVR_ByteForward @ sysbus 0x005324
+    target: 0x006046
+
+tim3_05: AVR.AVR_ByteForward @ sysbus 0x005325
+    target: 0x006047
+
+tim3_06: AVR.AVR_ByteForward @ sysbus 0x005326
+    target: 0x006048
+
+tim3_07: AVR.AVR_ByteForward @ sysbus 0x005327
+    target: 0x00604A
+
+tim3_08: AVR.AVR_ByteForward @ sysbus 0x005328
+    target: 0x00604C
+
+tim3_09: AVR.AVR_ByteForward @ sysbus 0x005329
+    target: 0x00604D
+
+tim3_0a: AVR.AVR_ByteForward @ sysbus 0x00532A
+    target: 0x00604E
+
+tim3_0b: AVR.AVR_ByteForward @ sysbus 0x00532B
+    target: 0x00604F
+
+tim3_0c: AVR.AVR_ByteForward @ sysbus 0x00532C
+    target: 0x006050
+
+tim3_0d: AVR.AVR_ByteForward @ sysbus 0x00532D
+    target: 0x006051
+
+tim3_0e: AVR.AVR_ByteForward @ sysbus 0x00532E
+    target: 0x006052
+
+tim3_0f: AVR.AVR_ByteForward @ sysbus 0x00532F
+    target: 0x006053
+
+tim3_10: AVR.AVR_ByteForward @ sysbus 0x005330
+    target: 0x006054
+
+tim4_00: AVR.AVR_ByteForward @ sysbus 0x005340
+    target: 0x006080
+
+tim4_01: AVR.AVR_ByteForward @ sysbus 0x005341
+    target: 0x006083
+
+tim4_02: AVR.AVR_ByteForward @ sysbus 0x005342
+    target: 0x006084
+
+tim4_03: AVR.AVR_ByteForward @ sysbus 0x005343
+    target: 0x006085
+
+tim4_04: AVR.AVR_ByteForward @ sysbus 0x005344
+    target: 0x006086
+
+tim4_05: AVR.AVR_ByteForward @ sysbus 0x005345
+    target: 0x006087
+
+tim4_06: AVR.AVR_ByteForward @ sysbus 0x005346
+    target: 0x006088
+
+sysbus:
+    init:
+        // compilers skip two bytes with a BCP instruction, which then reads from any address
+        SilenceRange <0x000800 0x3800>
+        SilenceRange <0x00C000 0x1C000>

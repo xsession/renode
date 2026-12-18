@@ -1,0 +1,5 @@
+// FT6206 capacitive touch controller on I2C at 0x38 (Adafruit 2.8 inch capacitive shield); INT (low active) -> D2 (PD2)
+touch: Parts.FT6206 @ twi 0x38
+
+touch:
+    Interrupt -> portd@2

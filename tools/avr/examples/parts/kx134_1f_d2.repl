@@ -1,0 +1,5 @@
+// KX134 accelerometer at 0x1F (SparkFun board default) on SDA/SCL (A4/A5); INT1 -> D2 (PD2)
+accel: Sensors.KX134 @ twi 0x1F
+
+accel:
+    Interrupt -> portd@2

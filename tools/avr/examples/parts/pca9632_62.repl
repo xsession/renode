@@ -1,0 +1,2 @@
+// PCA9632 (8-pin version, address 0x62) driving an RGB LED (LED0 red, LED1 green, LED2 blue) and LED3
+rgb: Parts.PCA9632 @ twi 0x62

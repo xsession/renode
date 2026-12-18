@@ -141,12 +141,96 @@ def _k22_extra():
     return "\n".join(o)
 
 
+
+# ---- popular parts batch 4 ----
+CLOCK8 = ("the clock tree (the core runs at `frequency`, 8 MHz = the internal oscillator with OSCCON.IRCF = 111, which programs set; "
+          "the power-on 4 MHz, IRCF/SCS switching, the 31 kHz LFINTOSC, two-speed start-up and the fail-safe monitor are not followed; "
+          "OSCCON keeps what is written)")
+
+# PIC16F84A (DS35007): 18 pins, 13 I/O. RA0-RA4 (RA4 = T0CKI, open drain), RB0 = INT, RB4-RB7 interrupt on change. No Timer 1/2,
+# no USART, no A/D converter; 64-byte data EEPROM through EECON1 (no EEPGD); crystal/RC oscillator only, up to 20 MHz.
+# CONFIG: FOSC1:0 = bits 1:0, WDTE = bit 2, nPWRTE = bit 3, CP = bits 13:4.
+PIC16F84A = dict(sheet="DS35007", core="midrange", watchdog="option-bit2", oscillator="fixed", frequency=4000000,
+    ports={"A": dict(width=5, openDrain=0x10), "B": dict(interrupts="0:INT", changeMask=0xF0)},
+    timer0="A4", nvm=dict(row=1),
+    missing="the EEPROM write interrupt (EEIE is INTCON bit 6, where the later parts have PEIE: EECON1.EEIF is set, no interrupt "
+            "is taken), the oscillator modes (the core runs at `frequency`: 4 MHz, the crystal of most boards; up to 20 MHz)")
+
+# PIC12F683 (DS41211): 8 pins. GP0 AN0, GP1 AN1, GP2 AN2/T0CKI/INT/CCP1, GP3 MCLR (input only), GP4 AN3/T1G, GP5 T1CKI.
+# Timer 2 and CCP1 (on GP2) over the PIC12F675; OSCCON with IRCF (8 MHz internal) instead of OSCCAL; WDTCON; CMCON0/CMCON1.
+PIC12F683 = dict(SMALL, sheet="DS41211", watchdog="option-bit3", oscillator="fixed", frequency=8000000,
+    timer2={}, ccp={1: "GPIO2"},
+    missing="the comparator (CMCON0/CMCON1 keep what is written), " + CLOCK8 + ", WDTCON (SWDTEN and the WDTPS prescaler: the "
+            "watchdog is CONFIG.WDTE with the OPTION postscaler, about 18 ms), the ultra low-power wake-up, the Timer 1 gate source "
+            "CMCON1.T1GSS",
+    post=lambda t: _eedata(t))
+
+
+def _eedata(t):
+    """EEDAT is listed as EEDATA too, the name the NVM model reads (as batch 2 did for the PIC16F690)."""
+    t, n = re.subn(r'(?m)^EEDAT ([^\n]*)EEDAT:0:8$', r'EEDATA \1EEDAT:0:8 EEDATA:0:8', t); assert n == 1
+    return t.replace("\ncpu: CPU.PIC", "// EEDAT is listed as EEDATA (the name the NVM model reads).\n\ncpu: CPU.PIC", 1)
+
+# PIC16F1827 (DS41391): 18 pins. RA0-RA7 (RA5 = MCLR, input only), RB0-RB7. RB0 = INT/T1G, RA4 = T0CKI, RB6 = T1CKI;
+# AN0-AN4 = RA0-RA4, AN5 RB6, AN6 RB7, AN7 RB5, AN8 RB4, AN9 RB3, AN10 RB2, AN11 RB1. Interrupt on change: port B.
+# APFCON0 (DS41391 register 12-1): CCP1SEL 0 = RB3 / 1 = RB0, CCP2SEL 0 = RB6 / 1 = RA7; RXDTSEL 0 = RB1, TXCKSEL 0 = RB2.
+# CCP3 = RA3, CCP4 = RA4. Timers 2/4/6, two MSSPs, EUSART, 256 bytes of EEPROM.
+F1827 = dict(F1822, sheet="DS41391",
+    ports={"A": dict(width=8, inputOnly=0x20, analog="0:0 1:1 2:2 3:3 4:4"),
+           "B": dict(analog="6:5 7:6 5:7 4:8 3:9 2:10 1:11", interrupts="0:INT", changeMask=0xFF)},
+    timer0="A4", timer1=dict(pin="B6", gatePin="B0"), timer2=dict(lastPrescale=64),
+    ccp={1: "B3 CCP1SEL:B0", 2: "B6 CCP2SEL:A7", 3: "A3", 4: "A4"}, uart=1, mssp=1,
+    adc=dict(inputs="29:temperature 30:dac 31:reference"), nvm=dict(row=32, erase=32),
+    missing="CCPTMRS (CCP1-CCP4 always use Timer 2 for PWM, the power-on choice), the comparators, DAC output, capacitive "
+            "sensing, SR latch, data signal modulator, the bridge modes of ECCP1/ECCP2, SPI and I2C slave modes, synchronous EUSART, "
+            "the alternate EUSART and SPI pins of APFCON",
+    post=lambda t: t.rstrip() + "\n\n" + _second_set())
+
+# PIC16F1829 (DS40001440): 20 pins. RA0-RA5 (RA3 = MCLR, input only), RB4-RB7, RC0-RC7. RA2 = INT/T0CKI/CCP3, RA5 = T1CKI,
+# RA4 = T1G (T1GSEL 1: RA3); CCP1 = RC5, CCP2 = RC3 (CCP2SEL 1: RA5), CCP4 = RC6; AN0 RA0, AN1 RA1, AN2 RA2, AN3 RA4,
+# AN4-AN7 = RC0-RC3, AN8 RC6, AN9 RC7, AN10 RB4, AN11 RB5. EUSART RX = RB5, TX = RB7 (APFCON0 0). Interrupt on change: ports A, B.
+F1829 = dict(F1827, sheet="DS40001440",
+    ports={"A": dict(width=6, inputOnly=0x08, analog="0:0 1:1 2:2 4:3", interrupts="2:INT", changeMask=0x3F),
+           "B": dict(analog="4:10 5:11", changeMask=0xF0),
+           "C": dict(analog="0:4 1:5 2:6 3:7 6:8 7:9")},
+    timer0="A2", timer1=dict(pin="A5", gatePin="A4"), ccp={1: "C5", 2: "C3 CCP2SEL:A5", 3: "A2", 4: "C6"},
+    missing=F1827["missing"].replace("the alternate EUSART and SPI pins of APFCON", "the alternate pins of APFCON other than CCP2"))
+
+# PIC18F2550 (DS39632): the 28-pin PIC18F4550 (no port D, port E is RE3 only); AN0-AN4 = RA0-RA3, RA5; AN8-AN12 on port B.
+PIC18F2550 = dict(PIC18F4550,
+    ports={"A": PIC18F4550["ports"]["A"], "B": PIC18F4550["ports"]["B"], "C": dict(inputOnly=0x30), "E": dict(width=4, inputOnly=8)},
+    adc=dict(family="pcfg4", ports="A B"))
+
+def _second_set():
+    """Timers 4 and 6 (PIR3 TMR4IF/TMR6IF) and MSSP2 (PIR4 SSP2IF) of the PIC16F1827/1829, which the table cannot express."""
+    o = []
+    for n in (4, 6):
+        o += [f"timer{n}: PIC.PIC_Timer2 @ sysbus", "    dataspace: dataspace", f"    number: {n}", "    lastPrescale: 64", ""]
+    o += ["spi2: PIC.PIC_SPI @ sysbus", "    dataspace: dataspace", "    timer2: timer2", "    number: 2", "",
+          "i2c2: PIC.PIC_I2C @ sysbus", "    dataspace: dataspace", "    number: 2", ""]
+    return "\n".join(o)
+
+
+def _pins(text, wording):
+    """The I/O pin count with the package (the header counts the port bits)."""
+    text, n = re.subn(r", \d+ pins\. Data sheet", ", " + wording.rstrip(".") + ". Data sheet", text, count=1)
+    assert n == 1
+    return text
+
+
+def _with_pins(table, wording):
+    post = table.get("post")
+    return dict(table, post=lambda t: _pins(post(t) if post else t, wording))
+
 CHIPS = {
     "PIC10F200": BASE, "PIC10F202": BASE, "PIC10F320": F322, "PIC10F322": F322, "PIC12F629": dict(SMALL, adc=None), "PIC12F675": SMALL,
     "PIC16F873A": MID28, "PIC16F874A": MID40, "PIC16F876A": MID28, "PIC16F877A": MID40, "PIC12F1822": F1822, "PIC16F1823": F1823,
     "PIC16F628A": PIC16F628A, "PIC16F1459": PIC16F1459,
     "PIC18F2420": PIC18X28, "PIC18F2520": PIC18X28, "PIC18F4420": PIC18X, "PIC18F4520": PIC18X,
     "PIC18F4550": PIC18F4550, "PIC18F45K22": PIC18F45K22,
+    "PIC16F84A": _with_pins(PIC16F84A, '13 I/O pins (18-pin package).'), "PIC12F683": _with_pins(PIC12F683, '6 I/O pins (8-pin package; GP3 is input only).'),
+    "PIC16F1827": _with_pins(F1827, '16 I/O pins (18-pin package).'), "PIC16F1829": _with_pins(F1829, '18 I/O pins (20-pin package; port B is RB4-RB7).'),
+    "PIC18F2550": _with_pins(PIC18F2550, '24 I/O pins (28-pin package; port E is RE3 only).'),
 }
 CORE16 = {"INDF", "INDF0", "INDF1", "PCL", "STATUS", "FSR", "FSR0L", "FSR0H", "FSR1L", "FSR1H", "BSR", "WREG", "PCLATH", "STKPTR", "TOSL", "TOSH"}
 

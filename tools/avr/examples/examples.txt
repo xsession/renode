@@ -951,3 +951,381 @@ lgt  | ex:04.Communication/ASCIITable     | 5   | uart:~,_dec:_126,_hex:_7E,_oct
 lgt  | ex:04.Communication/Dimmer         | 0.5 | uartin:0.2:A dutyfrom:0.3 duty:9=0.039~0.005
 lgt  | ex:04.Communication/SerialEvent    | 0.5 | uartin:0.2:hello uart:hello
 lgt  | ex:04.Communication/VirtualColorMixer | 0.3 | adc:0=2.5 adc:1=1.25 adc:2=3.3 uart:512,256,675
+
+# ======== popular parts batch 4 ========
+# ---- batch 4: sensors-digital ----
+# TMP1075 (own sketch from the data sheet; no TMP1075 library installed): DIEID, power-on configuration and limits, comparator
+# and interrupt mode on ALERT (D2), shutdown and one-shot
+uno  | local:tmp1075_alert | 3.2 | parts:tmp1075_48_d2 setup:sysbus.twi.tmp1075_Temperature_24.5 at:1.0:sysbus.twi.tmp1075_Temperature_35.25 at:1.6:sysbus.twi.tmp1075_Temperature_27 at:2.6:sysbus.twi.tmp1075_Temperature_41.125 at:2.68:sysbus.twi.tmp1075_Temperature_30.5 uart:before_first_0.0000 uart:die_0x7500 uart:cfg_0xFF uart:llim_0x4B00_hlim_0x5000 uart:temp_24.5000 uart:alert_1_at_24.5000 uart:alert_0_at_35.2500 uart:alert_1_at_27.0000 uart:int_at_41.1250 uart:after_read_1 uart:shutdown_41.1250_one-shot_30.5000 uart:TMP1075_DONE
+# AHT21 with the Adafruit AHTX0 library's own example
+uno  | lib:Adafruit_AHTX0/adafruit_aht_test | 1.5 | parts:aht21_38 setup:sysbus.twi.aht21_Temperature_23.5 setup:sysbus.twi.aht21_Humidity_41.25 uart:AHT10_or_AHT20_found uart:Temperature:_23.50_degrees_C uart:Humidity:_41.25%_rH
+# HDC2080 and HDC2010 (own sketch from the data sheets; no HDC2080/HDC2010 library installed): IDs, triggered measurement,
+# 1 Hz auto mode with DRDY on INT (D2)
+uno  | local:hdc2080_read | 2.0 | parts:hdc2080_40_d2 setup:sysbus.twi.hdc_Temperature_23.5 setup:sysbus.twi.hdc_Humidity_41.25 uart:manufacturer_0x5449 uart:device_0x7D0 uart:status_0x80 uart:temp_23.50_hum_41.25 uart:pin_before_0 uart:drdy_pin_1_status_0x80 uart:pin_after_read_0 uart:HDC_DONE
+uno  | local:hdc2080_read | 0.5 | parts:hdc2010_40 define:OFFSET=40.0 setup:sysbus.twi.hdc_Temperature_-12.25 setup:sysbus.twi.hdc_Humidity_87.5 uart:device_0x7D0 uart:temp_-12.25_hum_87.50
+# MS5837-30BA and -02BA (own sketch with the BlueRobotics MS5837 library's code path; library not installed)
+uno  | local:ms5837_read | 1.0 | parts:ms5837_30ba_76 setup:sysbus.twi.depth_Pressure_2534.6 setup:sysbus.twi.depth_Temperature_14.25 uart:crc_ok uart:version_0 uart:model_30BA uart:pressure_2534.60_mbar_temp_14.25
+uno  | local:ms5837_read | 1.0 | parts:ms5837_02ba_76 setup:sysbus.twi.depth_Pressure_1002.37 setup:sysbus.twi.depth_Temperature_31.5 uart:crc_ok uart:model_02BA uart:pressure_1002.37_mbar_temp_31.50
+# MS5803-14BA over SPI and I2C (own sketch with the SparkFun MS5803-14BA library's formulas; library not installed)
+uno  | local:ms5803_spi | 1.0 | parts:ms5803_spi_d10 setup:sysbus.spi.depth_Pressure_5123.4 setup:sysbus.spi.depth_Temperature_8.5 uart:crc_ok uart:pressure_5123.4_mbar_temp_8.50
+uno  | local:ms5803_spi | 1.0 | parts:ms5803_76 define:USE_I2C=1 setup:sysbus.twi.depth_Pressure_1013.2 setup:sysbus.twi.depth_Temperature_-17.25 uart:crc_ok uart:pressure_1013.2_mbar_temp_-17.25
+# LPS22HH (own sketch as ST's driver starts it; Adafruit LPS2X accepts only the LPS22HB's WHO_AM_I)
+uno  | local:lps22hh_read | 1.0 | parts:lps22hh_5c_d2 setup:sysbus.twi.baro_Pressure_1002.5 setup:sysbus.twi.baro_Temperature_21.37 uart:who_0xB3 uart:ctrl2_0x10 uart:status_0x3 uart:pressure_1002.500_hPa_temp_21.37 uart:drdy_pin_1 uart:pin_after_read_0
+# MPU-6500, ICM-20602 (I2C) and ICM-20689 (SPI), own sketch from the product specifications (Adafruit_MPU6050 rejects their
+# WHO_AM_I values)
+uno  | local:mpu6500_read | 0.6 | parts:mpu6500_68_d2 setup:sysbus.twi.imu_AccelerationX_0.5 setup:sysbus.twi.imu_AccelerationY_-0.25 setup:sysbus.twi.imu_AngularRateX_100 setup:sysbus.twi.imu_AngularRateY_-50.5 setup:sysbus.twi.imu_Temperature_30 uart:who_0x70 uart:pwr_0x1 uart:accel_0.5000_-0.2500_1.0000 uart:temp_30.00 uart:gyro_100.00_-50.50_0.00 uart:status_0x1 uart:pin_after_status_0
+uno  | local:mpu6500_read | 0.6 | parts:icm20602_68_d2 define:ICM=1 setup:sysbus.twi.imu_AccelerationX_0.5 setup:sysbus.twi.imu_AccelerationY_-0.25 setup:sysbus.twi.imu_AngularRateX_100 setup:sysbus.twi.imu_AngularRateY_-50.5 setup:sysbus.twi.imu_Temperature_30 uart:who_0x12 uart:pwr_0x41 uart:accel_0.5000_-0.2500_1.0000 uart:temp_30.00 uart:gyro_100.00_-50.50_0.00
+uno  | local:mpu6500_read | 0.6 | parts:icm20689_spi_d10_d2 define:ICM=1 define:USE_SPI=1 setup:sysbus.spi.imu_AccelerationX_0.5 setup:sysbus.spi.imu_AccelerationY_-0.25 setup:sysbus.spi.imu_AngularRateX_100 setup:sysbus.spi.imu_AngularRateY_-50.5 setup:sysbus.spi.imu_Temperature_30 uart:who_0x98 uart:pwr_0x40 uart:accel_0.5000_-0.2500_1.0000 uart:temp_30.00 uart:gyro_100.00_-50.50_0.00
+# LSM6DSV16X (own sketch from DS13510; the SparkFun LSM6DSV16X library is not installed)
+uno  | local:lsm6dsv16x_read | 0.6 | parts:lsm6dsv16x_6b_d2 setup:sysbus.twi.imu_AccelerationX_0.5 setup:sysbus.twi.imu_AccelerationY_-0.25 setup:sysbus.twi.imu_AngularRateX_70 setup:sysbus.twi.imu_AngularRateY_-35 setup:sysbus.twi.imu_Temperature_30.5 uart:who_0x70 uart:ctrl3_0x44 uart:drdy uart:status_0x3 uart:temp_30.50 uart:gyro_70.00_-35.00_0.00 uart:accel_0.500_-0.250_1.000
+# ADXL362 (own sketch; the annem ADXL362 library is not installed)
+uno  | local:adxl362_read | 0.6 | parts:adxl362_spi_d10_d2 setup:sysbus.spi.accel_AccelerationX_0.5 setup:sysbus.spi.accel_AccelerationY_-0.25 setup:sysbus.spi.accel_Temperature_25.65 uart:ids_AD_1D_F2 uart:accel_0.500_-0.250_1.000 uart:temp_25.65
+# KX134 (own sketch after the SparkFun KX13X library, not installed)
+uno  | local:kx134_read | 0.6 | parts:kx134_1f_d2 setup:sysbus.twi.accel_AccelerationX_0.5 setup:sysbus.twi.accel_AccelerationY_-0.25 uart:who_0x46_cotr_0x55 uart:ins2_0x10 uart:accel_0.500_-0.250_1.000 uart:after_release_pin_0_ins2_0x0
+# SC7A20 (own sketch from Silan's data sheet)
+uno  | local:sc7a20_read | 0.6 | parts:sc7a20_19_d2 setup:sysbus.twi.accel_AccelerationX_0.5 setup:sysbus.twi.accel_AccelerationY_-0.25 uart:who_0x11 uart:ctrl1_0x7 uart:status_0x8 uart:accel_0.500_-0.250_1.000
+# MMC5983MA (own sketch; the SparkFun MMC5983MA library is not installed)
+uno  | local:mmc5983ma_read | 0.6 | parts:mmc5983ma_30_d2 setup:sysbus.twi.mag_MagneticFieldX_150 setup:sysbus.twi.mag_MagneticFieldY_-75 setup:sysbus.twi.mag_MagneticFieldZ_25 uart:id_0x30 uart:status_0x1 uart:field_1.5000_-0.7500_0.2500 uart:pin_after_clear_0 uart:temp_raw_128
+# IST8310 (own sketch after PX4's driver)
+uno  | local:ist8310_read | 0.6 | parts:ist8310_0e setup:sysbus.twi.mag_MagneticFieldX_30 setup:sysbus.twi.mag_MagneticFieldY_-15.5 setup:sysbus.twi.mag_MagneticFieldZ_45 uart:wai_0x10 uart:cntl1_0x0 uart:field_30.0_-15.5_45.0
+# MAX30101 with the SparkFun MAX3010x library's own example
+uno  | lib:SparkFun_MAX3010x_Pulse_and_Proximity_Sensor_Library/Example1_Basic_Readings | 1.0 | parts:max30101_57_d2 uart:R[100000]_IR[120000]_G[50000]
+uno  | lib:SparkFun_MAX3010x_Pulse_and_Proximity_Sensor_Library/Example1_Basic_Readings | 1.0 | parts:max30101_57_d2 setup:sysbus.twi.ppg_Red_65432 setup:sysbus.twi.ppg_Infrared_200001 setup:sysbus.twi.ppg_Green_7 uart:R[65432]_IR[200001]_G[7]
+# MAX31850K with the DallasTemperature library's own example, and the fault bits with the OneWire library
+uno  | lib:DallasTemperature/Simple | 3.2 | parts:max31850_d2 setup:sysbus.portd.tc_Temperature_123.25 uart:is:_123.25
+uno  | local:max31850_faults | 1.5 | parts:max31850_d2 setup:sysbus.portd.tc_Temperature_123.25 setup:sysbus.portd.tc_ColdJunction_25.5 at:0.8:sysbus.portd.tc_OpenCircuit_true uart:family_0x3B_rom_crc_ok uart:crc_ok uart:tc_123.25_cj_25.5000 uart:fault_0_oc_0_scg_0_scv_0 uart:ad_5 uart:fault_1_oc_1_scg_0_scv_0
+# VEML6030, APDS-9306, ISL29125, BH1745 (own sketches from the data sheets; their libraries are not installed)
+uno  | local:veml6030_read | 0.5 | parts:veml6030_48_d2 setup:sysbus.twi.als_Illuminance_100.8 uart:id_0xD481 uart:conf_0x1 uart:lux_100.80 uart:pin_0 uart:int_0x4000
+uno  | local:apds9306_read | 0.5 | parts:apds9306_52_d2 setup:sysbus.twi.als_Illuminance_100 uart:part_0xB1 uart:status_0x20 uart:again_0x0 uart:rate_0x22_gain_0x1 uart:counts_588_lux_100.00
+uno  | local:isl29125_read | 0.6 | parts:isl29125_44_d2 setup:sysbus.twi.rgb_Green_2500 setup:sysbus.twi.rgb_Red_1250 setup:sysbus.twi.rgb_Blue_500 uart:id_0x7D uart:power-up_status_0x4 uart:status_0x0 uart:green_2500.0_red_1250.0_blue_500.0
+uno  | local:bh1745_read | 0.5 | parts:bh1745_38_d2 setup:sysbus.twi.rgb_Red_1234 setup:sysbus.twi.rgb_Green_2345 setup:sysbus.twi.rgb_Blue_345 setup:sysbus.twi.rgb_Clear_4000 uart:part_0xB_maker_0xE0 uart:rgbc_1234_2345_345_4000
+# AS7263 and AS7265x (own sketch; the SparkFun AS726X and AS7265x libraries are not installed)
+uno  | local:as726x_read | 1.0 | parts:as7263_49 setup:sysbus.twi.spec_Band610_100 setup:sysbus.twi.spec_Band680_200 setup:sysbus.twi.spec_Band730_300 setup:sysbus.twi.spec_Band760_400 setup:sysbus.twi.spec_Band810_500 setup:sysbus.twi.spec_Band860_600 uart:hw_0x40_0x3F uart:control_0x8_time_255 uart:ready uart:nir_99.99_200.02_300.00_399.99_500.02_600.01 uart:temp_25
+uno  | local:as726x_read | 1.0 | parts:as7265x_49 define:AS7265X=1 setup:sysbus.twi.spec_BandA_100 setup:sysbus.twi.spec_BandG_200 setup:sysbus.twi.spec_BandR_300 setup:sysbus.twi.spec_BandW_600 uart:hw_0x40_0x41 uart:ready uart:devsel_0x30 uart:uv_99.99_59.99_59.99_59.99_59.99_59.99 uart:vis_200.02_59.99_59.99_59.99_59.99_59.99 uart:nir_300.00_59.99_59.99_59.99_59.99_600.01
+# PCF8591 (own sketch from the data sheet)
+uno  | local:pcf8591_read | 0.3 | parts:pcf8591_48 setup:sysbus.twi.pcf_Voltage0_1.0 setup:sysbus.twi.pcf_Voltage1_2.5 setup:sysbus.twi.pcf_Voltage2_4.99 uart:first_0x80_51_128_255_0 uart:diff_-77 uart:dac_set prop:sysbus.twi.pcf_Output=2.5~0.0001
+# MT6701 (SSI) and AS5048A with the SimpleFOCDrivers library
+uno  | local:mt6701_foc | 0.6 | parts:mt6701_ssi_d10 setup:sysbus.spi.enc_Angle_123.45 uart:angle_123.44
+uno  | local:as5048a_foc | 0.4 | parts:as5048a_spi_d10 setup:sysbus.spi.enc_Angle_90 uart:agc_128_ocf_1_cof_0 uart:magnitude_4000 uart:angle_90.00 uart:raw_4096 uart:error_0
+# LC709203F, BQ27441, ST25DV64KC, BNO086 (own sketches; their libraries are not installed)
+uno  | local:lc709203f_read | 0.3 | parts:lc709203f_0b_d2 uart:param_0x301 uart:thermistor_b_0xD34 uart:mode_1 uart:voltage_3800 uart:rsoc_60 uart:ite_60.0 uart:temp_25.05 uart:alarm_pin_1 uart:alarm_70_pin_0 uart:alarm_level_70
+uno  | local:bq27441_config | 0.5 | parts:bq27441_55 uart:device_0x421 uart:flags_0x29 uart:voltage_3800_soc_60_current_-100_temp_25.05 uart:status_0x2080 uart:unsealed_0x80 uart:config_update uart:old_capacity_0_old_checksum_255 uart:flags_after_0x9 uart:design_capacity_2000 uart:remaining_1200 uart:sealed_0x2080
+uno  | local:st25dv_rw | 0.5 | parts:st25dv64kc uart:icref_0x51 uart:blocks_2048_block_size_4 uart:uid_E0_2_0_0_0_12_34_56 uart:memory_hello_tag uart:session_0 uart:mb_mode_closed_0 uart:session_1 uart:mb_mode_1 uart:mb_ctrl_0x3_len_3
+uno  | local:bno086_shtp | 1.0 | parts:bno086_4a_d2 uart:packet_channel_0 uart:packet_channel_1_length uart:packet_channel_2_length uart:product_id_0xF8_part_10003608 uart:report_0xFB_then_0x5
+# ---- batch 4: sensors-modules/adc-chips ----
+# ---- popular parts batch 4: ADCs and metering (adc-chips) ----
+# HX710B with Rob Tillaart's HX711 library (0.6.6): 25 pulses differential 10 Hz, 27 differential 40 Hz, 26 DVDD-AVDD 40 Hz;
+# 4 periods to settle after power-up and after a new selection; saturation at 800000h
+uno  | local:hx710b_pressure | 2.5 | parts:hx710b_d6_d7 setup:sysbus.portd.adc710_InputVoltage_0.005 setup:sysbus.portd.adc710_SupplyDifferenceCode_123456 at:1.1:sysbus.portd.adc710_InputVoltage_-0.03 uart:first_settled uart:diff10_2147484 uart:period10_ok uart:settle40_ok uart:diff40_2147484 uart:period40_ok uart:supply_123456 uart:diff10b_-8388608 uart:end
+# MCP3208 / MCP3204 (own sketch from the data sheet's figure 6-1; no MCP3208 library installed): single-ended, pseudo-differential,
+uno  | local:mcp3208_adc | 1 | parts:mcp3208_spi_d10 setup:sysbus.spi.mcp_Channel0_2.5 setup:sysbus.spi.mcp_Channel1_1.0 setup:sysbus.spi.mcp_Channel7_4.999 uart:single_2048_819_0_1024_0_0_0_4095_diff01=1228_diff10=0_copy=ok
+uno  | local:mcp3208_adc | 1 | parts:mcp3204_spi_d10 define:INPUTS=4 setup:sysbus.spi.mcp_Channel0_1.0 setup:sysbus.spi.mcp_Channel1_2.5 setup:sysbus.spi.mcp_Channel2_4.2 uart:single_1000_2500_4095_0_diff01=0_diff10=1500_copy=ok
+# regression of the changed MCP3008 (test name MCP3008B4) with the tree's Adafruit MCP3008 lines
+# AD7705 (own sketch from the data sheet; no AD770X library installed): reset, power-on values, self-calibration time, bipolar
+# and unipolar codes, the DRDY bit, zero-scale system calibration, standby
+uno  | local:ad7705_adc | 1.5 | parts:ad7705_spi_d10_d2 setup:sysbus.spi.adc7705_Input1_1.25 setup:sysbus.spi.adc7705_Input2_0.6 uart:setup_1 uart:clock_5 uart:offset_1F4000 uart:gain_5761AB uart:drdy_idle_1 uart:clock_now_C uart:selfcal_ok uart:ch1_49152 uart:comm_after_read_88 uart:ch2_31457 uart:period_ok uart:comm_ready_9 uart:zscal_ok uart:ch1_zeroed_32768 uart:standby_quiet uart:end
+# ADS1220 (own sketch from the data sheet; Protocentral_ADS1220 / ADS1220_WE not installed): reset values, WREG/RREG,
+# continuous 20 SPS timing (table 8-4), direct read and RDATA, temperature (14 bits), AVDD/4 monitor, clipping, POWERDOWN
+uno  | local:ads1220_adc | 1.5 | parts:ads1220_spi_d10_d2 setup:sysbus.spi.ads1220_Input0_1.1 setup:sysbus.spi.ads1220_Input1_1.0 setup:sysbus.spi.ads1220_Temperature_25.5 uart:powerup_drdy_0 uart:regs_0_0_0_0 uart:regs_6_4_0_0 uart:first_ok uart:diff_3276800 uart:period_ok uart:rdata_3276800 uart:temp_25.500 uart:avdd4_3379200 uart:clip_8388607 uart:powerdown_quiet uart:end
+# Chirp! soil moisture sensor (own sketch from the Miceuz README and firmware; I2CSoilMoistureSensor not installed):
+# version 26h, address, read-twice rule, temperature in tenths, light measurement with busy, double SET_ADDRESS
+uno  | local:chirp_soil | 1.5 | parts:chirp_20 setup:sysbus.twi.chirp_Capacitance_412 setup:sysbus.twi.chirp_Temperature_-3.4 setup:sysbus.twi.chirp_Light_15000 uart:version_26 uart:address_20 uart:first_cap_0 uart:cap_412 uart:temp_-3.4 uart:light_before_0 uart:busy_1 uart:light_during_0 uart:light_15000 uart:after_one_20 uart:after_two_21 uart:end
+# ADS1256 (own sketch from the data sheet; ADS1256 by CuriousScientist not installed): reset values (ID bits 3: assumed),
+# SELFCAL time at 100 SPS, RDATA, mux cycling with SYNC/WAKEUP, PGA 64, RDATAC, STANDBY/WAKEUP, system offset calibration
+uno  | local:ads1256_adc | 1.5 | parts:ads1256_spi_d10_d2 setup:sysbus.spi.ads1256_Input0_1.25 setup:sysbus.spi.ads1256_Input1_0.3 setup:sysbus.spi.ads1256_Input2_2.5 setup:sysbus.spi.ads1256_Input3_2.49 uart:regs_30_1_20_F0_E0 uart:selfcal_ok uart:ain0_2097152 uart:settle_ok uart:ain1_503316 uart:ain23_1073742 uart:rdatac_1073742_ok uart:standby_quiet uart:wakeup_ok uart:zeroed_0 uart:ofc_7AE14 uart:end
+# AD7606 serial mode (own sketch from the data sheet; no library installed): CONVST/BUSY, 8 channels on DOUTA at +-5 V and
+# +-10 V, clipping, FRSTDATA, per-channel CS frames, oversampling 8 (BUSY 39 us), reading V1 and V2 during a conversion
+uno  | local:ad7606_serial | 0.5 | parts:ad7606_spi_d10 setup:sysbus.spi.ad7606_Voltage1_2.5 setup:sysbus.spi.ad7606_Voltage2_-1.25 setup:sysbus.spi.ad7606_Voltage3_4.9999 setup:sysbus.spi.ad7606_Voltage4_-7 setup:sysbus.spi.ad7606_Voltage8_0.001 uart:busy_1 uart:range5_16384_-8192_32767_-32768_0_0_0_7 uart:frstdata_1_0_v2_-8192 uart:range10_8192_-4096_16384_-22938_0_0_0_3 uart:oversampled_ok uart:during_8192_-4096_busy_1 uart:end
+# ADS1292R (own sketch from the data sheet; ProtoCentral ADS1292R library not installed): reset pin, ID 73h and reset values,
+# RDATAC with the START pin (status C00000h, gains 1 and 12), 500 SPS, RDATA, temperature sensor, single-shot, RESET command
+uno  | local:ads1292r_ecg | 1 | parts:ads1292r_spi_d10 setup:sysbus.spi.ecg_Channel1_1.0 setup:sysbus.spi.ecg_Channel2_0.001 setup:sysbus.spi.ecg_Temperature_31.5 uart:regs_73_2_80_10_0_0_0_0_0_0_2_C uart:status_C00000_ch1_3466367_ch2_41596 uart:period_ok uart:temp_31.5 uart:single_ok_stays_0 uart:config1_2 uart:end
+# ATM90E32AS (own sketch from the data sheet; CircuitSetup ATM90E32 library not installed): soft reset, power-on values,
+# rms/power/PF/angle/frequency/temperature/peak, all-phase sum, 32-SCLK write rule, Ugain scale, energy with MeterEn, reset pin
+uno  | local:atm90e32_meter | 3 | parts:atm90e32_spi_d10 setup:sysbus.spi.meter_VoltageA_230 setup:sysbus.spi.meter_CurrentA_2.5 setup:sysbus.spi.meter_PowerFactorA_0.8 setup:sysbus.spi.meter_VoltageB_120 setup:sysbus.spi.meter_CurrentB_1 setup:sysbus.spi.meter_PowerFactorB_-0.5 setup:sysbus.spi.meter_Temperature_31 uart:defaults_0_87_8000_861_C468 uart:access_55AA_last_55AA uart:urms_23000_irms_2500_p_1437500_q_1078125_s_1796875 uart:pf_800_angle_369_freq_5000_temp_31_peak_8132 uart:phase_b_-187500_pf_-500_total_1250000 uart:short_8000_ugain_4000_urms_11500 uart:metering_off_0 uart:energy_ok_ok_cleared_ok uart:reset_0_0 uart:end
+# ADE7953 on I2C (own sketch from the data sheet; no Arduino library installed): reset IRQ, 0xFE/0x120 key, defaults,
+# 24/32-bit rms and powers, PF, angle, period, LAST_OP/LAST_ADD, PGA, write protection, energy with read-with-reset, SWRST
+uno  | local:ade7953_meter | 2.5 | parts:ade7953_i2c_d2 setup:sysbus.twi.ade7953_Voltage_0.2 setup:sysbus.twi.ade7953_CurrentA_0.1 setup:sysbus.twi.ade7953_AngleA_30 setup:sysbus.twi.ade7953_CurrentB_0.05 setup:sysbus.twi.ade7953_AngleB_-60 uart:irq_0_stat_100000_irq_1 uart:unlock_0_30 uart:defaults_8004_40_400000_E419 uart:rms_5109275_5109275_2554637_1277319 uart:a_673754_388992_777984_pf_28378_angle_372 uart:b_194496_-336877_16440339_pf_-16384_angle_-743 uart:period_4459_last_35_10E uart:pga2_5109275 uart:protected_400000_gain_200000_2554637 uart:energy_ok_ok_again_ok uart:swrst_0_8004_0 uart:end
+# ---- batch 4: sensors-modules/gnss-misc ----
+# ---- popular parts batch 4 (gnss-misc): GNSS modules, CO2 / particle sensors, R503 fingerprint module ----
+# u-blox MAX-M10S (UbloxM10 : UbloxGen9) at its module default 9600 bps: TinyGPSPlus via gnss_nmea_test - GPS 7 +
+# Galileo 6 + BeiDou 6 used (no GLONASS by default), GGA numSV capped at 12, NMEA 4.11 GSA system IDs, RMC navStatus V;
+# the UBX test: MON-VER of ROM SPG 5.10, NAV-PVT numSV 19, CFG-VALGET UART1 baud 9600
+uno | local:gnss_nmea_test | 6 | parts:maxm10s_d4_d3 uart:lat=47.497901 uart:lng=19.040199 uart:sats=12 uart:quality=1 uart:gsa-system=4 uart:gp-view=10 uart:gb-view=09 uart:ga-view=08 uart:rmc-mode=A uart:rmc-nav=V uart:failed=0 uart:utc=2026-11-27_10:30:0 propstr:sysbus.gps_LastEpoch=GBGSV,3,3,09,28,16,116,33,1
+uno | local:gnss_ubx_test | 9 | parts:maxm10s_d4_d3 define:GPS_BAUD=9600 uart:valset-ack=1 uart:sw=ROM_SPG_5.10_(7b202e) uart:hw=000A0000 uart:ext=FWVER=SPG_5.10 uart:ext=PROTVER=34.10 uart:ext=MOD=MAX-M10S uart:pvt-len=92 uart:pvt-fixType=3 uart:pvt-numSV=19 uart:pvt-lat=474979000 uart:valget-baud=9600 uart:hpposllh=none uart:msgout-ack=1 uart:periodic-pvt-ms=1000 uart:UBX_TEST_DONE
+# u-blox SAM-M10Q: GPS + GLONASS + Galileo + BeiDou B1C by default (GLGSV, GBGSV signal ID 3), NAV-PVT numSV 24
+uno | local:gnss_nmea_test | 6 | parts:samm10q_d4_d3 uart:lat=47.497901 uart:sats=12 uart:gl-view=07 uart:gb-view=09 uart:ga-view=08 uart:failed=0 propstr:sysbus.gps_LastEpoch=GBGSV,3,3,09,28,16,116,33,3
+uno | local:gnss_ubx_test | 9 | parts:samm10q_d4_d3 define:GPS_BAUD=9600 uart:valset-ack=1 uart:sw=ROM_SPG_5.10_(7b202e) uart:ext=MOD=SAM-M10Q uart:pvt-numSV=24 uart:valget-baud=9600 uart:periodic-pvt-ms=1000 uart:UBX_TEST_DONE
+# u-blox NEO-7M (protocol 14): GPS only, talker GP, NMEA 2.3 (no GN sentences); the boot TXT lines are heard before
+# the fix. UBX: CFG-PRT (UBX out only), MON-VER 1.00 (59842) / PROTVER 14.00, 84-byte NAV-PVT, NAV-SOL, CFG-NMEA 0x23,
+# CFG-VALSET refused (NAK), GPS + GLONASS refused, GLONASS alone accepted (restart: no fix, then 5 GLONASS used),
+# periodic NAV-PVT through CFG-MSG, CFG-PRT to 38400 (ACK at 9600, the poll answered at 38400)
+uno | local:gnss_nmea_test | 6 | parts:neo7m_d4_d3 uart:lat=47.497901 uart:lng=19.040199 uart:sats=7 uart:hdop=0.90 uart:alt=110.00 uart:gp-view=10 uart:failed=0 uart:utc=2026-11-27_10:30:0 propstr:sysbus.gps_EnabledSentences=GGA,GLL,GSA,GSV,RMC,VTG
+uno | local:ubx7_test | 14 | parts:neo7m_d4_d3 uart:prt-ack=1 uart:sw=1.00_(59842) uart:hw=00070000 uart:ext=PROTVER_14.00 uart:ext=GPS;SBAS;GLO;QZSS uart:pvt_len=84_fixType=3_numSV=7_lat=474979000_lon=190402000_hMSL=110000 uart:sol_len=52_gpsFix=3_numSV=7 uart:nmea-version=23 uart:valset=0 uart:gnss-both=0 uart:gnss-glo=1 uart:glo-early_len=84_fixType=0_numSV=0 uart:glo_len=84_fixType=3_numSV=5 uart:msg-ack=1 uart:periodic-ms=1000 uart:baud-ack=1 uart:prt-baud=38400 uart:UBX7_DONE propstr:sysbus.gps_Glonass=True
+# Quectel L76K (QuectelL76K : ATGM336H, CASIC): GPS + BeiDou, the L76K protocol specification's formats
+# (ddmm.mmmmm, HDOP 1 decimal, numSV 13 not capped, speed 2 decimals, RMC ...,A,V), $PCAS06,0 -> SW= line,
+# $PCAS04,5 (GPS + GLONASS), $PCAS03 RMC only, $PCAS10,8 output off, $PCAS01,3 38400 bps
+uno | local:gnss_nmea_test | 6 | parts:l76k_d4_d3 uart:lat=47.497901 uart:sats=13 uart:quality=1 uart:gsa-system=4 uart:gp-view=10 uart:bd-view=09 uart:rmc-nav=V uart:zda-year=2026 uart:antenna=ANTENNA_OK uart:failed=0
+uno | local:casic_pcas_test | 22 | parts:l76k_d4_d3 uart:gga:_$GNGGA,103003.000,4729.87400,N,01902.41200,E,1,13,0.9,110.0,M,40.5,M,, uart:rmc:_$GNRMC,103003.000,A,4729.87400,N,01902.41200,E,0.00,0.00,271126,,,A,V uart:version:_SW=URANUS5,V5.3.0.0 uart:default_gga=1_rmc=1_gsv=1_gl=0_bd=1_other=1 uart:gps+glo_gga=1_rmc=1_gsv=1_gl=1_bd=0_other=1 uart:rmc-only_gga=0_rmc=1_gsv=0_gl=0_bd=0_other=0 uart:off_gga=0_rmc=0_gsv=0_gl=0_bd=0_other=0 uart:38400_gga=0_rmc=1_gsv=0_gl=0_bd=0_other=0 uart:PCAS_DONE propstr:sysbus.gps_SystemsMode=5
+# CDtop PA1616D (MediatekGnss, MT3333): GPS + GLONASS, $GNRMC/$GNGGA (TinyGPSPlus), GPGSV + GLGSV; PMTK commands as
+# the Adafruit_GPS library sends them: boot PMTK011/PMTK010, PMTK705, 314 RMC+GGA, 220 at 5 Hz (200 ms steps), 220 below
+# 100 ms refused (,2), unknown command (,1), bad checksum (,0), LOCUS start/status/stop, 353 GPS only (talker GP),
+# CDCMD antenna status ($PCD,11,1), standby (silent) and wake-up (PMTK010,002), 251 to 38400 bps
+uno | local:gnss_nmea_test | 6 | parts:pa1616d_d4_d3 uart:lat=47.497901 uart:lng=19.040199 uart:sats=12 uart:quality=1 uart:gp-view=10 uart:gl-view=07 uart:rmc-mode=A uart:vtg-mode=A uart:failed=0
+uno | local:pmtk_test | 30 | parts:pa1616d_d4_d3 uart:boot:_$PMTK011,MTKGPS uart:boot:_$PMTK010,001 uart:rmc:_$GNRMC,103002.000,A,4729.8740,N,01902.4120,E,0.00,0.00,271126,,,A uart:default_gga=1_gsa=1_gsv=1_rmc=1_vtg=1_talker=GN_pcd=0_step=1000 uart:release:_$PMTK705,AXN uart:3333,0000,PA1616D,1.0 uart:ack314:_$PMTK001,314,3 uart:ack220:_$PMTK001,220,3 uart:rmcgga-5hz_gga=1_gsa=0_gsv=0_rmc=1_vtg=0_talker=GN_pcd=0_step=200 uart:ack220-fast:_$PMTK001,220,2 uart:ack999:_$PMTK001,999,1 uart:bad-sum:_$PMTK001,220,0 uart:locus-start:_$PMTK001,185,3 uart:locus:_$PMTKLOG,0,0,b,31,15,0,0,0,0,0 uart:locus-stop:_$PMTK001,185,3 uart:gps-only_gga=1_gsa=0_gsv=0_rmc=1_vtg=0_talker=GP_pcd=0_step=1000 uart:antenna_gga=1_gsa=0_gsv=0_rmc=1_vtg=0_talker=GP_pcd=1 uart:standby:_$PMTK001,161,3 uart:asleep_gga=0_gsa=0_gsv=0_rmc=0_vtg=0_talker=-_pcd=0_step=-1 uart:wake:_$PMTK010,002 uart:38400_gga=1_gsa=0_gsv=0_rmc=1_vtg=0_talker=GP_pcd=1_step=1000 uart:PMTK_DONE
+# CDtop PA1010D on I2C 0x10 (read 32 bytes at a time with LF filler, as Adafruit_GPS does) parsed by TinyGPSPlus;
+# PMTK314 RMC-only written over I2C one byte per transfer
+uno | local:pa1010d_i2c | 10 | parts:pa1010d_i2c uart:lat=47.497901 uart:lng=19.040199 uart:sats=12 uart:alt=110.0 uart:passed=1_failed=0 uart:filler=1 uart:rmc-only_rmc=1_gga=0 uart:I2C_DONE
+uno | local:pmtk_test | 30 | parts:pa1010d_d4_d3 uart:release:_$PMTK705,AXN uart:3333,0000,PA1010D,1.0 uart:rmcgga-5hz_gga=1_gsa=0_gsv=0_rmc=1_vtg=0_talker=GN_pcd=0_step=200 uart:antenna_gga=1_gsa=0_gsv=0_rmc=1_vtg=0_talker=GP_pcd=0 uart:wake:_$PMTK010,002 uart:PMTK_DONE
+# Winsen MH-Z14A (MHZ14A : MHZ19B) with the MH-Z19 library's BasicUsage, and its analog output on A0: 812 ppm ->
+# 0.4 + 1.6 x 812 / 5000 = 0.660 V -> ADC 135 -> 810 ppm (one ADC step is 15 ppm); PWM 812; at 2.5 s 3000 ppm -> 1.36 V -> 278
+uno | lib:MH-Z19/BasicUsage | 4.5 | parts:mhz14a_d10_d11 setup:sysbus.co2_Co2_812 setup:sysbus.co2_Temperature_21.4 uart:CO2_(ppm):_812 uart:Temperature_(C):_21 nouart:ERROR nouart:Error
+uno | local:mhz14a_analog | 12 | parts:mhz14a_d10_d11 setup:sysbus.co2_Co2_812 at:2.5:sysbus.co2_Co2_3000 uart:adc=135_analog-ppm=810_pwm-ppm=812 uart:adc=278_analog-ppm=2990_pwm-ppm=3000 uart:MHZ14A_DONE prop:sysbus.co2_AnalogVoltage=1.36~0.0001
+# Senseair S8, Modbus RTU (own sketch, the S8_UART library's requests): firmware / type / ID registers, CO2 812,
+# PWM 812/2000 x 0x3FFF, ABC period 180 -> 0, exceptions (reserved IR 02, quantity 9 -> 03, function 0x10 -> 01),
+# another address and a bad CRC unanswered, background calibration (HR1 bit 5, reading 400 ppm)
+uno | local:s8_modbus | 6 | parts:senseair_s8_d2_d3 setup:sysbus.s8_Co2_812 uart:firmware=1.0 uart:type=10E00 uart:id=10203 uart:co2=812 uart:status=0 uart:pwm=6651 uart:abc=180 uart:abc-write=1_abc=0 uart:raw=FE0402032CAC09 uart:reserved=2 uart:qty9=84_3 uart:fc10=90_1 uart:addr5=0 uart:addr1=7 uart:badcrc=0 uart:cal=11 uart:ack-early=0 uart:ack=20 uart:co2-after=400 uart:S8_DONE prop:sysbus.s8_Exceptions=3~0
+# the manual's example answer for 400 ppm: FE 04 02 01 90 AC D8
+uno | local:s8_modbus | 6 | parts:senseair_s8_d2_d3 setup:sysbus.s8_Co2_400 uart:raw=FE04020190ACD8 uart:S8_DONE
+# Cubic PM1006: request 11 02 0B 01 E1 -> 16 11 0B ... (PM2.5 34, then 300); a request with a wrong checksum unanswered.
+# IKEA VINDRIKTNING: only listening on the sensor's TX while the IKEA MCU polls (2 s here instead of 20 s)
+uno | local:pm1006_read | 4 | parts:pm1006_d2_d3 setup:sysbus.pm_Pm25_34 at:1.0:sysbus.pm_Pm25_300 uart:pm2.5=34_len=17 uart:pm2.5=300_len=17 uart:bad=-1 uart:PM1006_DONE prop:sysbus.pm_Requests=2~0
+uno | local:pm1006_read | 12 | parts:vindriktning_d2 define:LISTEN=1 setup:sysbus.pm_PollInterval_2 at:3.0:sysbus.pm_Pm25_77 uart:heard_pm2.5=12_len=17 uart:heard_pm2.5=77_len=17 uart:PM1006_DONE prop:sysbus.pm_Requests=0~0
+# Telaire T6713 on I2C (T67XX user instructions: write the PDU, wait 10 ms, read): 812 ppm, firmware, status, a read
+# too early (zeros), ABC off (echo, coil read 0), single-point calibration (status 0x8000, then 400 ppm; 1 s here
+# instead of about 6 min), an unknown register (exception 02)
+uno | local:t6713_i2c | 3 | parts:t6713_i2c setup:sysbus.twi.co2_Co2_812 setup:sysbus.twi.co2_CalibrationTime_1 uart:frame=4_2 uart:ppm=812 uart:firmware=100 uart:status=0 uart:early=0 uart:abc-off=0503EE0000 uart:abc=0 uart:cal-start=0503ECFF00 uart:cal-status=8000 uart:after-cal_status=0_ppm=400 uart:bad-reg=84_2 uart:T6713_DONE
+# T6713 on a Mega's Serial1 at 19200 8E1 (Modbus RTU, slave 0x15): new slave address 0x20 after a reset
+mega | local:t6713_uart | 3 | parts:t6713_mega_serial1 setup:sysbus.co2_Co2_812 uart:ppm-frame=150402032C881E uart:ppm=812 uart:firmware=100 uart:abc-off=150503EE0000AEAF uart:addr-write=15060FA500209831 uart:reset-answer=0 uart:old-addr=0 uart:new-addr=7_812 uart:T6713_DONE propstr:sysbus.co2_Abc=True
+# Grow R503 (R503 : AS608): the 0x55 ready byte, ReadSysPara capacity 200, ReadProdInfo, CheckSensor, HandShake,
+# ReadIndexTable (templates 3 and 9), the manual's Aura example, SoftRst; and the Adafruit library's examples
+mega | local:r503_extra | 2 | parts:r503_mega_serial1 setup:sysbus.fp_Enroll_3_7 setup:sysbus.fp_Enroll_9_4 uart:ready-byte=55 uart:capacity=200_level=3_packet=2_baud=6 uart:prodinfo_model=R503_hw=1.0_sensor=192x192_tmpl=1536_total=200 uart:checksensor=0 uart:handshake=0 uart:index=33_byte0=8_byte1=2 uart:aura=0 uart:softrst=0_ready-byte=55 uart:R503_DONE prop:sysbus.fp_SoftResets=1~0
+uno | lib:Adafruit_Fingerprint_Sensor_Library/fingerprint | 3.5 | parts:r503_d2_d3 setup:sysbus.fp_Enroll_5_3 at:1.0:sysbus.fp_Finger_3 at:1.6:sysbus.fp_Finger_0 at:2.2:sysbus.fp_Finger_4 uart:Found_fingerprint_sensor! uart:Capacity:_200 uart:Security_level:_3 uart:Packet_len:_128 uart:Baud_rate:_57600 uart:Sensor_contains_1_templates uart:No_finger_detected uart:Found_a_print_match! uart:5_with_confidence_of_150 uart:Did_not_find_a_match nouart:Communication_error
+mega | lib:Adafruit_Fingerprint_Sensor_Library/enroll | 6 | parts:r503_mega_serial1 uartin:0.6:7 at:1.0:sysbus.fp_Finger_3 at:2.0:sysbus.fp_Finger_0 at:4.0:sysbus.fp_Finger_3 uart:Found_fingerprint_sensor! uart:Remove_finger uart:Prints_matched! uart:Stored! nouart:Communication_error prop:sysbus.fp_TemplateAt_7=3~0 prop:sysbus.fp_Templates=1~0
+mega | lib:Adafruit_Fingerprint_Sensor_Library/ledcontrol | 3.0 | parts:r503_mega_serial1 uart:Found_fingerprint_sensor! propstr:sysbus.fp_AuraControl=2 propstr:sysbus.fp_AuraColor=1 propstr:sysbus.fp_LedOn=True
+# ---- batch 4: sensors-modules/uart-modules ----
+# ---- popular parts batch 4 (sensors-modules/uart-modules): mmWave radars, ranging modules, IMU, lidars ----
+# Ai-Thinker RD-03D on a Mega's Serial1 at 256000, own sketch (no AVR library for it). Target 1 = the Hackaday example
+# frame's (-782, 1713) mm at -16 cm/s, target 2 (800, 2500) at 35 cm/s, resolution 360: single-target by default; the
+# multi-target command sent alone is answered; other commands need configuration mode; back to single in it
+mega | local:rd03d_protocol | 2 | setup:sysbus.radar_X1_-782 setup:sysbus.radar_Y1_1713 setup:sysbus.radar_Speed1_-16 setup:sysbus.radar_SetTarget_2_800_2500_35 parts:rd03d_mega_serial1 uart:default_t1=-782,1713,-16/360_t2=none_t3=none uart:multi_status=0_data= uart:multi_t1=-782,1713,-16/360_t2=800,2500,35/360_t3=none uart:firmware_status=-1 uart:enable_status=0_data=1,0,40,0 uart:firmware_status=0_data=0,0,2,2,17,6,9,23 uart:single_status=0 uart:end_status=0 uart:single_t1=-782,1713,-16/360_t2=none_t3=none uart:RD03D_done propstr:sysbus.radar_MultiTarget=False
+# Seeed MR24HPC1 on a Mega's Serial1 at 115200 (S1 D22, S2 D23), own sketch (the humanstaticLite library is not
+# installed): initialisation and state reports, heartbeat, firmware string, scene 3 set and read, a frame with a bad
+# checksum ignored; at 1.0 s someone moving (body movement 45), the underlying open function switched on: static energy
+# 120 at 2.5 m, motion 80 at 2.0 m, 1.5 m/s; at 3.0 s nobody: presence 0, S1 low
+mega | local:mr24hpc1_protocol | 3.5 | parts:mr24hpc1_mega_serial1 setup:sysbus.radar_BodyMovement_45 setup:sysbus.radar_StaticEnergy_120 setup:sysbus.radar_StaticDistance_2.5 setup:sysbus.radar_MotionEnergy_80 setup:sysbus.radar_MotionDistance_2.0 setup:sysbus.radar_Speed_1.5 at:1.0:sysbus.radar_Moving_true at:1.0:sysbus.radar_Present_true at:3.0:sysbus.radar_Present_false uart:init=1_s1=0_s2=0 uart:presence=0 uart:motion=0 uart:heartbeat=1 uart:firmware=G24VD1SYV001006 uart:scene=3 uart:scene-q=3 uart:sens-q=3 uart:badsum=none uart:presence=1_s1=1_s2=1 uart:motion=2 uart:body=45 uart:underlying=1 uart:u_static=120_sd=2.5_move=80_md=2.0_speed=1.5 uart:q-presence=1 uart:q-md=2.0 uart:presence=0_s1=0_s2=0 uart:motion=0 uart:MR24HPC1_done propstr:sysbus.radar_Underlying=True
+# DFRobot C4001 (SEN0610, switch on UART) on an Uno, SoftwareSerial D10/D11 at 9600, OUT on D2; own sketch with the
+# DFRobot_C4001 library's command strings and reply parsing (the library is not installed). Someone at 1.5 m moving
+# toward the radar at 0.5 m/s, energy 1000: presence stream, stop (echo + Done) and silence, speed mode, ranges set and
+# read back (cm), trigger range, sensitivities (255 keeps the trigger one), latency (0.5 s / 10 s), PWM defaults, an
+# unknown command, a range 2-4 m excluding the target, OUT polarity inverted
+uno | local:c4001_uart | 9 | parts:c4001_uart_d10_d11 setup:sysbus.radar_Present_true setup:sysbus.radar_Range_1.5 setup:sysbus.radar_Speed_-0.5 uart:start_exist=1_out=1 uart:stop_echo=1_done=1 uart:stopped_quiet_out=0 uart:speed_n=1_range=150_speed=-50_energy=1000_out=1 uart:range_min=30_max=1200 uart:range_min=50_max=400 uart:trig=300 uart:sens=7_3 uart:latency_trig=50_keep=20 uart:pwm=0_100_10 uart:bogus_error=1 uart:far_exist=0_out=0 uart:gpio=0 uart:inverted_exist=0_out=1 uart:C4001_done propstr:sysbus.radar_SpeedMode=False
+# the same module with its switch on I2C (0x2A): status bits, presence, range / sensitivity / delay registers written
+# and read back, change to speed mode (the target registers: 150 cm, -50 cm/s, 1000), stop, factory restore
+uno | local:c4001_i2c | 1.5 | parts:c4001_i2c_2a setup:sysbus.twi.radar_Present_true setup:sysbus.twi.radar_Range_1.5 setup:sysbus.twi.radar_Speed_-0.5 uart:ack=1 uart:status_work=1_mode=0_init=1 uart:motion=1 uart:range_min=50_max=400_trig=300 uart:sens=4_7 uart:delay_trig=50_keep=20 uart:speedmode_work=1_mode=1_init=1 uart:targets_n=1_range=150_speed=-50_energy=1000 uart:speed-bank_min=50_max=400 uart:stopped_work=0_mode=1 uart:stopped_n=0 uart:factory_work=1_mode=0 uart:factory_min=30_max=1200 uart:C4001_done
+# TOF10120 on an Uno (SoftwareSerial D10/D11 at 9600 and I2C 0x52 together), own sketch from the data sheet's command
+# passive mode (no reports, r6# answers), I2C ID 164, bad commands "fail"; at 4.0 s the target is beyond 1.8 m: 2000
+uno | local:tof10120_modes | 5.5 | parts:tof10120_d10_d11_i2c setup:sysbus.twi.tof_Distance_500 at:4.0:sysbus.twi.tof_Distance_2500 uart:active_500mm_i2c=500 uart:r2_->_T=100 uart:s2-200_->_ok uart:r2_->_T=200 uart:s1+15_->_ok uart:r1_->_D=15 uart:offset_515mm_i2c=515 uart:s4-400_->_ok uart:r4_->_Max=400 uart:limited_400mm_i2c=400 uart:s5-1_->_ok uart:r5_->_S=1 uart:passive_line=none uart:r6_->_L=400 uart:r7_->_I=164 uart:s9-1_->_fail uart:s2-5_->_fail uart:s4-0_->_ok uart:s1-0_->_ok uart:r6_->_L=500 uart:r6_->_L=2000 uart:i2c_far=2000 uart:TOF10120_done
+# MaxBotix LV-MaxSonar-EZ1 (MB1010) on an Uno, own sketch from the data sheet: serial "R039" inverted at 9600 on D8, PW
+# on D7, AN on A0. 1.0 m = 39 in -> 5733 us, 39 x 5/512 V -> ADC 78; at 1.0 s a target at 10 cm (under 6 in) reads 6
+# (ADC 12); at 1.6 s nothing within 6.45 m: 255 in (PW 37.5 ms, 2.49 V -> 510)
+uno | local:maxsonar_ez1 | 2.3 | parts:mb1010_d8_d7_a0 at:1.0:sysbus.sonar_Distance_0.1 at:1.6:sysbus.sonar_Distance_10 uart:ser=39_pw=39_an=78_in=39 uart:ser=6_pw=6_an=12_in=6 uart:ser=255_pw=255_an=510_in=255 prop:sysbus.sonar_LastInches=255~0
+# WitMotion WT901 on a Mega's Serial1 at 9600, own sketch from the Wit standard protocol (no library installed): 10 Hz
+# sets of 0x51-0x54 (RSW 0x1E, RRATE 6; the first set at 0.1 s, so 9 whole sets in the first second); 0.5/-0.25/1 g, 25 C, 100 deg/s about z, roll 10, pitch -20, yaw 90, field
+# 200/-100/400; registers 02.. read (RSW 1E, RRATE 6, BAUD 2); a write while locked is ignored; unlocked: angle only at
+# 50 Hz (24 whole packets in the 0.5 s window), saved; BAUD 6 -> 115200 and the packets go on at the new rate
+mega | local:wt901_serial | 3.2 | parts:wt901_mega_serial1 setup:sysbus.imu_AccX_0.5 setup:sysbus.imu_AccY_-0.25 setup:sysbus.imu_GyroZ_100 setup:sysbus.imu_Roll_10 setup:sysbus.imu_Pitch_-20 setup:sysbus.imu_Yaw_90 uart:sets_51=9_52=9_53=9_54=9 uart:acc=0.50,-0.25,1.00_t=25.00 uart:gyro=0.0,0.0,100.0 uart:angle=10.0,-20.0,90.0_mag=200,-100,400 uart:regs02_1E_6_2_0 uart:locked_1E_6_2_0 uart:unlocked_8_8_2_0 uart:fast_53=24_51=0 uart:baud115200_53=10_angle=10.0,-20.0,90.0 uart:WT901_done prop:sysbus.imu_Rrate=8~0
+# the WT901 over I2C at 0x50 on an Uno: 13 registers from AX in one read, IICADDR 0x50, a write while locked ignored,
+# unlocked RRATE 9; roll 45 from 0.5 s
+uno | local:wt901_i2c | 1.2 | parts:wt901_i2c_50 setup:sysbus.twi.imu_AccX_0.5 setup:sysbus.twi.imu_AccY_-0.25 setup:sysbus.twi.imu_GyroZ_100 setup:sysbus.twi.imu_Roll_10 setup:sysbus.twi.imu_Pitch_-20 setup:sysbus.twi.imu_Yaw_90 setup:sysbus.twi.imu_Temperature_31.5 at:0.5:sysbus.twi.imu_Roll_45 uart:acc=0.50,-0.25,1.00 uart:gyro=0.0,0.0,100.0 uart:mag=200,-100,400 uart:angle=10.0,-20.0,90.0 uart:temp=31.50 uart:iicaddr=50 uart:locked_rsw=1E_rrate=6 uart:unlocked_rsw=1E_rrate=9 uart:roll=45.0 uart:WT901_done
+# LDROBOT LD19 on a Mega's Serial1 at 230400 (the AVR's nearest rate is 222222, 3.5 % off: within the model's 5 %
+# receiver window), own sketch from the development manual: 376 packets with good CRCs at 3600 deg/s, 12 points over
+# 8.8 deg each, timestamps 2-3 ms apart, 10 revolutions; a wall at 500 mm from 80 to 100 deg, 2000 mm elsewhere
+mega | local:ld19_scan | 3.2 | parts:ld19_mega_serial1 setup:sysbus.lidar_SetSector_80_100_500 uart:packets=376_bad=0_speed=3600_span=880 uart:revs=10_ts-step=2-3 uart:near90=500_far=2000_points=4512_intensity=200 uart:LD19_done
+# LD06: the same protocol and model
+mega | local:ld19_scan | 3.2 | parts:ld06_mega_serial1 setup:sysbus.lidar_SetSector_80_100_500 uart:packets=376_bad=0_speed=3600_span=880 uart:near90=500_far=2000 uart:LD19_done
+# Slamtec RPLIDAR A1 on a Mega's Serial1 at 115200, MOTOCTL on D3; own sketch after the robopeak RPLidar driver (not
+# installed): health (type 6, status 0), device info (20 bytes), sample rate (500 us), stop + scan (descriptor size 5,
+# send mode 1, type 81); no nodes with the motor off; with it on, revolutions of 2000 / 5.5 = 363.6 nodes (364, then 363), quality 47, a
+# target at 600 mm from 85 to 95 deg (1500 elsewhere); silence after stop
+mega | local:rplidar_a1 | 2.5 | parts:rplidar_a1_mega_serial1 setup:sysbus.lidar_SetSector_85_95_600 uart:mode=0_health_type=6_status=0 uart:mode=0_info_size=20_model=18_fw=1.29_hw=7 uart:mode=0_rate_std=500 uart:mode=1_scan_size=5_type=81 uart:motoroff_nodes=0_d90=-1 uart:first_nodes=364_d90=600_q=47_last=359 uart:rev_nodes=363_d90=600_q=47_last=359 uart:after_stop_bytes=0 uart:RPLIDAR_done
+# ---- batch 4: sensors-modules/analog ----
+# ---- popular parts batch 4 (sensors-modules / analog): analog modules ----
+# Current, thermocouple and Hall sensors on the Uno (own sketch; nominal data-sheet conversions). INA169 breakout 1.5 A ->
+# 1.5 V -> 307; at 1 s 6 A would be 6 V but the output swings to (V+) - 0.9 V = 4.1 V -> 839 (reads 4.10 A).
+# ACS758-050B 10 A -> 2.9 V -> 593 (9.9 A); -60 A -> 0.1 V -> 20. ACS723-05AB -2 A -> 1.7 V -> 348; 7 A -> 5.3 V held at
+# VOH = VCC - 0.5 V -> 921. ACS758-100U 50 A -> 0.6 + 2.0 V -> 532; 0 A -> 0.6 V -> 122. AD8495 breakout (AN-1087 model with
+# NIST type K): 100 C at 25 C ambient -> 1.7539 V -> 359, which Adafruit's linear formula reads as 100.6 C; 500 C at 40 C
+# ambient -> 3.7787 V -> 773 (504.9 C). SS49E 300 G -> 2.92 V -> 598; -1500 G held at the span's 0.95 V -> 194.
+# At 2 s the ACS758-050B carries 10 A rms at 50 Hz and no DC: the sketch's 200 ms rms reads 10.0 (60.1 while -60 A DC).
+uno | local:analog_current | 3.2 | parts:analog_current at:1.0:sysbus.ina_Current_6 at:1.0:sysbus.acs758_Current_-60 at:1.0:sysbus.acs723_Current_7 at:1.0:sysbus.acs100u_Current_0 at:1.0:sysbus.tc_Ambient_40 at:1.0:sysbus.tc_Temperature_500 at:1.0:sysbus.hall_FluxDensity_-1500 at:2.0:sysbus.acs758_Current_0 at:2.0:sysbus.acs758_Frequency_50 at:2.0:sysbus.acs758_AcCurrent_10 uart:analog_current_ready uart:ina=1.50_acs758=9.9_acs723=-2.00_acs100u=49.9_tc=100.6_hall=300_rms=9.9_raw=307,593,348,532,359,598 uart:ina=4.10_acs758=-60.1_acs723=4.99_acs100u=-0.1_tc=504.9_hall=-1109_rms=60.1_raw=839,20,921,122,773,194 uart:acs723=4.99_acs100u=-0.1_tc=504.9_hall=-1109_rms=10.0 prop:sysbus.tc_Voltage=3.7787~0.0005 prop:sysbus.ina_Voltage=4.1~0.0001
+# Mega: ML8511 5 mW/cm2 -> 1.6 V -> 327 (10 -> 2.2 V -> 450; EN low at 2 s -> 0), MiCS-5524 clean air (R0 250 k, RL 10 k)
+# 0.192 V -> 39, 100 ppm CO (ratio 0.0215) -> 3.25 V -> 665, EN high (heater off) at 2.5 s -> 0. MiCS-6814 (RL = R0) clean
+# 2.5 V -> 512 each; CO 10 ppm -> RED ratio 0.497 -> 684, NO2 1 ppm -> OX ratio 6.764 -> 0.644 V -> 131, NH3 5 ppm -> ratio
+# 0.303 -> 785. MQ-6 clean air (ratio 10, RL 1 k, R0 10 k) -> 10, 1000 ppm LPG -> 92; MQ-131 clean (15) -> 6, 5 ppm O3
+# (ratio 4.100) -> 24. GL5528 module (the tree's AnalogSensor "ldr") 10 lx -> 512, DO high (below its 100 lx trimmer);
+# 500 lx -> 62, DO low. KY-026 dark -> 1023, DO low; intensity 0.7 -> 1.5 V -> 307, DO high. TDS 300 ppm -> 166 (DFRobot's
+# formula reads 299), 600 -> 315 (599). SEN0161 pH 7 -> 2.0 V -> 409 (6.99), pH 4 -> 234 (4.00). PH-4502C pH 7 -> 2.5 V ->
+# 512, pH 4 -> 3.032 V -> 621, DO low (above its 3.0 V trimmer)
+mega | local:analog_env | 3.2 | parts:analog_env_mega at:1.0:sysbus.uv_Intensity_10 at:1.0:sysbus.mics_CO_100 at:1.0:sysbus.mics6814_CO_10 at:1.0:sysbus.mics6814_NO2_1 at:1.0:sysbus.mics6814_NH3_5 at:1.0:sysbus.mq6_Ppm_1000 at:1.0:sysbus.mq131_Ppm_5 at:1.0:sysbus.ldr_Value_500 at:1.0:sysbus.flame_Intensity_0.7 at:1.0:sysbus.tds_Tds_600 at:1.0:sysbus.ph_Ph_4 at:1.0:sysbus.ph2_Ph_4 uart:env_ready uart:raw=327,39,512,512,512,10,6,512,1023,166,409,512_do=101_uv=5.0_tds=299_ph=6.99_ph2=7.00 uart:raw=450,665,684,131,785,92,24,62,307,315,234,621_do=010_uv=10.0_tds=599_ph=4.00_ph2=4.00 uart:raw=0,665,684,131,785 uart:raw=0,0,684,131,785 prop:sysbus.mics6814_OxRatio=6.764~0.001 prop:sysbus.mq131_Ratio=4.1002~0.0005 propstr:sysbus.ph2_Alarm=True
+# Uno: KY-038 quiet -> AO at its bias 2.5 V -> 512; a 1 kHz tone of 0.2 V peak for 0.5 s (from 1.25 s) -> DO (D2, INT0)
+# pulses 500 times, AO down to 2.3 V -> 471. HC-020K 20-slot disc at 300 rpm -> 100 pulses a second on D3 (INT1), 60 rpm
+# from 3 s -> 20. AM312 on D4: motion at 0.5 s -> high until 2.5 s (2 s hold); motion at 2.6 s falls in the 2.3 s block
+# time -> nothing; motion for 1 s from 5 s (retriggered every 0.1 s) -> high from 5.0 s until 8.0 s
+uno | local:pulse_modules | 8.2 | parts:pulse_modules at:0.5:sysbus.pir_Motion at:1.25:sysbus.snd_Burst_0.2_0.5 at:2.6:sysbus.pir_Motion at:3.0:sysbus.slot_Rpm_60 at:5.0:sysbus.pir_MotionFor_1 uart:pulse_ready uart:pir=1_t=5 uart:snd=500_a0min=471_slots=100_rpm=300 nouart:pir=1_t=26 uart:pir=0_t=25 uart:pir=1_t=50 uart:pir=0_t=80 uart:snd=0_a0min=512_slots=20_rpm=60 prop:sysbus.snd_Pulses=500~0 prop:sysbus.pir_Detections=2~0
+# ---- batch 4: displays-touch ----
+# displays-touch (batch 4). LED chains through FastLED 3.10.10 (sketch led_chains: LEDs 0-3 and 7 at full brightness, then
+# brightness 128 and LED 5 = 200,100,50; FastLED scales the colour bytes: 255 -> 128, 0x12 -> 9, 200 -> 100 ...)
+# HD107S: the APA102 protocol (HD107S data sheets), so the APA102 model; FastLED's HD107S chipset (= APA102 controller)
+uno | local:led_chains | 0.5 | define:LEDCHIP=1 define:HWSPI=1 parts:hd107s_spi uart:LEDDONE propstr:sysbus.spi.leds_Colors=800000_008000_000080_091A2B_000000_643219_000000_808080 prop:sysbus.spi.leds_Brightness_0=31~0
+# LPD8806: FastLED sends (v >> 1) | 0x80, plus 1 when 0 < v < 254; the model shows the 7-bit value doubled:
+# 128 -> 65 -> 82, 9 -> 5 -> 0A, 26 -> 14 -> 1C, 43 -> 22 -> 2C, 100 -> 51 -> 66, 50 -> 26 -> 34, 25 -> 13 -> 1A.
+# 8 LEDs = 24 bytes, then (24 + 63) / 64 = 1 zero byte; two shows = two frames
+uno | local:led_chains | 0.5 | define:LEDCHIP=2 define:HWSPI=1 parts:lpd8806_spi uart:LEDDONE propstr:sysbus.spi.leds_Colors=820000_008200_000082_0A1C2C_000000_66341A_000000_828282 prop:sysbus.spi.leds_Frames=2~0 prop:sysbus.spi.leds_LastFrameBytes=24~0 prop:sysbus.spi.leds_LastLatchBytes=1~0 prop:sysbus.spi.leds_Channel_5_"G"=26~0
+# P9813: flag and check bits, then B, G, R; no bad words
+uno | local:led_chains | 0.5 | define:LEDCHIP=3 define:HWSPI=1 parts:p9813_spi uart:LEDDONE propstr:sysbus.spi.leds_Colors=800000_008000_000080_091A2B_000000_643219_000000_808080 prop:sysbus.spi.leds_BadWords=0~0 prop:sysbus.spi.leds_Frames=2~0 prop:sysbus.spi.leds_LastFrameLeds=8~0
+# STMPE610 through Adafruit_STMPE610 1.1.6 (sketch stmpe610_touch): version 0x0811, a touch at raw 1000,2000 with Z 50
+# from 1 s to 2 s. Adafruit's settings give a sampling cycle of 2 x 1 ms + 3 x 5 ms + 3 x 4 x 124 / 6.5 MHz = 17.229 ms
+# (ADC_CTRL1 0x60: SAMPLE_TIME 110 = 124 clocks; the library's comment says 96), so about 58 samples in the second.
+uno | local:stmpe610_touch | 2.5 | parts:stmpe610_41 at:1.0:sysbus.twi.touch_Touch_1000_2000_50 at:2.0:sysbus.twi.touch_Release uart:VER=811 uart:STMPE-OK uart:P=1000,2000,50 uart:UP_samples>50:yes prop:sysbus.twi.touch_SamplesTaken=58~1 prop:sysbus.twi.touch_FifoCount=0~0 prop:sysbus.twi.touch_SamplingCycle=0.017229~0.000001
+uno | local:stmpe610_touch | 2.5 | define:USE_SPI=1 parts:stmpe610_spi_d8 at:1.0:sysbus.spi.touch_Touch_1000_2000_50 at:2.0:sysbus.spi.touch_Release uart:VER=811 uart:STMPE-OK uart:P=1000,2000,50 uart:UP_samples>50:yes
+# TSC2007 through Adafruit_TSC2007 1.1.2, NS2009 with its own commands (sketch resistive_i2c). Touch at 25 %, 75 % with
+# plates of 400 / 300 ohm and 300 ohm touch resistance: X = 1024, Y = 3072, Z1 = 4096 x 100 / 475 = 862,
+# Z2 = 4096 x 400 / 475 = 3449; the library's last command (TEMP0 with PD = 00) leaves PENIRQ on: D2 low while touched
+uno | local:resistive_i2c | 1.5 | parts:tsc2007_48 at:0.5:sysbus.twi.touch_Touch_25_75 uart:TSC-OK uart:T=1024,3072,862,3449_PEN=0
+uno | local:resistive_i2c | 1.5 | parts:tsc2007_48 at:0.5:sysbus.twi.touch_Touch_25_75 at:1.0:sysbus.twi.touch_Release uart:T=1024,3072,862,3449_PEN=0 uart:UP_PEN=1
+uno | local:resistive_i2c | 1.5 | define:NS2009=1 parts:ns2009_48 at:0.5:sysbus.twi.touch_Touch_25_75 uart:TSC-OK uart:T=1024,3072,862,3449_PEN=0
+uno | local:resistive_i2c | 1.5 | define:NS2009=1 parts:ns2009_48 at:0.5:sysbus.twi.touch_Touch_25_75 at:1.0:sysbus.twi.touch_Release uart:UP_PEN=1
+# Goodix relatives (sketch goodix_touch, Wire with the registers of the GT1151Q guide / Linux goodix driver; no Arduino
+# library for these on the AVR is installed). Two fingers, then ten (GT9271 / GT1151 report up to ten, the GT911 five).
+uno | local:goodix_touch | 1.5 | parts:gt9271_5d at:0.5:sysbus.twi.touch_TouchPoints_"100,200;1200,700" uart:ID=9271 uart:N=2_P0=100,200_P1=1200,700
+uno | local:goodix_touch | 1.5 | parts:gt9271_5d at:0.5:sysbus.twi.touch_TouchPoints_"1,2;3,4;5,6;7,8;9,10;11,12;13,14;15,16;17,18;19,20" uart:N=10_P0=1,2_P9=19,20
+uno | local:goodix_touch | 1.5 | define:ADDR=0x14 define:CHECKSUM=1 parts:gt1151_14 at:0.5:sysbus.twi.touch_TouchPoints_"10,20;100,240" uart:ID=1151 uart:N=2_P0=10,20_P1=100,240_CK=ok
+uno | local:goodix_touch | 1.5 | define:ADDR=0x14 define:CHECKSUM=1 parts:gt1151_14 at:0.5:sysbus.twi.touch_TouchPoints_"1,2;3,4;5,6;7,8;9,10;11,12;13,14;15,16;17,18;19,20" uart:N=10_P0=1,2_P9=19,20_CK=ok
+# the GT911 replacement keeps the GT911's five points
+uno | local:goodix_touch | 1.5 | parts:gt911next_5d at:0.5:sysbus.twi.touch_TouchPoints_"1,2;3,4;5,6;7,8;9,10;11,12;13,14" uart:ID=911 uart:N=5_P0=1,2_P4=9,10
+# E-paper through GxEPD2 1.6.9 (sketch epd_gxepd2): black box (10,10) 20 x 16, dot (W-6,5); PARTIAL: black box (48,48)
+# Updates = refreshes as counted with GxEPD2 1.6.9 (its first full update also refreshes the cleared screen); the counts are what the runs showed, not derived from the library source
+# 16 x 16 by a partial window. Pixel gives the glass colour: 1447446 = 0x161616 black, 15921644 = 0xF2F1EC white.
+# SSD1608 (IL3829, GxEPD2_154): the SSD168x model takes its command set (one RAM 0x24, update 22/20, LUT 32 of 30 bytes)
+uno | local:epd_gxepd2 | 8 | define:EPD=1 parts:ssd1608_154_spi uart:FULLDONE-200x200 uart:EPDDONE prop:sysbus.spi.epd_Updates=3~0 prop:sysbus.spi.epd_Pixel_10_10=1447446~0 prop:sysbus.spi.epd_Pixel_29_25=1447446~0 prop:sysbus.spi.epd_Pixel_30_10=15921644~0 prop:sysbus.spi.epd_Pixel_10_26=15921644~0 prop:sysbus.spi.epd_Pixel_194_5=1447446~0 prop:sysbus.spi.epd_Pixel_195_5=15921644~0 propstr:sysbus.spi.epd_DeepSleep=True
+uno | local:epd_gxepd2 | 10 | define:EPD=1 define:PARTIAL=1 parts:ssd1608_154_spi uart:PARTDONE uart:EPDDONE prop:sysbus.spi.epd_Updates=4~0 prop:sysbus.spi.epd_Pixel_10_10=1447446~0 prop:sysbus.spi.epd_Pixel_48_48=1447446~0 prop:sysbus.spi.epd_Pixel_63_63=1447446~0 prop:sysbus.spi.epd_Pixel_64_63=15921644~0
+# UC8253 (GxEPD2_370_GDEY037T03 240 x 416, GxEPD2_310_GDEQ031T10 240 x 320): the UC81xx model in its UC8151 mode
+uno | local:epd_gxepd2 | 10 | define:EPD=2 parts:uc8253_370_spi uart:FULLDONE-240x416 uart:EPDDONE prop:sysbus.spi.epd_Updates=2~0 prop:sysbus.spi.epd_Pixel_10_10=1447446~0 prop:sysbus.spi.epd_Pixel_29_25=1447446~0 prop:sysbus.spi.epd_Pixel_30_10=15921644~0 prop:sysbus.spi.epd_Pixel_234_5=1447446~0 prop:sysbus.spi.epd_Pixel_233_5=15921644~0
+uno | local:epd_gxepd2 | 12 | define:EPD=2 define:PARTIAL=1 parts:uc8253_370_spi uart:PARTDONE uart:EPDDONE prop:sysbus.spi.epd_Updates=3~0 prop:sysbus.spi.epd_Pixel_10_10=1447446~0 prop:sysbus.spi.epd_Pixel_48_48=1447446~0 prop:sysbus.spi.epd_Pixel_63_63=1447446~0 prop:sysbus.spi.epd_Pixel_64_63=15921644~0
+uno | local:epd_gxepd2 | 10 | define:EPD=3 parts:uc8253_310_spi uart:FULLDONE-240x320 uart:EPDDONE prop:sysbus.spi.epd_Updates=2~0 prop:sysbus.spi.epd_Pixel_10_10=1447446~0 prop:sysbus.spi.epd_Pixel_30_10=15921644~0 prop:sysbus.spi.epd_Pixel_234_5=1447446~0
+# FT6206 / FT6336U (sketch ft6206_touch, the reads of Adafruit_FT6206 written out; that library is not installed).
+# E: event flag 0 press down, 2 contact, 1 lift up. Trigger mode: one INT pulse per change; polling mode: INT low while touched
+uno | local:ft6206_touch | 1.5 | parts:ft6206_38 at:0.5:sysbus.twi.touch_Touch_120_200 at:1.0:sysbus.twi.touch_Release uart:VEND=11_CHIP=6 uart:TH=128 uart:N=1_E0_ID0_120,200 uart:N=0_E1 prop:sysbus.twi.touch_Pulses=2~0
+uno | local:ft6206_touch | 1.5 | parts:ft6206_38 at:0.5:sysbus.twi.touch_TouchPoints_"10,20;230,310" uart:N=2_E0_ID0_10,20_E0_ID1_230,310
+uno | local:ft6206_touch | 1.5 | define:POLL=1 parts:ft6336u_38 at:0.5:sysbus.twi.touch_Touch_120_200 uart:VEND=11_CHIP=64 uart:N=1_E0_ID0_120,200_INT=0
+# ST7032 (sketch st7032_lcd from the data sheet's initial program): contrast 0x23, ICON RAM 2 = 10000; the Co = 1 form
+# writes "!" then shifts the cursor back over it (IS = 0 table) and writes "?" in its place
+uno | local:st7032_lcd | 0.6 | parts:st7032_3e uart:LCDDONE propstr:sysbus.twi.lcd_Line_0=ST7032_OK propstr:sysbus.twi.lcd_Line_1=Line_2? prop:sysbus.twi.lcd_Contrast=35~0 propstr:sysbus.twi.lcd_IconOn=True propstr:sysbus.twi.lcd_BoosterOn=True propstr:sysbus.twi.lcd_FollowerOn=True prop:sysbus.twi.lcd_FollowerRatio=4~0 prop:sysbus.twi.lcd_Icon_2=16~0 propstr:sysbus.twi.lcd_DisplayOn=True propstr:sysbus.twi.lcd_ExtendedTable=False
+# T6963C through U8g2 2.36 (sketch mono_u8g2_b4 = the tree's mono_u8g2 with the T6963 constructors; picture as in batch 3:
+# frame 2W+2H-4, box 320, two pixels, "U8g2" 65 dots; 240x128: 732 + 320 + 2 + 65 = 1119; 240x64: 604 + 387 = 991)
+uno | local:mono_u8g2 | 4 | define:LCD=20 parts:t6963_240x128_8080 uart:U8G2DONE_240x128 propstr:sysbus.lcd_GraphicsOn=True propstr:sysbus.lcd_TextOn=False prop:sysbus.lcd_GraphicArea=30~0 prop:sysbus.lcd_Pixel_0_0=1~0 prop:sysbus.lcd_Pixel_239_127=1~0 prop:sysbus.lcd_Pixel_5_5=1~0 prop:sysbus.lcd_Pixel_6_5=0~0 prop:sysbus.lcd_Pixel_232_5=1~0 prop:sysbus.lcd_LitIn_212_104_20_16=320~0 prop:sysbus.lcd_LitIn_1_1_238_19=2~0 prop:sysbus.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.lcd_LitPixels=1119~0
+uno | local:mono_u8g2 | 4 | define:LCD=21 parts:t6963_240x64_8080 uart:U8G2DONE_240x64 prop:sysbus.lcd_Pixel_0_0=1~0 prop:sysbus.lcd_Pixel_239_63=1~0 prop:sysbus.lcd_LitIn_212_40_20_16=320~0 prop:sysbus.lcd_LitIn_10_20_30_12=65~0 prop:sysbus.lcd_LitPixels=991~0
+# IS31FL3741 (sketch is31fl3741_own from the data sheet; Adafruit_IS31FL3741 is not installed). Light = PWM with scaling
+# and GCC at 255; CS1 SW7 = 7 shows that FDh stayed locked
+uno | local:is31fl3741_own | 0.5 | parts:is31fl3741_30 uart:ID=60 uart:RB=128 uart:ISDONE prop:sysbus.twi.leds_Light_1_1=255~0 prop:sysbus.twi.leds_Light_30_7=128~0 prop:sysbus.twi.leds_Light_39_9=64~0 prop:sysbus.twi.leds_Pwm_1_7=7~0 prop:sysbus.twi.leds_LitDots=4~0 prop:sysbus.twi.leds_Page=1~0 propstr:sysbus.twi.leds_Shutdown=False
+uno | local:is31fl3741_own | 0.5 | define:SHUT=1 parts:is31fl3741_30 uart:ISDONE prop:sysbus.twi.leds_LitDots=0~0 prop:sysbus.twi.leds_Pwm_1_1=255~0
+# ---- batch 4: audio-actuators ----
+# ---- popular parts batch 4: audio and actuators (DACs, digipots, LED/PWM drivers, amplifiers, players, relays, motion) ----
+# Every expected number below is computed from the data sheet named in the model's summary (own sketches, written from
+# the protocol: none of these parts' libraries is installed). ADC readings: Uno 10-bit, 5 V reference, value = floor(V/5*1024)
+# capped at 1023.
+# MCP4922 (DS22250A): A VREF 5 V gain 1x code 2048 -> 2.5 V -> 512; B VREF 2.5 V gain 2x code 4095 -> 4.9988 V -> 1023;
+# nothing moves while LDAC is high; LDAC low = update at CS; 8 clocks = aborted; SHDN bit and pin shut the outputs down.
+uno | local:mcp4922_dac | 0.2 | parts:mcp4922_uno uart:written_ldac_high_A0=0_A1=0 uart:after_ldac_pulse_A0=512_A1=1023 uart:ldac_low_write_A0=256_A1=1023 uart:short_write_A0=256_A1=1023 uart:b_shdn_bit_A0=256_A1=0 uart:shdn_pin_low_A0=0_A1=0 uart:shdn_pin_high_A0=256_A1=0 uart:DAC_DONE prop:sysbus.spi.dac_Aborted=1~0
+# MCP4822 (DS20002249B): internal 2.048 V; A 1x 2048 -> 1.024 V -> 209; B 2x 4095 -> 4.095 V -> 838; 1024 -> 0.512 V -> 104
+uno | local:mcp4922_dac | 0.2 | parts:mcp4822_uno uart:written_ldac_high_A0=0_A1=0 uart:after_ldac_pulse_A0=209_A1=838 uart:ldac_low_write_A0=104_A1=838 uart:b_shdn_bit_A0=104_A1=0 uart:shdn_pin_low_A0=0_A1=0 uart:shdn_pin_high_A0=104_A1=0 uart:DAC_DONE
+# GP8403 (DFRobot_GP8403 register map, 12-bit): 10 V range 2048 -> 5.001 V, /2 divider -> 512; 5 V range -> 1.25 V -> 256;
+# the last 4-byte write at 02h sets both channels to 4095 = 5 V full scale
+uno | local:gp8403_dac | 0.2 | parts:gp8403_58 uart:A0=512 uart:A0_5V=256 uart:GP8403_DONE prop:sysbus.twi.dac_Code1=4095~0 prop:sysbus.twi.dac_Voltage1=5~0.0001
+# MCP4451 (DS22265A command/TCON format, POR 80h): 8-bit, 257 steps; wiper 200 -> 800; 256 = terminal A; TCON R0A off -> 0
+uno | local:mcp4451_pot | 0.2 | parts:mcp4451_2c uart:w0_por=128 uart:tcon0_por=511 uart:A0_por=512 uart:w0=200 uart:A0=800 uart:w0_full=256 uart:A0_full=1023 uart:w0_inc_at_full=256 uart:w1_inc3=131 uart:w2_dec5=123 uart:w3_dec_at_0=0 uart:tcon0=507 uart:A0_a_open=0 uart:A1=524 uart:POT_DONE
+# MCP4018 (DS22147A): POR 3Fh -> 63/127 * 5 V -> 507; 100 -> 806; MSb ignored: 0xFF -> 127 -> 1023
+uno | local:mcp4018_pot | 0.2 | parts:mcp4018_2f uart:por=63 uart:A0_por=507 uart:w=100 uart:A0=806 uart:w_ff=127 uart:A0_ff=1023 uart:POT_DONE
+# X9C103 (FN8222): 100 taps; up 50 -> 517, top 99 -> 1023, down 33 -> 66 -> 682 (stored at the CS rise with INC high);
+# down 10 and one more INC fall while selected -> 55 -> 568; INC moves nothing while CS is high
+uno | local:x9c_pot | 0.2 | parts:x9c103_d2 uart:A0_start=0 uart:A0_up50=517 uart:A0_top=1023 uart:A0_down33=682 uart:A0_55=568 uart:A0_deselected=568 uart:X9C_DONE prop:sysbus.pot_Stored=66~0
+# PCA9632 (NXP rev 6): reset values (MODE1 reads its AI bits from the control register: 11h without AI), PWM writes with
+# AI 101, LEDOUT E6; at 0.08 s (individual + group dimming, GRPPWM FFh): LED0 40h/256, LED1 fully on, LED2 FFh/256,
+# LED3 (83h & FCh)/256 * (FFh & F0h)/256 = 0.46875; after BLINK: GRPFREQ 17h -> (23+1)/24 = 1 s; SLEEP: PWM outputs off
+uno | local:pca9632_led | 0.5 | parts:pca9632_62 uart:mode1=11 uart:mode2=1 uart:grppwm=FF uart:subadr1=E2 uart:allcall=E0 uart:pwm3=83 uart:ledout=E6 uart:grpfreq=17 uart:SLEEP prop:sysbus.twi.rgb_BlinkPeriod=1~0.000001 prop:sysbus.twi.rgb_Brightness_0=0~0
+uno | local:pca9632_led | 0.08 | parts:pca9632_62 uart:DIM prop:sysbus.twi.rgb_Brightness_0=0.25~0.000001 prop:sysbus.twi.rgb_Brightness_1=1~0 prop:sysbus.twi.rgb_Brightness_2=0.99609375~0.000001 prop:sysbus.twi.rgb_Brightness_3=0.46875~0.000001
+# PCA9533/01 (NXP rev 03): reset PSC0 00, PWM0 80h, LS0 00, INPUT Fh (LEDs off, pins pulled up); the data sheet's example
+# 97 80 00 40 E1: BLINK0 1 s at 50 % on LED2, BLINK1 152 Hz at 25 % on LED3, LED0 on, LED1 off. INPUT = pin levels (LED on =
+# low): at 250 ms LED2 on (A), at 750 ms off (E); LED3's bit is the 152 Hz PWM's level at the read (high both times here)
+uno | local:pca9533_led | 1.2 | parts:pca9533_62 uart:psc0=0 uart:pwm0=80 uart:ls0=0 uart:input=F uart:regs=97,80,0,40,E1, uart:input_250ms=A uart:input_750ms=E uart:PCA9533_DONE prop:sysbus.twi.blinker_Period_0=1~0.000001 prop:sysbus.twi.blinker_Duty_0=0.5~0 prop:sysbus.twi.blinker_Period_1=0.006578947~0.000001 prop:sysbus.twi.blinker_Duty_1=0.25~0 prop:sysbus.twi.blinker_Selector_2=2~0
+# TLC59116 (SLDS157E): reset MODE1 11h, IREF FFh, SUBADR3 D8h, ALLCALL D0h; PWMi = 16 i; LEDOUT 55 AA FF 00: ch 0-3 fully
+# on (EFLAG1 = 0Fh), 4-7 PWM, 8-11 PWM + group (GRPPWM 40h: ch 8 = 128/256 * 64/256), 12-15 off; ch 2 opened at 0.2 s:
+# its error flag drops (EFLAG1 0Bh)
+uno | local:tlc59116_led | 0.5 | parts:tlc59116_60 at:0.2:sysbus.twi.ledc_SetOpen_2_true uart:mode1=11 uart:iref=FF uart:subadr3=D8 uart:allcall=D0 uart:pwm15=F0 uart:ledout2=FF uart:eflag1=F uart:eflag2=0 uart:TLC59116_DONE uart:eflag1_open=B prop:sysbus.twi.ledc_Brightness_0=1~0 prop:sysbus.twi.ledc_Brightness_4=0.25~0.000001 prop:sysbus.twi.ledc_Brightness_8=0.125~0.000001 prop:sysbus.twi.ledc_Brightness_12=0~0
+# TLC59711 (SBVS181A): write command 25h, function bits 10110 (OUTTMG 1, EXTGCK 0, TMGRST 1, DSPRPT 1, BLANK 0), BC 127,
+# GS = channel * 4096 (OUTR0 last); brightness = GS/65535 * BC/127
+uno | local:tlc59711_led | 0.3 | parts:tlc59711_d13 uart:SENT propstr:sysbus.ledc_Function_0=1,0,1,1,0 prop:sysbus.ledc_Grayscale_0_0=0~0 prop:sysbus.ledc_Grayscale_0_5=20480~0 prop:sysbus.ledc_Grayscale_0_11=45056~0 prop:sysbus.ledc_BrightnessControl_0_2=127~0 prop:sysbus.ledc_Brightness_0_11=0.687510491~0.000001 prop:sysbus.ledc_Latches=1~0 prop:sysbus.ledc_Rejected=0~0
+# two chips in a chain: the far chip (1) gets GS base 100 and BC 126
+uno | local:tlc59711_led | 0.3 | parts:tlc59711x2_d13 define:CHIPS=2 uart:SENT prop:sysbus.ledc_Grayscale_1_3=12388~0 prop:sysbus.ledc_BrightnessControl_1_0=126~0 prop:sysbus.ledc_Grayscale_0_3=12288~0 prop:sysbus.ledc_BrightnessControl_0_0=127~0
+# PAM8302A (DS41333): gain 150k/10k = 23.52 dB; 0.1 V square (5 V pin, 2 % trim) -> 1.5 V peak; SD cycled (the first
+# SHUTDOWN,ON is the port's reset level before setup drives D7 high)
+uno | local:amp_tone | 0.3 | parts:pam8302a_d8 uart:SD_CYCLED propstr:sysbus.amp_Events=SHUTDOWN,ON,SHUTDOWN,ON prop:sysbus.amp_OutputPeakVolts=1.5~0.000001 prop:sysbus.amp_GainDb=23.5218~0.0001 prop:sysbus.amp_Frequency=1000~1 propstr:sysbus.amp_Clipped=False
+# PT4115 (PT4115_DS rev 2.9): IOUT = 0.1 V / RS = 0.769 A at DIM high; PWM dimming IOUT = D * 0.1 / RS: D9's 490 Hz
+# phase-correct PWM (16 MHz / 64 / 510) at 128/255 -> 0.3861 A, at 64/255 -> 0.1931 A; DIM low (< 0.3 V) -> off
+uno | local:pt4115_dim | 0.2 | parts:pt4115_d9 define:HALF=1 uart:PWM128 prop:sysbus.ledd_Current=0.386124~0.000001 prop:sysbus.ledd_Duty=0.501961~0.000001 prop:sysbus.ledd_Frequency=490.196~0.001
+uno | local:pt4115_dim | 0.14 | parts:pt4115_d9 uart:PWM64 prop:sysbus.ledd_Current=0.193062~0.000001
+uno | local:pt4115_dim | 0.3 | parts:pt4115_d9 define:OFF=1 uart:OFF prop:sysbus.ledd_Current=0~0
+# ISD1820 (Nuvoton ISD1800 rev 1.0): RECLED high idle, low while recording; 1.5 s recorded; PLAYE plays to the EOM
+# (RECLED pulses low then: 1.5 s after the PLAYE edge); PLAYL plays while high (0.5 s)
+uno | local:isd1820_rec | 4 | parts:isd1820_d2 uart:led_idle=1 uart:led_rec=0 uart:eom_after_ms=1500 uart:ISD_DONE propstr:sysbus.voice_Events=REC,EOM-WRITTEN,PLAYE,EOM,PLAYL,STOP prop:sysbus.voice_MessageLength=1.5~0.003 prop:sysbus.voice_PlayedSeconds=0.5~0.002 prop:sysbus.voice_Plays=2~0
+# JQ6500 (JQ6500_Serial frame format 7E len cmd args EF; queries answer 4 ASCII hex digits): volume 15, play file 3,
+# status playing (1), volume 000F, current SD file 3, pause -> status 2
+uno | local:jq6500_serial | 1 | parts:jq6500_d4_d5 setup:sysbus.portd.mp3uart_AttachDevice_sysbus.mp3 uart:status=0001 uart:volume=000F uart:file=0003 uart:paused=0002 uart:JQ_DONE propstr:sysbus.mp3_CommandLog=06,03,42,43,4B,0E,42 propstr:sysbus.mp3_Status=paused prop:sysbus.mp3_Track=3~0 prop:sysbus.mp3_Volume=15~0
+# SparkFun Qwiic Single Relay (SparkFun_Qwiic_Relay library protocol, address 18h): 04h -> version (1.0, a model
+# argument), 01h on, 05h status 1, 00h off, status 0
+uno | local:qwiic_relay | 0.2 | parts:qwiic_relay_18 uart:version=1.0 uart:ack_on=0 uart:status_on=1 uart:status_off=0 uart:QWIIC_DONE propstr:sysbus.twi.relay_Closed=True prop:sysbus.twi.relay_Switchings=2~0
+# Latching relay module (DFRobot DFR0996 wiki: > 2 ms pulse reverses the state, set <= 8 ms, reset <= 5 ms): a 1 ms
+# pulse does nothing, 5 ms on A sets, again on A keeps it, 5 ms on B resets
+uno | local:latching_relay | 0.3 | parts:latching_relay_d6_d7 uart:start=0 uart:short_a=0 uart:set=1 uart:set_again=1 uart:reset=0 uart:LATCH_DONE prop:sysbus.relay_ShortPulses=1~0 prop:sysbus.relay_Switchings=2~0
+# MY9291 (my92xx driver protocol): command 10h = 12-bit width; values 4095, 2048, 1000, 0 latched by 8 DI pulses
+uno | local:my92xx_led | 0.2 | parts:my9291_d4_d5 uart:MY92_DONE prop:sysbus.ledd_BitWidth_0=12~0 prop:sysbus.ledd_Value_0_0=4095~0 prop:sysbus.ledd_Duty_0_1=0.500122~0.000001 prop:sysbus.ledd_Value_0_2=1000~0 prop:sysbus.ledd_Value_0_3=0~0 prop:sysbus.ledd_Latches=1~0 prop:sysbus.ledd_CommandsStored=1~0
+# AC dimmer, 50 Hz: firing 5 ms after each crossing (alpha = 90 deg) -> P = 1 - a/pi + sin(2a)/(2 pi) = 0.5; the
+# sketch polls micros() (4 us steps) after an INT0 interrupt, so the firing comes up to 15 us late: P within 0.003
+uno | local:ac_dimmer | 0.3 | parts:acdimmer_d2_d3 uart:DIMMER_ON prop:sysbus.dimmer_Power=0.5~0.003 prop:sysbus.dimmer_LastFiringDelay=0.005~0.000015 prop:sysbus.dimmer_FiredHalfCycles=29~0 prop:sysbus.dimmer_HalfCycles=29~0
+# Pololu Tic T825 over I2C (Tic user's guide 0J71 sections 5.4, 6, 7, 10): at power-up soft error (state 4) with only
+# "safe start violation" (bit 7 = 128); defaults max speed 2000000, max accel 40000; exit safe start + energize ->
+# normal (10); target 100 microsteps at 200 steps/s and 400 steps/s^2 is reached in 1 s (triangle); 1.2 s without a
+# command -> command timeout (bit 6) and safe start set again: 192, soft error
+uno | local:tic_i2c | 3.2 | parts:tic_0e uart:state_start=4 uart:errors_start=128 uart:maxspeed_default=2000000 uart:accel_default=40000 uart:state_run=10 uart:pos=100 uart:errors_run=0 uart:errors_timeout=192 uart:state_timeout=4 uart:TIC_DONE prop:sysbus.twi.tic_CurrentPosition=100~0
+# Noctua NF-A4x10 5V PWM (Noctua spec page: 5000 rpm, 1050 rpm at 20 % PWM, 0 rpm at 0 %) as the tree's PwmFan: tach
+# pulses in 1 s after 3 s at each step (2 per turn): 100 % 166.7, 50 % 83.3 (+0.25 % still settling), 20 % 35, 0 % 0
+uno | local:noctua_fan | 16.5 | parts:noctua_nfa4x10_5v_d9_d2 uart:p100_pulses=166 uart:p50_pulses=84 uart:p20_pulses=35 uart:p0_pulses=0 uart:FAN_DONE prop:sysbus.fan_Rpm=0~0.5
+# PAM8302A UVLO (DS41333: below 2.1 V it shuts down until SD is cycled or the supply is removed): supply 1.9 V at 0.05 s,
+# back to 5 V at 0.06 s - still off without an SD cycle; with the sketch's SD cycle at 0.1 s it plays again (1.5 V)
+uno | local:amp_tone | 0.3 | parts:pam8302a_d8 define:NOSD=1 at:0.05:sysbus.amp_Supply_1.9 at:0.06:sysbus.amp_Supply_5 at:0.07:sysbus.amp_ClearStatistics propstr:sysbus.amp_Events=SHUTDOWN,ON,UV propstr:sysbus.amp_Active=False prop:sysbus.amp_OutputPeakVolts=0~0
+uno | local:amp_tone | 0.3 | parts:pam8302a_d8 at:0.05:sysbus.amp_Supply_1.9 at:0.06:sysbus.amp_Supply_5 at:0.2:sysbus.amp_ClearStatistics propstr:sysbus.amp_Events=SHUTDOWN,ON,UV,SHUTDOWN,ON propstr:sysbus.amp_Active=True prop:sysbus.amp_OutputPeakVolts=1.5~0.000001
+# TDA2030A (ST Doc ID 1459): gain 1 + 22k/680 = 33.35 (30.46 dB): 0.1 V -> 3.335 V peak; volume 0.5 (2.5 V in) clips
+# at the rail less the (assumed) 1.5 V headroom: 24/2 - 1.5 = 10.5 V
+uno | local:amp_tone | 0.3 | parts:tda2030a_d8 define:NOSD=1 prop:sysbus.amp_OutputPeakVolts=3.335294~0.000001 prop:sysbus.amp_GainDb=30.46268~0.00001 propstr:sysbus.amp_Clipped=False
+# alpha = 0.2 pi (2 ms): P = 0.8 + sin(0.4 pi)/(2 pi) = 0.95137; 0-15 us late -> 0.9506-0.9514
+uno | local:ac_dimmer | 0.3 | parts:acdimmer_d2_d3 define:DELAY_US=2000 uart:DIMMER_ON prop:sysbus.dimmer_Power=0.951~0.0008 prop:sysbus.dimmer_LastFiringDelay=0.002~0.000015
+# TDA2030A clipping: volume 0.5 -> 2.5 V x 33.35 > 10.5 V rail
+uno | local:amp_tone | 0.3 | parts:tda2030a_d8 define:NOSD=1 setup:sysbus.amp_Volume_0.5 prop:sysbus.amp_OutputPeakVolts=10.5~0.000001 propstr:sysbus.amp_Clipped=True
+# DY-SV5W (DYPlayer frame AA cmd len data sum): volume 25, play file 4; state playing (AA 01 01 01 AD), 12 files
+# (AA 0C 02 00 0C C4), file 4, stop -> state 0; a frame with a wrong checksum is ignored
+uno | local:dyplayer_serial | 1 | parts:dysv5w_d4_d5 setup:sysbus.portd.dyuart_AttachDevice_sysbus.dy uart:state=AA010101AD uart:count=AA0C02000CC4 uart:playing=AA0D020004BD uart:stopped=AA010100AC uart:still=AA010100AC uart:DY_DONE propstr:sysbus.dy_CommandLog=13,07,01,0C,0D,04,01,01 prop:sysbus.dy_BadFrames=1~0 prop:sysbus.dy_Volume=25~0
+# IR2104 x3 (PD60046: HO in phase with IN, LO inverted, 520 ns deadtime, SD low = both off): the sketch's pin steps;
+# every IN change passes through Z (deadtime) before the other side turns on
+uno | local:gatedriver_6step | 0.1 | parts:ir2104x3_uno uart:GATE_DONE propstr:sysbus.bridge_States=LLL,LLZ,ZLZ,ZZZ,HZZ,HLZ,ZLZ,LLZ,LZZ,LHZ,ZHZ,ZZZ
+# IR2110 x3 (PD60147: HO follows HIN, LO follows LIN, no interlock, SD high = both off): A high, B low, LIN A as well =
+# shoot-through (counted, phase shown off), SD high all off, SD low restores
+uno | local:ir2110_pins | 0.1 | parts:ir2110x3_uno uart:IR2110_DONE propstr:sysbus.bridge_States=ZZZ,HZZ,HLZ,ZLZ,HLZ,ZZZ,HLZ prop:sysbus.bridge_ShootThroughs=1~0
+# IR2104 x3 hall-sensored 6-step at 20 % PWM, the motor of the tree's DRV8313 example: the same speed bound (308 rpm +-5 %)
+uno | local:gatedriver_6step | 3 | parts:ir2104x3_uno define:SPIN=1 uart:rpm=300 uart:SPEED_OK uart:GATE_DONE
+# iPower GM2804 (7 pole pairs, 9 ohm) on a SimpleFOC Shield v2, the library's open-loop velocity example with 7 pole
+# pairs: T10 (10 rad/s) -> 95.49 rpm
+uno | local:gm2804_openloop | 5 | parts:gm2804_simplefoc_uno uart:Motor_ready! uartin:2.0:T10 prop:sysbus.motor_MeanSpeed=95.49~1
+# PAM8610 (DS36447): gain 20 dB (a parameter: the VOLUME table could not be read) -> 0.25 V in, 2.5 V peak; an output
+# short is latched until SD is cycled
+uno | local:amp_tone | 0.3 | parts:pam8610_d8 define:NOSD=1 at:0.05:sysbus.amp_OutputShort_true at:0.06:sysbus.amp_OutputShort_false propstr:sysbus.amp_Events=SHUTDOWN,ON,SC propstr:sysbus.amp_ShortLatched=True prop:sysbus.amp_OutputPeakVolts=2.5~0.000001
+uno | local:amp_tone | 0.3 | parts:pam8610_d8 at:0.05:sysbus.amp_OutputShort_true at:0.06:sysbus.amp_OutputShort_false at:0.2:sysbus.amp_ClearStatistics propstr:sysbus.amp_Events=SHUTDOWN,ON,SC,SHUTDOWN,ON propstr:sysbus.amp_ShortLatched=False prop:sysbus.amp_OutputPeakVolts=2.5~0.000001 prop:sysbus.amp_GainDb=20~0

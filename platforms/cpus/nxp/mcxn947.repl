@@ -1,0 +1,261 @@
+// NXP MCXN947 (MCXN947VDF/VNL): two Arm Cortex-M33 cores at up to 150 MHz (core 0 with FPU, TrustZone, DSP), 2 MB flash,
+// 416 KB SRAM at 0x20000000 (RAMA-RAMH, contiguous) + 96 KB SRAMX at 0x04000000, LP_FLEXCOMM0-9 (each an LPUART + LPSPI +
+// LPI2C), GPIO0-5, CTIMER0-4, NPU, USB HS/FS, Ethernet, FlexSPI. Sources: MCUXpresso SDK device files (nxp-mcuxpresso/
+// mcux-sdk devices/MCXN947: MCXN947_cm33_core0.h for the IRQn, base addresses and register structs; gcc/
+// MCXN947_cm33_core0_flash.ld and _core1_flash.ld for the memories), drivers/gpio/fsl_gpio.h.
+// Only core 0 is here, at the non-secure peripheral aliases (0x40000000; the secure aliases at 0x50000000 are not mapped,
+// so code built with CMSE for the secure world will not find its peripherals). Each LP_FLEXCOMM is an NXP_LPUART at its
+// base (the LPUART_Type of the header: VERID/PARAM/GLOBAL/PINCFG, BAUD at 0x10) and a PSELID register at +0xFF8 that keeps
+// PERSEL (b2:0) and reads UART/SPI/I2C present (b4-b6) set; SPI and I2C modes are not modelled.
+// Interrupts: 35-44 LP_FLEXCOMM0-9, 17/19/21/23/25/27 GPIO0-5 (interrupt 0 of each port), 31/32/34/55/56 CTIMER0-4.
+// Not modelled: core 1, the clock generator SCG0, SYSCON, SPC0 (storage: the SDK clock set-up that waits for SCG valid
+// flags does not finish; code that keeps the reset clocks runs), PORT0-5 (storage), LPSPI/LPI2C halves of the
+// LP_FLEXCOMMs, ADC, DAC, CMP, FlexPWM, QDC, OSTIMER, UTICK, WWDT, eDMA, FlexCAN, I3C, SAI, USB, ENET, uSDHC, FlexSPI,
+// NPU, PowerQuad, ELS/PKC security, the flash controller FMU (storage). LPUART and CTIMER clocks are fixed properties
+// (12 MHz, the FRO_12M).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m33"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xE0
+    systickFrequency: 48000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x200000
+
+sramx: Memory.MappedMemory @ sysbus 0x04000000
+    size: 0x18000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x68000
+
+lpuart0: UART.NXP_LPUART @ sysbus <0x40092000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@35
+
+flexcomm0_pselid: Python.PythonPeripheral @ sysbus 0x40092FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart1: UART.NXP_LPUART @ sysbus <0x40093000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@36
+
+flexcomm1_pselid: Python.PythonPeripheral @ sysbus 0x40093FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart2: UART.NXP_LPUART @ sysbus <0x40094000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@37
+
+flexcomm2_pselid: Python.PythonPeripheral @ sysbus 0x40094FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart3: UART.NXP_LPUART @ sysbus <0x40095000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@38
+
+flexcomm3_pselid: Python.PythonPeripheral @ sysbus 0x40095FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart4: UART.NXP_LPUART @ sysbus <0x400B4000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@39
+
+flexcomm4_pselid: Python.PythonPeripheral @ sysbus 0x400B4FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart5: UART.NXP_LPUART @ sysbus <0x400B5000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@40
+
+flexcomm5_pselid: Python.PythonPeripheral @ sysbus 0x400B5FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart6: UART.NXP_LPUART @ sysbus <0x400B6000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@41
+
+flexcomm6_pselid: Python.PythonPeripheral @ sysbus 0x400B6FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart7: UART.NXP_LPUART @ sysbus <0x400B7000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@42
+
+flexcomm7_pselid: Python.PythonPeripheral @ sysbus 0x400B7FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart8: UART.NXP_LPUART @ sysbus <0x400B8000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@43
+
+flexcomm8_pselid: Python.PythonPeripheral @ sysbus 0x400B8FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+lpuart9: UART.NXP_LPUART @ sysbus <0x400B9000, +0x800>
+    frequency: 12000000
+    IRQ -> nvic@44
+
+flexcomm9_pselid: Python.PythonPeripheral @ sysbus 0x400B9FF8
+    size: 0x4
+    initable: true
+    script: '''
+if request.IsInit:
+    persel = 0
+elif request.IsRead:
+    request.Value = 0x70 | persel
+else:
+    persel = request.Value & 7
+'''
+
+gpio0: GPIOPort.NXP_RGPIO @ sysbus 0x40096000
+    IRQ -> nvic@17
+
+gpio1: GPIOPort.NXP_RGPIO @ sysbus 0x40098000
+    IRQ -> nvic@19
+
+gpio2: GPIOPort.NXP_RGPIO @ sysbus 0x4009A000
+    IRQ -> nvic@21
+
+gpio3: GPIOPort.NXP_RGPIO @ sysbus 0x4009C000
+    IRQ -> nvic@23
+
+gpio4: GPIOPort.NXP_RGPIO @ sysbus 0x4009E000
+    IRQ -> nvic@25
+
+gpio5: GPIOPort.NXP_RGPIO @ sysbus 0x40040000
+    IRQ -> nvic@27
+
+ctimer0: Timers.LPC_CTimer @ sysbus 0x4000C000
+    frequency: 12000000
+    IRQ -> nvic@31
+
+ctimer1: Timers.LPC_CTimer @ sysbus 0x4000D000
+    frequency: 12000000
+    IRQ -> nvic@32
+
+ctimer2: Timers.LPC_CTimer @ sysbus 0x4000E000
+    frequency: 12000000
+    IRQ -> nvic@34
+
+ctimer3: Timers.LPC_CTimer @ sysbus 0x4000F000
+    frequency: 12000000
+    IRQ -> nvic@55
+
+ctimer4: Timers.LPC_CTimer @ sysbus 0x40010000
+    frequency: 12000000
+    IRQ -> nvic@56
+
+port0: Memory.ArrayMemory @ sysbus 0x40116000
+    size: 0x1000
+
+port1: Memory.ArrayMemory @ sysbus 0x40117000
+    size: 0x1000
+
+port2: Memory.ArrayMemory @ sysbus 0x40118000
+    size: 0x1000
+
+port3: Memory.ArrayMemory @ sysbus 0x40119000
+    size: 0x1000
+
+port4: Memory.ArrayMemory @ sysbus 0x4011A000
+    size: 0x1000
+
+port5: Memory.ArrayMemory @ sysbus 0x40042000
+    size: 0x1000
+
+syscon: Memory.ArrayMemory @ sysbus 0x40000000
+    size: 0x1000
+
+scg0: Memory.ArrayMemory @ sysbus 0x40044000
+    size: 0x1000
+
+spc0: Memory.ArrayMemory @ sysbus 0x40045000
+    size: 0x1000
+
+fmu0: Memory.ArrayMemory @ sysbus 0x40043000
+    size: 0x1000

@@ -1,0 +1,7 @@
+// Slamtec RPLIDAR A1 on the Mega's Serial1 (TX1 D18 -> lidar RX, RX1 D19 <- lidar TX, 115200 baud); MOTOCTL <- D3 (PE5)
+lidar: Parts.RPLidarA1 @ sysbus
+    uart: usart1
+    motorControl: true
+
+porte:
+    5 -> lidar@0

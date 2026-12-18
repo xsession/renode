@@ -1,0 +1,10 @@
+// MCP3208 on hardware SPI: DOUT -> D12 (MISO), DIN <- D11, CLK <- D13, CS <- D10 (PB2, slave address 8 * 1 + 2), VREF = 5 V;
+// a 10 kOhm potentiometer at a quarter of its travel on CH3 (it drives the MCP3208's input)
+mcp: Sensors.MCP3208 @ spi 10
+
+pot: Parts.AnalogSensor @ sysbus
+    adc: mcp
+    channel: 3
+    kind: "potentiometer"
+    value: 0.25
+    vcc: 5.0

@@ -1,0 +1,2 @@
+// ST7032i 16 x 2 character LCD (AQM1602 type) on I2C at 0x3E
+lcd: Parts.ST7032 @ twi 0x3E

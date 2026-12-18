@@ -1,0 +1,2 @@
+// STMPE610 on hardware SPI as on Adafruit's 2.8 inch TFT shield: CS <- D8 (PB0, slave address 8 * 1 + 0)
+touch: Parts.STMPE610 @ spi 8

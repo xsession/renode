@@ -1,0 +1,14 @@
+// PAM8610 stereo module (12 V): left input <- D8 (PB0) through a 5 % attenuator, gain set to 20 dB (the VOLUME pin's
+// step, a parameter: the data sheet's table could not be read), SD <- D7 (PD7), MUTE <- D6 (PD6).
+amp: Parts.AudioAmplifier @ sysbus
+    chip: "PAM8610"
+    supply: 12
+    gainDb: 20
+    volume: 0.05
+
+portb:
+    0 -> amp@0
+
+portd:
+    7 -> amp@2
+    6 -> amp@3

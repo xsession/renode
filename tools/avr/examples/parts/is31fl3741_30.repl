@@ -1,0 +1,3 @@
+// IS31FL3741 39 x 9 LED matrix driver on I2C at 0x30 (ADDR to GND; Adafruit's 13 x 9 RGB matrix)
+leds: Parts.IS31FL3741 @ twi 0x30
+    address: 0x30

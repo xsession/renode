@@ -1,0 +1,128 @@
+// Silicon Labs EFM32GG11B820F2048 (Giant Gecko series 1): Cortex-M4F at up to 72 MHz, 2 MB flash (4 KB pages), 512 KB
+// SRAM, USART0-5, UART0/1, LEUART0/1, Ethernet, USB, CAN0/1, SDIO, QSPI. Modelled as the tree's series-1 file
+// efm32pg12.repl does (EFM32_UART for the USARTs/UARTs, LEUART, bit-banding, the series-1 DEVINFO model); the rest is
+// tagged. Sources: Gecko SDK 4.4 platform/Device/SiliconLabs/EFM32GG11B/Include/efm32gg11b820f2048gl192.h (FLASH_SIZE
+// 0x200000, SRAM_SIZE 0x80000, every *_BASE and IRQn below), efm32gg11b_usart.h (the USART register map, the same as
+// the EFM32_UART model's), Source/system_efm32gg11b.c (EFM32_HFRCO_STARTUP_FREQ 19 MHz: the SysTick clock here).
+// Not modelled (tagged): TIMER0-6 / WTIMER0-3 (series-1 layout: IF at 0x0C, IEN at 0x18; the tree's Efm32Timer is the
+// series-0 layout), GPIO (series-1 port stride; EFMGPIOPort is series 0), CMU, EMU, LDMA, I2C, ADC, USB, ETH, CAN, SDIO,
+// QSPI. Firmware that waits on CMU status bits reads 0 from the tag.
+// DEVINFO PART device number 820 follows the tree's GG995 file (number of the part name); not checked on silicon.
+
+bitband: Miscellaneous.BitBanding @ sysbus <0x42000000, +0x2000000>
+    peripheralBase: 0x40000000
+
+flash: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x200000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x80000
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 19000000
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    nvic: nvic
+    cpuType: "cortex-m4f"
+
+deviceInformation: Miscellaneous.SiLabs.EFM32xG1xBDeviceInformation @ sysbus 0x0FE081B0
+    deviceFamily: DeviceFamily.EFM32GG11B
+    deviceNumber: 820
+    flashDevice: flash
+    sramDevice: sram
+
+usart0: UART.EFM32_UART @ sysbus <0x40010000, +0x400>
+    ReceiveIRQ -> nvic@6
+    TransmitIRQ -> nvic@7
+
+usart1: UART.EFM32_UART @ sysbus <0x40010400, +0x400>
+    ReceiveIRQ -> nvic@17
+    TransmitIRQ -> nvic@18
+
+usart2: UART.EFM32_UART @ sysbus <0x40010800, +0x400>
+    ReceiveIRQ -> nvic@19
+    TransmitIRQ -> nvic@20
+
+usart3: UART.EFM32_UART @ sysbus <0x40010C00, +0x400>
+    ReceiveIRQ -> nvic@37
+    TransmitIRQ -> nvic@38
+
+usart4: UART.EFM32_UART @ sysbus <0x40011000, +0x400>
+    ReceiveIRQ -> nvic@39
+    TransmitIRQ -> nvic@40
+
+usart5: UART.EFM32_UART @ sysbus <0x40011400, +0x400>
+    ReceiveIRQ -> nvic@50
+    TransmitIRQ -> nvic@51
+
+uart0: UART.EFM32_UART @ sysbus <0x40014000, +0x400>
+    ReceiveIRQ -> nvic@21
+    TransmitIRQ -> nvic@22
+
+uart1: UART.EFM32_UART @ sysbus <0x40014400, +0x400>
+    ReceiveIRQ -> nvic@23
+    TransmitIRQ -> nvic@24
+
+leuart0: UART.LEUART @ sysbus <0x4006A000, +0x400>
+    -> nvic@25
+
+leuart1: UART.LEUART @ sysbus <0x4006A400, +0x400>
+    -> nvic@26
+
+sysbus:
+    init:
+        Tag <0x40000000, 0x400003FF> "MSC"
+        Tag <0x40001000, 0x400013FF> "FPUEH"
+        Tag <0x40002000, 0x400023FF> "LDMA"
+        Tag <0x40004000, 0x400043FF> "CAN0"
+        Tag <0x40004400, 0x400047FF> "CAN1"
+        Tag <0x4000B000, 0x4000B3FF> "EBI"
+        Tag <0x40018000, 0x400183FF> "TIMER0"
+        Tag <0x40018400, 0x400187FF> "TIMER1"
+        Tag <0x40018800, 0x40018BFF> "TIMER2"
+        Tag <0x40018C00, 0x40018FFF> "TIMER3"
+        Tag <0x40019000, 0x400193FF> "TIMER4"
+        Tag <0x40019400, 0x400197FF> "TIMER5"
+        Tag <0x40019800, 0x40019BFF> "TIMER6"
+        Tag <0x4001A000, 0x4001A3FF> "WTIMER0"
+        Tag <0x4001A400, 0x4001A7FF> "WTIMER1"
+        Tag <0x4001A800, 0x4001ABFF> "WTIMER2"
+        Tag <0x4001AC00, 0x4001AFFF> "WTIMER3"
+        Tag <0x4001C000, 0x4001C3FF> "GPCRC"
+        Tag <0x4001C400, 0x4001C7FF> "QSPI0"
+        Tag <0x4001D000, 0x4001D3FF> "TRNG0"
+        Tag <0x40020000, 0x400203FF> "SMU"
+        Tag <0x40022000, 0x400223FF> "USB"
+        Tag <0x40024000, 0x400243FF> "ETH"
+        Tag <0x40052000, 0x400523FF> "WDOG0"
+        Tag <0x40052400, 0x400527FF> "WDOG1"
+        Tag <0x40054000, 0x400543FF> "LCD"
+        Tag <0x40055000, 0x400553FF> "LESENSE"
+        Tag <0x40060000, 0x400603FF> "RTC"
+        Tag <0x40062000, 0x400623FF> "RTCC"
+        Tag <0x40066000, 0x400663FF> "LETIMER0"
+        Tag <0x40066400, 0x400667FF> "LETIMER1"
+        Tag <0x4006E000, 0x4006E3FF> "PCNT0"
+        Tag <0x4006E400, 0x4006E7FF> "PCNT1"
+        Tag <0x4006E800, 0x4006EBFF> "PCNT2"
+        Tag <0x40080000, 0x400803FF> "ACMP0"
+        Tag <0x40080400, 0x400807FF> "ACMP1"
+        Tag <0x40080800, 0x40080BFF> "ACMP2"
+        Tag <0x40080C00, 0x40080FFF> "ACMP3"
+        Tag <0x40082000, 0x400823FF> "ADC0"
+        Tag <0x40082400, 0x400827FF> "ADC1"
+        Tag <0x40084000, 0x400843FF> "IDAC0"
+        Tag <0x40086000, 0x400863FF> "VDAC0"
+        Tag <0x40088000, 0x400883FF> "GPIO"
+        Tag <0x40089000, 0x400893FF> "I2C0"
+        Tag <0x40089400, 0x400897FF> "I2C1"
+        Tag <0x40089800, 0x40089BFF> "I2C2"
+        Tag <0x4008E000, 0x4008E3FF> "CSEN"
+        Tag <0x4008F000, 0x4008F3FF> "CRYOTIMER"
+        Tag <0x400E3000, 0x400E33FF> "EMU"
+        Tag <0x400E4000, 0x400E43FF> "CMU"
+        Tag <0x400E5000, 0x400E53FF> "RMU"
+        Tag <0x400E6000, 0x400E63FF> "PRS"
+        Tag <0x400F0000, 0x400F03FF> "CRYPTO0"
+        Tag <0x400F1000, 0x400F13FF> "SDIO"

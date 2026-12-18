@@ -1,0 +1,5 @@
+// AS7265x spectral triad (AS72651 master at 0x49 with the AS72652 and AS72653 behind it) on SDA/SCL (A4/A5); INT -> D2 (PD2)
+spec: Sensors.AS7265x @ twi 0x49
+
+spec:
+    Interrupt -> portd@2

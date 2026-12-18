@@ -1,0 +1,12 @@
+// Adafruit PAM8302A breakout on an Uno: A+ <- D8 (PB0, tone pin) through the board's volume trim (2 %), A- to ground,
+// SD <- D7 (PD7), VIN 5 V, DC coupled (no input capacitor in the model; the breakout has 1 uF caps: CouplingTau).
+amp: Parts.AudioAmplifier @ sysbus
+    chip: "PAM8302A"
+    supply: 5
+    volume: 0.02
+
+portb:
+    0 -> amp@0
+
+portd:
+    7 -> amp@2

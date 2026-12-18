@@ -1,0 +1,13 @@
+// DY-SV5W (UART mode, CON3 on) on SoftwareSerial: MCU RX D4 (PD4) <- module TX, MCU TX D5 (PD5) -> module RX (attach
+// with setup:sysbus.portd.dyuart_AttachDevice_sysbus.dy)
+dyuart: Parts.PinUART @ portd 5
+    baud: 9600
+
+portd:
+    13 -> dyuart@0
+
+dyuart:
+    TX -> portd@4
+
+dy: Parts.DYSV5W @ sysbus
+    files: 12

@@ -1,0 +1,14 @@
+// TOF10120 on an Uno: UART on SoftwareSerial (module TXD -> MCU RX D10 (PB2), MCU TX D11 (PB3) -> module RXD, 9600)
+// and I2C at 0x52 (SDA A4, SCL A5) at the same time
+// (the PinUART listens to the bus view 8+bit of the TX pin: high while the pin is still an input)
+tofuart: Parts.PinUART @ portb 3
+    baud: 9600
+
+portb:
+    11 -> tofuart@0
+
+tofuart:
+    TX -> portb@2
+
+tof: Parts.TOF10120 @ twi 0x52
+    uart: tofuart

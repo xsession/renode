@@ -1,0 +1,2 @@
+// CDtop PA1010D GNSS module (Adafruit Mini GPS) on I2C at 0x10 (A4 SDA, A5 SCL)
+gps: Parts.PA1010D @ twi 0x10

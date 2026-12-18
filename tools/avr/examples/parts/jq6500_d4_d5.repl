@@ -1,0 +1,12 @@
+// JQ6500 on SoftwareSerial: MCU RX D4 (PD4) <- module TX, MCU TX D5 (PD5) -> module RX (attach with
+// setup:sysbus.portd.mp3uart_AttachDevice_sysbus.mp3)
+mp3uart: Parts.PinUART @ portd 5
+    baud: 9600
+
+portd:
+    13 -> mp3uart@0
+
+mp3uart:
+    TX -> portd@4
+
+mp3: Parts.JQ6500 @ sysbus

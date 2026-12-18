@@ -1,0 +1,209 @@
+// UNFINISHED: the GPIO model (C2000_GPIO) carries the F2806x pin-mux table; the F2802x's pins (GPIO0-7, 12, 16-19, 28, 29,
+// 32-34 on the 48-pin part) and their mux functions were not checked against it. Peripheral signal numbers (128 + n) are
+// the F28069 file's. Everything else below is checked; see the source list.
+// TMS320F28027 (Piccolo A, C28x fixed-point core, no FPU / VCU / CLA / DMA), 60 MHz, 64 KB flash, 12 KB SARAM.
+// The C28x is word addressed: every address here is the BUS address = 2 x the word address (as in tms320f28069.repl,
+// whose models this file uses). Sizes are in bytes.
+// Sources (C2000Ware 5.02 device_support/f2802x): common/cmd/F28027.cmd (M0 0x000000-0x0003FF, M1 0x000400-0x0007FF,
+// L0 0x008000-0x008FFF (PRAML0 + DRAML0), OTP 0x3D7800 len 0x400, flash 0x3F0000-0x3F7FFF (FLASHD..A), boot ROM
+// 0x3FE000-0x3FFFFF, reset vector 0x3FFFC0), headers/cmd/F2802x_Headers_nonBIOS.cmd (every peripheral frame below),
+// headers/include/F2802x_PieVect.h (PIE assignments: 1.1 ADCINT1, 1.2 ADCINT2, 1.4 XINT1, 1.5 XINT2, 1.6 ADCINT9,
+// 1.7 TINT0, 1.8 WAKEINT, 2.1-2.4 EPWM1-4_TZINT, 3.1-3.4 EPWM1-4_INT, 4.1 ECAP1, 6.1/6.2 SPI-A RX/TX, 8.1/8.2 I2C-A,
+// 9.1/9.2 SCI-A RX/TX, 10.3-10.8 ADCINT3-8, 12.1 XINT3), F2802x_SysCtrl.h (the same system-control register layout as
+// the F2806x model's up to WDCR), common/include/f2802x_examples.h (Device_cal at 0x3D7C80) and adc.h (getTempSlope
+// 0x3D7E80, getTempOffset 0x3D7E83).
+// Boot ROM: the generated InitBoot image (C2000_BootROM "bootrom") needs the 32K-word window 0x3F8000-0x3FFFFF; on the
+// F28027 only 0x3FE000-0x3FFFFF is ROM. The TI OTP stubs (C2000_BootROM "tiotp") put getTempSlope/Offset at the
+// F2806x addresses (0x3D7E82/0x3D7E85), not the F2802x ones above: firmware calling ADC_getTempSlope() is not served.
+// Clock at reset: INTOSC1 10 MHz, PLL bypassed, DIVSEL /4 (the SysCtrl model's reset state) = 2.5 MHz SYSCLKOUT.
+
+cpu: CPU.C2000 @ sysbus
+    cpuType: "c28x"
+
+// ---- memory (word ranges in comments) ----
+m0m1: Memory.MappedMemory @ sysbus 0x0           // M0/M1 0x0000-0x07FF
+    size: 0x1000
+l0: Memory.MappedMemory @ sysbus 0x10000         // L0 0x8000-0x8FFF
+    size: 0x2000
+otp: Memory.MappedMemory @ sysbus 0x7AF000       // user OTP 0x3D7800-0x3D7BFF (erased)
+    size: 0x800
+    ResetByte: 0xFF
+tiotp: Memory.MappedMemory @ sysbus 0x7AF800     // TI OTP 0x3D7C00-0x3D7FFF (erased, Device_cal stub)
+    size: 0x800
+    ResetByte: 0xFF
+flash: Memory.MappedMemory @ sysbus 0x7E0000     // flash 0x3F0000-0x3F7FFF (64 KB, erased)
+    size: 0x10000
+    ResetByte: 0xFF
+bootrom: Memory.MappedMemory @ sysbus 0x7F0000   // 0x3F8000-0x3FFFFF (ROM on the part: 0x3FE000-0x3FFFFF)
+    size: 0x10000
+bootimage: TIC2000.C2000_BootROM @ none
+    memory: bootrom
+    kind: "bootrom"
+    bootMode: "flash"
+tiotpimage: TIC2000.C2000_BootROM @ none
+    memory: tiotp
+    kind: "tiotp"
+
+// ---- system ----
+sysctrl: TIC2000.C2000_SysCtrl @ sysbus 0xE020   // 0x7010
+    cpu: cpu
+    WakeInterrupt -> pie@7                        // WAKEINT, PIE 1.8
+
+pievect: TIC2000.C2000_PIEVectors @ sysbus 0x1A00     // 0x0D00
+pie: TIC2000.C2000_PIE @ sysbus 0x19C0                // 0x0CE0
+    cpu: cpu
+    vectors: pievect
+    [0-11] -> cpu@[0-11]
+
+timer0: TIC2000.C2000_CpuTimer @ sysbus 0x1800        // 0x0C00, TINT0 = PIE 1.7
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 8
+    IRQ -> pie@6 | adc@1
+timer1: TIC2000.C2000_CpuTimer @ sysbus 0x1810        // 0x0C08, TINT1 = CPU INT13
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 9
+    IRQ -> cpu@12 | adc@2
+timer2: TIC2000.C2000_CpuTimer @ sysbus 0x1820        // 0x0C10, TINT2 = CPU INT14
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 10
+    IRQ -> cpu@13 | adc@3
+
+gpio: TIC2000.C2000_GPIO @ sysbus 0xDF00              // 0x6F80-0x6FFF
+    System: sysctrl
+
+xint: TIC2000.C2000_XINT @ sysbus 0xE0E0              // 0x7070
+    gpio: gpio
+    System: sysctrl
+    XINT1 -> pie@3                                    // PIE 1.4
+    XINT2 -> pie@4 | adc@4                            // PIE 1.5, ADC XINT2SOC
+    XINT3 -> pie@88                                   // PIE 12.1
+
+nmiwd: TIC2000.C2000_NMIWatchdog @ sysbus 0xE0C0      // 0x7060
+    sysctrl: sysctrl
+    System: sysctrl
+    NMI -> cpu@16
+
+// ---- register files (storage; reset values of the F2802x not set) ----
+devemu: TIC2000.C2000_Registers @ sysbus 0x1100       // 0x0880 DEVICECNF, CLASSID, REVID
+    words: 0x105
+    protectedWrites: true
+syspwr: TIC2000.C2000_Registers @ sysbus 0x130A       // 0x0985 BORCFG
+    words: 3
+flashregs: TIC2000.C2000_Registers @ sysbus 0x1500    // 0x0A80 FOPT, FPWR, FSTATUS, wait states
+    words: 0x60
+csm: TIC2000.C2000_Registers @ sysbus 0x15C0          // 0x0AE0 KEY0-7, CSMSCR
+    words: 0x20
+
+// ---- serial ----
+scia: TIC2000.C2000_SCI @ sysbus 0xE0A0               // 0x7050, SCIRXINTA 9.1, SCITXINTA 9.2
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 10
+    RXINT -> pie@64
+    TXINT -> pie@65
+spia: TIC2000.C2000_SPI @ sysbus 0xE080               // 0x7040, SPIRXINTA 6.1, SPITXINTA 6.2
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 8
+    RXINT -> pie@40
+    TXINT -> pie@41
+i2ca: TIC2000.C2000_I2C @ sysbus 0xF200               // 0x7900, I2CINT1A 8.1, I2CINT2A 8.2
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 4
+    INT1 -> pie@56
+    INT2 -> pie@57
+
+// ---- analog ----
+adc: TIC2000.C2000_ADC @ sysbus 0xE200                // 0x7100
+    System: sysctrl
+    ClockRegister: 0
+    ClockBit: 3
+    INT1 -> pie@0                                     // ADCINT1 1.1
+    INT2 -> pie@1                                     // ADCINT2 1.2
+    INT9 -> pie@5                                     // ADCINT9 1.6
+    INT3 -> pie@74                                    // ADCINT3-8 10.3-10.8
+    INT4 -> pie@75
+    INT5 -> pie@76
+    INT6 -> pie@77
+    INT7 -> pie@78
+    INT8 -> pie@79
+adcresults: TIC2000.C2000_ADCResults @ sysbus 0x1600  // 0x0B00
+    adc: adc
+comp1: TIC2000.C2000_Comparator @ sysbus 0xC800    // 0x6400
+    adc: adc
+    inputA: 2
+    inputB: 10
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 0
+    OUT -> gpio@144 | epwm1@8 | epwm2@8 | epwm3@8 | epwm4@8
+comp2: TIC2000.C2000_Comparator @ sysbus 0xC840    // 0x6420
+    adc: adc
+    inputA: 4
+    inputB: 12
+    System: sysctrl
+    ClockRegister: 3
+    ClockBit: 1
+    OUT -> gpio@145 | epwm1@9 | epwm2@9 | epwm3@9 | epwm4@9
+
+// ---- control peripherals ----
+epwm1: TIC2000.C2000_EPWM @ sysbus 0xD000           // 0x6800, EPWM1_TZINT 2.1, EPWM1_INT 3.1
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 0
+    A -> gpio@128
+    B -> gpio@129
+    TZINT -> pie@8
+    INT -> pie@16
+    SOCA -> adc@5
+    SOCB -> adc@6
+    SYNCO -> epwm2@0
+epwm2: TIC2000.C2000_EPWM @ sysbus 0xD080           // 0x6840, EPWM2_TZINT 2.2, EPWM2_INT 3.2
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 1
+    A -> gpio@130
+    B -> gpio@131
+    TZINT -> pie@9
+    INT -> pie@17
+    SOCA -> adc@7
+    SOCB -> adc@8
+    SYNCO -> epwm3@0
+epwm3: TIC2000.C2000_EPWM @ sysbus 0xD100           // 0x6880, EPWM3_TZINT 2.3, EPWM3_INT 3.3
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 2
+    A -> gpio@132
+    B -> gpio@133
+    TZINT -> pie@10
+    INT -> pie@18
+    SOCA -> adc@9
+    SOCB -> adc@10
+    SYNCO -> epwm4@0
+epwm4: TIC2000.C2000_EPWM @ sysbus 0xD180           // 0x68C0, EPWM4_TZINT 2.4, EPWM4_INT 3.4
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 3
+    A -> gpio@134
+    B -> gpio@135
+    TZINT -> pie@11
+    INT -> pie@19
+    SOCA -> adc@11
+    SOCB -> adc@12
+ecap1: TIC2000.C2000_ECAP @ sysbus 0xD400           // 0x6A00, ECAP1_INT 4.1
+    System: sysctrl
+    ClockRegister: 1
+    ClockBit: 8
+    INT -> pie@24
+    APWM -> gpio@163
+
+gpio:
+    147 -> epwm1@0
+    166 -> epwm1@1 | epwm2@1 | epwm3@1 | epwm4@1
+    167 -> epwm1@2 | epwm2@2 | epwm3@2 | epwm4@2
+    168 -> epwm1@3 | epwm2@3 | epwm3@3 | epwm4@3
+    163 -> ecap1@0

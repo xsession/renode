@@ -1,0 +1,58 @@
+// Not modelled: mask ROM contents, GPIO, timers, SPI, I2C, flash controller, GDMA; Wi-Fi out of scope
+// Realtek RTL8710BX (AmebaZ family, RTL8710B/RTL8711B die; modules e.g. Tuya WR2/WR3, BW14): Arm Cortex-M4F, 62.5 MHz on the
+// BX part (125 MHz on RTL8710BN), 512 KB mask ROM at 0, 256 KB SRAM at 0x10000000, external SPI flash executed in place at
+// 0x08000000 (1-4 MB on modules; 2 MB mapped here), 802.11n Wi-Fi (not emulated), UART0/1 + LOG_UART, SPI0/1, I2C0/1,
+// GPIO A, TIMER0-5, GDMA, ADC, RTC.
+// Sources: AmebaZ SDK as mirrored in libretiny-eu/framework-realtek-amb1 (component/soc/realtek/8711b/fwlib/include/
+// hal_platform.h: peripheral bases and UART_TypeDef; rtl8711b_vector.h: IRQ numbers; rtl8711b_uart.h: UART bits;
+// project/realtek_amebaz_va0_example/GCC-RELEASE/rlx8711B-symbol-v02-img2_xip1.ld: ROM, RAM and XIP flash map);
+// libretiny boards/_base/realtek-ambz.json and realtek-ambz-bx.json (125 MHz / 62.5 MHz).
+// Models: tree NVIC (SysTick at the core clock) and the new Ameba_UART for UART0, UART1 and LOG_UART.
+// Not modelled (tags): system control/pin mux (storage), GPIO, timers, SPI, I2C, flash controller, GDMA, I2S, crypto, ADC,
+// RTC, SDIO device, Wi-Fi; the mask ROM contents (the SDK's ROM driver calls and boot flow need a ROM dump).
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 62500000
+    -> cpu@0
+
+rom: Memory.MappedMemory @ sysbus 0x0
+    size: 0x80000
+
+sram: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x40000
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x200000
+
+sysctrl: Memory.ArrayMemory @ sysbus 0x40000000
+    size: 0x1000
+
+log_uart: UART.Ameba_UART @ sysbus 0x40003000
+    IRQ -> nvic@28
+
+uart0: UART.Ameba_UART @ sysbus 0x40040000
+    IRQ -> nvic@8
+
+uart1: UART.Ameba_UART @ sysbus 0x40040400
+    IRQ -> nvic@10
+
+sysbus:
+    init:
+        Tag <0x40001000 0x400> "GPIO"
+        Tag <0x40002000 0x800> "TIMER"
+        Tag <0x40002800 0x400> "VENDOR/WDG"
+        Tag <0x40003400 0x400> "RTC"
+        Tag <0x40003C00 0x400> "SPIC_CACHE"
+        Tag <0x40010000 0x400> "ADC"
+        Tag <0x40020000 0x400> "SPI_FLASH_CTRL"
+        Tag <0x40042000 0x800> "SPI0/1"
+        Tag <0x40044000 0x800> "I2C0/1"
+        Tag <0x40050000 0x1000> "SDIO_DEVICE"
+        Tag <0x40060000 0x2000> "GDMA0/1"
+        Tag <0x40062000 0x1000> "I2S0"
+        Tag <0x40070000 0x1000> "CRYPTO"
+        Tag <0x40080000 0x40000> "WIFI"

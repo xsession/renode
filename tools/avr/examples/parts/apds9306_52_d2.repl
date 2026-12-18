@@ -1,0 +1,5 @@
+// APDS-9306 ambient light sensor at 0x52 on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+als: Sensors.APDS9306 @ twi 0x52
+
+als:
+    Interrupt -> portd@2

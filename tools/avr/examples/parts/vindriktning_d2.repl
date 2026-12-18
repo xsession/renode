@@ -1,0 +1,11 @@
+// IKEA VINDRIKTNING: its PM1006 answers the IKEA MCU every 20 s; an Arduino listens on the sensor's TX line
+// (REST pad) with SoftwareSerial RX D2 (PD2). D3 (the unused TX) is not connected to the sensor.
+pmuart: Parts.PinUART @ portd 3
+    baud: 9600
+
+pmuart:
+    TX -> portd@2
+
+pm: Parts.PM1006 @ sysbus
+    uart: pmuart
+    pollInterval: 20

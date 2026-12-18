@@ -1,0 +1,242 @@
+// Microchip dsPIC30F4011 (DS70135): 16-bit motor-control DSC, 48 KB flash (16K instructions), 2 KB RAM, 1 KB data EEPROM, 40/44 pins.
+//
+// The dsPIC30F5011's core and models (see dspic30f5011.repl for the bus layout and the clock), with the 4011's memory, SFR
+// map (XC16 support/dsPIC30F/gld/p30F4011.gld), interrupt sources (DS70135 table 5-1), PMD bits (p30F4011.inc) and pins
+// (DS70135 pin diagrams). Program word at ISA address a is at 0x01000000 + 2*a. DEVID 0x0101 from the device pack's
+// edc/DSPIC30F4011.PIC; DEVREV is the model's default (no source for the 4011's revision word).
+//
+// Interrupt sources (intc inputs): 0 INT0, 1 IC1, 2 OC1, 3 T1, 4 IC2, 5 OC2, 6 T2, 7 T3, 8 SPI1, 9 U1RX, 10 U1TX, 11 ADC,
+// 12 NVM, 13 SI2C, 14 MI2C, 15 CN, 16 INT1, 17 IC7, 18 IC8, 19 OC3, 20 OC4, 21 T4, 22 T5, 23 INT2, 24 U2RX, 25 U2TX,
+// 27 C1, 39 PWM, 40 QEI, 43 FLTA. INT0-INT2 pin inputs of intc: 64-66.
+// Pins: RB0-RB8 (AN0-AN8, CN2-CN7 on RB0-RB5, SS1 RB2, INDX RB3, QEA/IC7 RB4, QEB/IC8 RB5, OCFA RB6), RC13 (T2CK, CN1),
+// RC14 (T1CK, CN0), RC15, RD0 (OC1/IC1/INT1), RD1 (OC2/IC2/INT2), RD2 (OC3), RD3 (OC4), RE0-RE5 (PWM1L, 1H, 2L, 2H, 3L, 3H),
+// RE8 (INT0/FLTA), RF0/RF1 (C1RX/C1TX), RF2/RF3 (U1RX/U1TX, SDI1/SDO1, SDA/SCL), RF4/RF5 (U2RX/U2TX, CN17/CN18), RF6 (SCK1).
+// Not modelled:
+// - the 10-bit A/D converter (ADCBUF0-F, ADCON1-3, ADCHS, ADPCFG, ADCSSL at 0x0280-0x02AB keep what is written; the tree has
+//   only the 12-bit dsPIC30F converter, whose ADCHS/ADCON2 and result width differ) - so no PWM special-event trigger;
+// - the core's Y data space: the dsPIC33 core puts Y RAM at 0x1000-0x17FF for every dsPIC30F but the 30F6xxx; the 4011's
+//   Y RAM is 0x0C00-0x0FFF (p30F4011.gld __YDATA_BASE), so MAC-class instructions that prefetch through W10/W11 from it
+//   take an address-error trap here (needs a "30f4011" case in tlib/arch/dspic33/helper.c cpu_init);
+// - the PWM fault input B and DTCON2 (the 33F motor-control PWM model has DTCON2 at 0x01CE, which the 4011 does not have).
+
+cpu: CPU.dsPIC33 @ sysbus
+    cpuType: "dspic30f4011"
+
+ram: Memory.MappedMemory @ sysbus 0x0800
+    size: 0x800
+
+flash: Memory.MappedMemory @ sysbus 0x01000000
+    size: 0x10000
+
+// data EEPROM: ISA 0x7FFC00-0x7FFFFE
+eeprom: Memory.ArrayMemory @ sysbus 0x01FFF800
+    size: 0x800
+    initialValue: 0xFF
+
+// configuration words: ISA 0xF80000-0xF8000C
+config: Memory.ArrayMemory @ sysbus 0x02F00000
+    size: 0x400
+    initialValue: 0xFF
+
+// unit ID FUID0-3: ISA 0x8005C0-0x8005C6
+fuid: Memory.ArrayMemory @ sysbus 0x02000800
+    size: 0x400
+    initialValue: 0xFF
+
+// device ID DEVID/DEVREV: ISA 0xFF0000-0xFF0002 (written by `system` at start)
+devid: Memory.MappedMemory @ sysbus 0x02FE0000
+    size: 0x400
+
+intc: dsPIC30.dsPIC30_InterruptController @ sysbus 0x0082
+    cpu: cpu
+    IRQ -> cpu@0
+
+system: dsPIC30.dsPIC30_SystemControl @ sysbus 0x0740
+    cpu: cpu
+    oscillatorFrequency: 7372800
+    deviceId: 0x0101
+    IRQ -> intc@12
+
+cn: dsPIC30.dsPIC30_ChangeNotification @ sysbus 0x00C0
+    IRQ -> intc@15
+
+timer1: dsPIC30.dsPIC30_Timer1 @ sysbus 0x0100
+    system: system
+    intc: intc
+    source: 3
+    Pmd: system
+    PmdBit: 11
+    IRQ -> intc@3
+
+timer23: dsPIC30.dsPIC30_TimerPair @ sysbus 0x0106
+    system: system
+    intc: intc
+    name: "timer23"
+    sourceB: 6
+    sourceC: 7
+    Pmd: system
+    PmdBit: 12
+    [0, 1] -> intc@[6, 7]
+
+timer45: dsPIC30.dsPIC30_TimerPair @ sysbus 0x0114
+    system: system
+    intc: intc
+    name: "timer45"
+    sourceB: 21
+    sourceC: 22
+    Pmd: system
+    PmdBit: 14
+    [0, 1] -> intc@[21, 22]
+
+qei: dsPIC30.dsPIC33F_QEI @ sysbus 0x0122
+    system: system
+    Pmd: system
+    PmdBit: 10
+    IRQ -> intc@40
+
+// Input capture IC1 (RD0), IC2 (RD1), IC7 (RB4), IC8 (RB5)
+ic1: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0140
+    timer: timer23
+    Pmd: system
+    PmdBit: 24
+    IRQ -> intc@1
+
+ic2: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0144
+    timer: timer23
+    Pmd: system
+    PmdBit: 25
+    IRQ -> intc@4
+
+ic7: dsPIC30.dsPIC30_InputCapture @ sysbus 0x0158
+    timer: timer23
+    Pmd: system
+    PmdBit: 30
+    IRQ -> intc@17
+
+ic8: dsPIC30.dsPIC30_InputCapture @ sysbus 0x015C
+    timer: timer23
+    Pmd: system
+    PmdBit: 31
+    IRQ -> intc@18
+
+// Output compare OC1-OC4 on RD0-RD3 (time base Timer2 or Timer3 of timer23)
+oc1: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0180
+    timer: timer23
+    name: "oc1"
+    Pmd: system
+    PmdBit: 16
+    IRQ -> intc@2
+    Pin -> portd@16
+
+oc2: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0186
+    timer: timer23
+    name: "oc2"
+    Pmd: system
+    PmdBit: 17
+    IRQ -> intc@5
+    Pin -> portd@17
+
+oc3: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x018C
+    timer: timer23
+    name: "oc3"
+    Pmd: system
+    PmdBit: 18
+    IRQ -> intc@19
+    Pin -> portd@18
+
+oc4: dsPIC30.dsPIC30_OutputCompare @ sysbus 0x0192
+    timer: timer23
+    name: "oc4"
+    Pmd: system
+    PmdBit: 19
+    IRQ -> intc@20
+    Pin -> portd@19
+
+// motor-control PWM: PWM1L/1H RE0/RE1, 2L/2H RE2/RE3, 3L/3H RE4/RE5; fault A = RE8
+pwm: dsPIC30.dsPIC33F_MCPWM @ sysbus 0x01C0
+    system: system
+    pairs: 3
+    intc: intc
+    source: 39
+    Pmd: system
+    PmdBit: 9
+    IRQ -> intc@39
+    FaultIRQ -> intc@43
+    [0-5] -> porte@[17, 16, 19, 18, 21, 20]
+
+i2c: dsPIC30.dsPIC30_I2C @ sysbus 0x0200
+    system: system
+    Pmd: system
+    PmdBit: 7
+    MasterIRQ -> intc@14
+    SlaveIRQ -> intc@13
+
+uart1: dsPIC30.dsPIC30_UART @ sysbus 0x020C
+    system: system
+    Pmd: system
+    PmdBit: 5
+    RxIRQ -> intc@9
+    TxIRQ -> intc@10
+
+uart2: dsPIC30.dsPIC30_UART @ sysbus 0x0216
+    system: system
+    Pmd: system
+    PmdBit: 6
+    RxIRQ -> intc@24
+    TxIRQ -> intc@25
+
+spi1: dsPIC30.dsPIC30_SPI @ sysbus 0x0220
+    system: system
+    Pmd: system
+    PmdBit: 3
+    IRQ -> intc@8
+
+// the 10-bit A/D converter is not modelled: its SFRs (0x0280-0x02AB) are storage
+adc: Memory.ArrayMemory @ sysbus 0x0280
+    size: 0x30
+
+can1: dsPIC30.dsPIC30_CAN @ sysbus 0x0300
+    system: system
+    Pmd: system
+    PmdBit: 1
+    IRQ -> intc@27
+
+// I/O ports: CN numbers per pin (cnMap), mirror outputs (16+n, 32+n, 48+n, 64+n) to peripheral inputs
+portb: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02C6
+    implementedPins: 0x01FF
+    changeNotification: cn
+    cnMap: "0:2,1:3,2:4,3:5,4:6,5:7"
+    18 -> spi1@0
+    19 -> qei@2
+    20 -> ic7@0
+    21 -> ic8@0
+    36 -> qei@0
+    37 -> qei@1
+    22 -> oc1@0
+    38 -> oc2@0
+    54 -> oc3@0
+    70 -> oc4@0
+
+portc: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02CC
+    implementedPins: 0xE000
+    changeNotification: cn
+    cnMap: "13:1,14:0"
+    29 -> timer23@0
+    30 -> timer1@0
+
+portd: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02D2
+    implementedPins: 0x000F
+    16 -> intc@65
+    17 -> intc@66
+    32 -> ic1@0
+    33 -> ic2@0
+
+porte: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02D8
+    implementedPins: 0x013F
+    24 -> intc@64
+    40 -> pwm@0
+
+portf: dsPIC30.dsPIC30_GPIOPort @ sysbus 0x02DE
+    implementedPins: 0x007F
+    changeNotification: cn
+    cnMap: "4:17,5:18"

@@ -3,7 +3,7 @@
    INT0, sleep and wake-up by INT0, RESET instruction (RCON.RI). Results as text lines. */
 #include <xc.h>
 #include <stdint.h>
-#if defined(_18F4550)
+#if (defined(_18F4550) || defined(_18F2550))
 #pragma config FOSC=INTOSCIO_EC, WDT=OFF, MCLRE=ON, PBADEN=OFF, LVP=OFF, XINST=OFF, STVREN=ON, USBDIV=1, CPUDIV=OSC1_PLL2, PLLDIV=1, VREGEN=OFF
 #define _XTAL_FREQ 8000000UL
 #define TXFLAG TXIF
@@ -42,7 +42,7 @@ void __interrupt() isr(void)
     if(INT0IF && INT0IE){ INT0IF=0; ext++; }
 }
 void main(void){
-#if defined(_18F4550)
+#if (defined(_18F4550) || defined(_18F2550))
     OSCCON=0x72; ADCON1=0x0E; TRISCbits.RC2=0; TRISCbits.RC6=0; TRISCbits.RC7=1; SPBRGH=0; BAUDCONbits.BRG16=1; TXSTAbits.BRGH=1; SPBRG=207; /* 9600 at 8 MHz */
     RCSTAbits.SPEN=1; RCSTAbits.CREN=1; TXSTAbits.TXEN=1;
 #else
@@ -60,7 +60,7 @@ void main(void){
     __delay_ms(100);
     GIE=0; uint16_t a=t0,b=t1,c=t2; GIE=1; TMR0IE=0; TMR1IE=0; TMR2IE=0;
     kv("T0",a); kv("T1",b); kv("T2",c);
-#if defined(_18F4550)
+#if (defined(_18F4550) || defined(_18F2550))
     ADCON0=0x01; ADCON2=0xA9;
 #else
     ADCON0=0x01; ADCON1=0x00; ADCON2=0xA9;

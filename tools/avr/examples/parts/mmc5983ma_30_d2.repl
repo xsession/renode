@@ -1,0 +1,5 @@
+// MMC5983MA magnetometer at 0x30 on SDA/SCL (A4/A5); INT -> D2 (PD2)
+mag: Sensors.MMC5983MA @ twi 0x30
+
+mag:
+    Interrupt -> portd@2

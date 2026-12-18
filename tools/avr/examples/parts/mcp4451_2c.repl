@@ -1,0 +1,6 @@
+// MCP4451-103 (10 k) at 0x2C (A1 A0 low); every pot between 5 V (A) and GND (B); P0W -> A0, P1W -> A1
+pot: Parts.MCP4451 @ twi 0x2C
+    rab: 10000
+    adc: adc
+    channel0: 0
+    channel1: 1

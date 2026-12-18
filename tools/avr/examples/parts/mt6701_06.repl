@@ -1,0 +1,2 @@
+// MT6701 angle encoder in I2C mode at 0x06 on SDA/SCL (A4/A5)
+enc: Sensors.MT6701 @ twi 0x06

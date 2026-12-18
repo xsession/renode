@@ -1,0 +1,136 @@
+// Texas Instruments MSP430FR2476: MSP430X CPU (16-bit core, 20-bit addresses) at up to 16 MHz, 64 KB FRAM (0x8000-0xFFFF
+// and 0x10000-0x17FFF), 8 KB SRAM at 0x2000, 512 B information FRAM, Timer_A0-A3, Timer_B0 (7 CCRs), eUSCI_A0/A1 (UART),
+// eUSCI_B0/B1, 12-bit ADC, eCOMP, ports P1-P6, MPY32, RTC, CRC.
+// Sources: CCS msp430/include/msp430fr2476.h (__MSP430_BASEADDRESS_* of every block, *_VECTOR numbers, CCR registers
+// per timer: TA0-TA3 CCR0-2, TB0 CCR0-6, TAxIV/TB0IV at +0x2E) and lnk_msp430fr2476.cmd (RAM 0x2000 len 0x2000, FRAM
+// 0x8000 len 0x7F80 + vectors to 0xFFFF, FRAM2 0x10000 len 0x8000, INFO 0x1800 len 0x200, BSL0 0x1000 len 0x800,
+// INT00 at 0xFFA2 ... reset at 0xFFFE). Models and their settings as the tree's msp430fr2433.repl (same FR2xx family:
+// MSP430_Timer at a 1,048,576 Hz SMCLK, MSP430_eUSCI, MSP430_PortPair, MSP430F2XXX watchdog and MPY).
+//
+// Interrupts, as inputs of the CPU ((0xFFFE - vector address) / 2 = 46 - vector number of the header):
+// 3 TA0 CCR0, 4 TA0, 5 TA1 CCR0, 6 TA1, 7 TA2 CCR0, 8 TA2, 9 TA3 CCR0, 10 TA3, 11 TB0 CCR0,
+// 12 TB0, 13 RTC, 14 watchdog, 15 eUSCI_A0, 16 eUSCI_A1, 17 eUSCI_B0, 18 eUSCI_B1, 19 ADC, 20 P1, 21 P2, 22 P3,
+// 23 P4, 24 P5, 25 P6, 26 eCOMP0.
+// Ports come in pairs: pins 0-7 of port_1_2 are P1, 8-15 P2 (and so on for P3/P4 at 0x220, P5/P6 at 0x240).
+// Not modelled (tagged): eUSCI_B0/B1 (SPI, I2C), ADC, eCOMP, RTC, CRC, PMM, clock system, FRAM controller.
+
+cpu: CPU.MSP430X @ sysbus
+    cpuType: "msp430x"
+
+ram: Memory.ArrayMemory @ sysbus 0x2000
+    size: 0x2000
+
+code: Memory.ArrayMemory @ sysbus 0x8000
+    size: 0x8000
+    initialValue: 0xFF
+
+code2: Memory.ArrayMemory @ sysbus 0x10000
+    size: 0x8000
+    initialValue: 0xFF
+
+info_mem: Memory.ArrayMemory @ sysbus 0x1800
+    size: 0x200
+    initialValue: 0xFF
+
+bsl: Memory.ArrayMemory @ sysbus 0x1000
+    size: 0x800
+    initialValue: 0xFF
+
+bakmem: Memory.ArrayMemory @ sysbus 0x0660
+    size: 0x20
+
+wdt: Timers.MSP430F2XXX_Watchdog @ {
+    sysbus 0x1CC;
+    sysbus new Bus.BusMultiRegistration { address: 0x0100; size: 0x1; region: "interruptEnable" };
+    sysbus new Bus.BusMultiRegistration { address: 0x0102; size: 0x1; region: "interruptStatus" }
+}
+    baseFrequency: 32768
+    IntervalIRQ -> cpu@14
+
+timer_a0: Timers.MSP430_Timer @ {
+    sysbus <0x380, +0x20>;
+    sysbus new Bus.BusMultiRegistration { address: 0x03AE; size: 0x2; region: "interruptVector" }
+}
+    cpu: cpu
+    captureCompareCount: 3
+    acknowledgeInterrupt: 3
+    baseFrequency: 1_048_576
+    IRQ0 -> cpu@3
+    IRQ_IV -> cpu@4
+
+timer_a1: Timers.MSP430_Timer @ {
+    sysbus <0x3C0, +0x20>;
+    sysbus new Bus.BusMultiRegistration { address: 0x03EE; size: 0x2; region: "interruptVector" }
+}
+    cpu: cpu
+    captureCompareCount: 3
+    acknowledgeInterrupt: 5
+    baseFrequency: 1_048_576
+    IRQ0 -> cpu@5
+    IRQ_IV -> cpu@6
+
+timer_a2: Timers.MSP430_Timer @ {
+    sysbus <0x400, +0x20>;
+    sysbus new Bus.BusMultiRegistration { address: 0x042E; size: 0x2; region: "interruptVector" }
+}
+    cpu: cpu
+    captureCompareCount: 3
+    acknowledgeInterrupt: 7
+    baseFrequency: 1_048_576
+    IRQ0 -> cpu@7
+    IRQ_IV -> cpu@8
+
+timer_a3: Timers.MSP430_Timer @ {
+    sysbus <0x440, +0x20>;
+    sysbus new Bus.BusMultiRegistration { address: 0x046E; size: 0x2; region: "interruptVector" }
+}
+    cpu: cpu
+    captureCompareCount: 3
+    acknowledgeInterrupt: 9
+    baseFrequency: 1_048_576
+    IRQ0 -> cpu@9
+    IRQ_IV -> cpu@10
+
+timer_b0: Timers.MSP430_Timer @ {
+    sysbus <0x480, +0x20>;
+    sysbus new Bus.BusMultiRegistration { address: 0x04AE; size: 0x2; region: "interruptVector" }
+}
+    cpu: cpu
+    captureCompareCount: 7
+    acknowledgeInterrupt: 11
+    baseFrequency: 1_048_576
+    IRQ0 -> cpu@11
+    IRQ_IV -> cpu@12
+
+usart_a0: UART.MSP430_eUSCI @ sysbus 0x500
+    -> cpu@15
+
+usart_a1: UART.MSP430_eUSCI @ sysbus 0x520
+    -> cpu@16
+
+port_1_2: GPIOPort.MSP430_PortPair @ sysbus 0x200
+    OddIRQ -> cpu@20
+    EvenIRQ -> cpu@21
+
+port_3_4: GPIOPort.MSP430_PortPair @ sysbus 0x220
+    OddIRQ -> cpu@22
+    EvenIRQ -> cpu@23
+
+port_5_6: GPIOPort.MSP430_PortPair @ sysbus 0x240
+    OddIRQ -> cpu@24
+    EvenIRQ -> cpu@25
+
+mpy: Miscellaneous.MSP430F2XXX_MPY @ sysbus <0x4C0, +0x10>
+
+sysbus:
+    init:
+        Tag <0x0120 0x20> "PMM"
+        Tag <0x0140 0x40> "SYS"
+        Tag <0x0180 0x20> "CS"
+        Tag <0x01A0 0x10> "FRCTL"
+        Tag <0x01C0 0x08> "CRC"
+        Tag <0x0300 0x20> "RTC"
+        Tag <0x0540 0x40> "eUSCI_B0"
+        Tag <0x0580 0x40> "eUSCI_B1"
+        Tag <0x0700 0x40> "ADC"
+        Tag <0x08E0 0x20> "eCOMP0"

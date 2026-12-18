@@ -1,0 +1,8 @@
+// ADE7953 on I2C (A4 SDA, A5 SCL), address 0x38; IRQ (active low) -> D2 (PD2), RESET <- D7 (PD7)
+ade7953: Sensors.ADE7953 @ twi 0x38
+
+portd:
+    7 -> ade7953@0
+
+ade7953:
+    Interrupt -> portd@2

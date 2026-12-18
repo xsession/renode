@@ -1,0 +1,2 @@
+// PCF8591 ADC/DAC at 0x48 (A2..A0 low, as on the YL-40 module) on SDA/SCL (A4/A5); VREF 5 V, AGND 0 V
+pcf: Sensors.PCF8591 @ twi 0x48

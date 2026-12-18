@@ -1,0 +1,3 @@
+// P9813 chain of 8 drivers on hardware SPI: DIN on MOSI D11, CIN on SCK D13
+leds: Parts.P9813 @ spi -1
+    count: 8

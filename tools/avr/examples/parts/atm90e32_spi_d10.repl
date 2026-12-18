@@ -1,0 +1,6 @@
+// ATM90E32AS energy meter board on hardware SPI: SDO -> D12, SDI <- D11, SCLK <- D13, CS <- D10 (PB2, slave address 8 * 1 + 2);
+// RESET <- D9 (PB1)
+meter: Sensors.ATM90E32 @ spi 10
+
+portb:
+    1 -> meter@0

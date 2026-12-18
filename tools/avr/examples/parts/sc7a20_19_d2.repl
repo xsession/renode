@@ -1,0 +1,5 @@
+// SC7A20 accelerometer at 0x19 (SDO high) on SDA/SCL (A4/A5); INT1 -> D2 (PD2)
+accel: Sensors.SC7A20 @ twi 0x19
+
+accel:
+    Interrupt -> portd@2

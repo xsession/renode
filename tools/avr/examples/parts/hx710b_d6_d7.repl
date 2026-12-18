@@ -1,0 +1,10 @@
+// HX710B (2-wire 24-bit ADC, e.g. the XGZP6847 pressure-sensor boards): DOUT on D6 (PD6), PD_SCK on D7 (PD7), VREF = 5 V
+adc710: Parts.HX710 @ portd 6
+    variant: "B"
+    reference: 5.0
+
+portd:
+    7 -> adc710@0
+
+adc710:
+    Dout -> portd@6

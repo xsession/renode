@@ -1,0 +1,10 @@
+// X9C103S module: INC <- D2 (PD2), U/D <- D3 (PD3), CS <- D4 (PD4); VH 5 V, VL GND, VW -> A0
+pot: Parts.X9C @ sysbus
+    chip: "X9C103"
+    adc: adc
+    channel: 0
+
+portd:
+    2 -> pot@0
+    3 -> pot@1
+    4 -> pot@2

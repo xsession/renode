@@ -1,0 +1,5 @@
+// ISL29125 RGB light sensor at 0x44 on SDA/SCL (A4/A5); INT -> D2 (PD2), active low
+rgb: Sensors.ISL29125 @ twi 0x44
+
+rgb:
+    Interrupt -> portd@2

@@ -1,0 +1,6 @@
+// ICM-20602 IMU at 0x68 (SA0 to GND) on SDA/SCL (A4/A5); INT -> D2 (PD2)
+imu: Sensors.MPU6500 @ twi 0x68
+    variant: "ICM20602"
+
+imu:
+    Interrupt -> portd@2

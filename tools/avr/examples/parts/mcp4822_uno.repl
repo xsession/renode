@@ -1,0 +1,10 @@
+// MCP4822 on an Uno (internal 2.048 V reference): CS D10, LDAC D9, SHDN D8, VOUTA -> A0, VOUTB -> A1
+dac: Parts.MCP4922 @ spi 10
+    chip: "MCP4822"
+    adc: adc
+    channelA: 0
+    channelB: 1
+
+portb:
+    1 -> dac@0
+    0 -> dac@1

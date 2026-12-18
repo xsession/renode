@@ -1,0 +1,5 @@
+// HDC2080 humidity and temperature sensor at 0x40 (ADDR to GND) on SDA/SCL (A4/A5); INT -> D2 (PD2)
+hdc: Sensors.HDC2080 @ twi 0x40
+
+hdc:
+    Interrupt -> portd@2

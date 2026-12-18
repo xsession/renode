@@ -1,0 +1,2 @@
+// MS5837-02BA pressure sensor (Bar02) at 0x76 on SDA/SCL (A4/A5)
+depth: Sensors.MS5837_02BA @ twi 0x76

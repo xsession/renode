@@ -1,0 +1,5 @@
+// LPS22HH pressure sensor at 0x5C (SA0 to GND) on SDA/SCL (A4/A5); INT_DRDY -> D2 (PD2)
+baro: Sensors.LPS22HH @ twi 0x5C
+
+baro:
+    Interrupt -> portd@2

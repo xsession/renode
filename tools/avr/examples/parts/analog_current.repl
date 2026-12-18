@@ -1,0 +1,33 @@
+// INA169 -> A0, ACS758LCB-050B -> A1, ACS723-05AB -> A2, ACS758LCB-100U -> A3, AD8495 breakout -> A4, SS49E -> A5
+ina: Parts.INA169 @ sysbus
+    adc: adc
+    channel: 0
+    current: 1.5
+
+acs758: Parts.ACS758 @ sysbus
+    adc: adc
+    channel: 1
+    variant: "050B"
+    current: 10
+
+acs723: Parts.ACS723 @ sysbus
+    adc: adc
+    channel: 2
+    variant: "05AB"
+    current: -2
+
+acs100u: Parts.ACS758 @ sysbus
+    adc: adc
+    channel: 3
+    variant: "100U"
+    current: 50
+
+tc: Parts.AD8495 @ sysbus
+    adc: adc
+    channel: 4
+    temperature: 100
+
+hall: Parts.SS49E @ sysbus
+    adc: adc
+    channel: 5
+    fluxDensity: 300

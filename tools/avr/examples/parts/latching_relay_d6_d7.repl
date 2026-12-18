@@ -1,0 +1,10 @@
+// Two-coil-input magnetic latching relay module (DFRobot DFR0996 style): trigger A <- D6 (PD6), B <- D7 (PD7); the
+// COM-A contact state -> D2 (PD2) for the test.
+relay: Parts.LatchingRelay @ sysbus
+
+portd:
+    6 -> relay@0
+    7 -> relay@1
+
+relay:
+    Output -> portd@2

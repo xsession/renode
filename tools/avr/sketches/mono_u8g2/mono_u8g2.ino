@@ -9,6 +9,7 @@
 //  10 ST7305 168x384             11 ST7302 122x250           12 KS0108 128x64 (Mega, see the wiring)
 //  13 LS013B7DH03 128x128 (SCS D10, high active)              14 LS027B7DH01 400x240
 //  15 SSD1362 256x64 on I2C (0x3C)
+//  20 T6963C 240x128, 8080 bus as LCD 3     21 T6963C 240x64 (batch 4)
 // Copyright (c) 2026 embeddyn contributors. MIT License.
 #include <U8g2lib.h>
 #include <SPI.h>
@@ -45,6 +46,11 @@ U8G2_LS013B7DH03_128X128_1_4W_HW_SPI u8g2(U8G2_R0, 10, U8X8_PIN_NONE, 8);
 U8G2_LS027B7DH01_400X240_1_4W_HW_SPI u8g2(U8G2_R0, 10, U8X8_PIN_NONE, 8);
 #elif LCD == 15
 U8G2_SSD1362_256X64_1_HW_I2C u8g2(U8G2_R0, 8);
+#elif LCD == 20
+// T6963C 240x128 on the 8080 bus: D0-D7 on D2-D9, WR D10, CE D11, C/D D12, RST D13
+U8G2_T6963_240X128_1_8080 u8g2(U8G2_R0, 2, 3, 4, 5, 6, 7, 8, 9, /* enable=*/ 10, /* cs=*/ 11, /* dc=*/ 12, /* reset=*/ 13);
+#elif LCD == 21
+U8G2_T6963_240X64_1_8080 u8g2(U8G2_R0, 2, 3, 4, 5, 6, 7, 8, 9, /* enable=*/ 10, /* cs=*/ 11, /* dc=*/ 12, /* reset=*/ 13);
 #else
 #error "define LCD"
 #endif

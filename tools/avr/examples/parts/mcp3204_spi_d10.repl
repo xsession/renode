@@ -1,0 +1,4 @@
+// MCP3204 on hardware SPI: DOUT -> D12 (MISO), DIN <- D11, CLK <- D13, CS <- D10 (PB2, slave address 8 * 1 + 2), VREF = 4.096 V
+mcp: Sensors.MCP3208 @ spi 10
+    inputs: 4
+    reference: 4.096

@@ -1,0 +1,77 @@
+// Lightning Semiconductor LN882H (LN882HKI etc.; modules e.g. Tuya WL2H-U, LN-02): Arm Cortex-M4F at 160 MHz, 128 KB boot
+// ROM at 0, 296 KB SRAM at 0x20000000 (SRAM0 128 KB, SRAM1 64 KB, SRAM2 64 KB, SRAM3 32 + 8 KB retention + 32 KB cache
+// memory), 2 MB flash executed through the cache at 0x10000000, Wi-Fi 802.11n + BLE 5.1 (not emulated), UART0-2, SPI0/1,
+// I2C, I2S, PWM, timers, WDT, GPIO A/B, ADC, DMA, AES, TRNG, WS2811, SDIO.
+// Sources: OpenLN882H (the vendor SDK as used by OpenBeken): mcu/ln882h/base_addr_ln882h.h (peripheral bases),
+// mem_map_ln882h.h (RAM, ROM and cache-flash map), ln882h.h (IRQn: UART0 22, UART1 23, UART2 24), system_ln882h.c (PLL:
+// core/AHB 160 MHz, APB0 40 MHz), mcu/driver_ln882h/reg/reg_ln_uart.h and hal/hal_uart.c (UART registers; BRR = APB0
+// clock / (baud / 16)), project/OpenBeken/gcc/ln882h.ld (image at 0x10007100); libretiny boards/_base/lightning-ln882h.json.
+// UART reuse: reg_ln_uart.h has the STM32 "v2" USART layout - CR1 0x00 (UE b0, UESM b1, RE b2, TE b3, IDLEIE b4, RXNEIE b5,
+// TCIE b6, TXEIE b7, M b28), CR2 0x04, CR3 0x08, BRR 0x0C, ISR 0x1C (PE, FE, NF, ORE, IDLE, RXNE, TC, TXE in b7:0, BUSY b16),
+// ICR 0x20, RDR 0x24, TDR 0x28 - so the tree's STM32F7_USART is used. Differences: 0x2C is the LN FIFO level/trigger
+// register (the STM32 model has its prescaler there: FIFO levels read back as written), 0x30 MISC is not handled, ISR b24
+// TX_FULL and b21 RX_AFULL read 0.
+// Not modelled (tags): GPIO (own layout: PU/PD/DDR/IDR/ODR/BSRR/INTEN/RISE/FALL/INTSTATUS), timers, WDT, PWM, SPI, I2C, I2S,
+// ADC, DMA, cache/QSPI flash controller, AES, TRNG, RTC, power (SYSC_CMP/SYSC_AWO are storage), Wi-Fi/BLE; boot ROM contents.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 160000000
+    -> cpu@0
+
+rom: Memory.MappedMemory @ sysbus 0x0
+    size: 0x20000
+
+flash: Memory.MappedMemory @ sysbus 0x10000000
+    size: 0x200000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x52000
+
+ble_em: Memory.MappedMemory @ sysbus 0x40430000
+    size: 0x4000
+
+sysc_cmp: Memory.ArrayMemory @ sysbus 0x40000000
+    size: 0x800
+
+sysc_awo: Memory.ArrayMemory @ sysbus 0x40100000
+    size: 0x1000
+
+uart0: UART.STM32F7_USART @ sysbus 0x40002000
+    frequency: 40000000
+    IRQ -> nvic@22
+
+uart1: UART.STM32F7_USART @ sysbus 0x40003000
+    frequency: 40000000
+    IRQ -> nvic@23
+
+uart2: UART.STM32F7_USART @ sysbus 0x40004000
+    frequency: 40000000
+    IRQ -> nvic@24
+
+sysbus:
+    init:
+        Tag <0x20100000 0x1000> "DMA"
+        Tag <0x20200000 0x1000> "CACHE"
+        Tag <0x40000800 0x800> "ADC"
+        Tag <0x40001000 0x800> "PWM"
+        Tag <0x40001800 0x800> "EFUSE"
+        Tag <0x40005000 0x2000> "SPI0/1"
+        Tag <0x40007000 0x1000> "WS2811"
+        Tag <0x40008000 0x1000> "I2C"
+        Tag <0x40009000 0x1000> "I2S"
+        Tag <0x4000A000 0x1000> "TIMER"
+        Tag <0x4000B000 0x1000> "WDT"
+        Tag <0x4000C000 0x800> "GPIOA/B"
+        Tag <0x4000C800 0x800> "TRNG"
+        Tag <0x4000D000 0x1000> "BLE_MDM"
+        Tag <0x40010000 0x2000> "WIFI_MAC"
+        Tag <0x40012000 0x800> "RF"
+        Tag <0x40101000 0x1000> "RTC"
+        Tag <0x40200000 0x1000> "QSPI"
+        Tag <0x40300000 0x1000> "SDIO"
+        Tag <0x40400000 0x1000> "AES"
+        Tag <0x40420000 0x10000> "BLE_BASEBAND"

@@ -1,0 +1,13 @@
+// Cubic PM1006 on SoftwareSerial: MCU RX D2 (PD2) <- sensor TX (REST), MCU TX D3 (PD3) -> sensor RX, 9600 bps
+// (the PinUART listens to the bus view 8+bit of the TX pin: high while the pin is still an input)
+pmuart: Parts.PinUART @ portd 3
+    baud: 9600
+
+portd:
+    11 -> pmuart@0
+
+pmuart:
+    TX -> portd@2
+
+pm: Parts.PM1006 @ sysbus
+    uart: pmuart

@@ -1,0 +1,70 @@
+// Microchip PIC16F84A: 1024 words of flash, 68 bytes of RAM, 64 bytes of EEPROM, 13 I/O pins (18-pin package). Data sheet: DS35007.
+// Made by tools/pic/gen_platforms.py from Microchip's device file; change the table there.
+//
+// Program word w is at 2 * w, data address a at 0x200000 + a. Load the .hex file of the compiler (sysbus LoadHEX): it has the
+// configuration bits, which select the oscillator and the watchdog, and the EEPROM. `frequency` of the data space is
+// the crystal. Pins: porta 0 is RA0; input n sets its level, output n shows it.
+// Not modelled: the EEPROM write interrupt (EEIE is INTCON bit 6, where the later parts have PEIE: EECON1.EEIF is set, no interrupt is taken), the oscillator modes (the core runs at `frequency`: 4 MHz, the crystal of most boards; up to 20 MHz).
+
+cpu: CPU.PIC16 @ sysbus
+    cpuType: "pic16f84a"
+    core: "midrange"
+    words: 1024
+
+flash: Memory.MappedMemory @ sysbus 0x000000
+    size: 0x800
+
+config: PIC.PIC_Memory @ sysbus 0x4000
+    size: 0x20
+    erased: 0x3FFF
+    factory: "6:0560"
+
+eeprom: PIC.PIC_Memory @ sysbus 0x4200
+    size: 0x80
+    erased: 0xFF
+
+dataspace: PIC.PIC_DataSpace @ sysbus 0x200000
+    cpu: cpu
+    flash: flash
+    frequency: 4000000
+    oscillator: "fixed"
+    watchdog: "option-bit2"
+    config: 0x400E
+    ram: "C-4F"
+    mirrors: "8B-CF:B"
+    registers: '''
+TMR0 1 00 FF 00 TMR0:0:8
+PORTA 5 00 1F 00 RA:0:5
+PORTB 6 00 FF 00 RB:0:8
+EEDATA 8 00 FF 00 EEDATA:0:8
+EEADR 9 00 FF 00 EEADR:0:8
+INTCON B 00 FF 00 RBIF:0 INTF:1 T0IF:2 RBIE:3 INTE:4 T0IE:5 EEIE:6 GIE:7
+OPTION_REG 81 FF FF 00 PS:0:3 PSA:3 T0SE:4 T0CS:5 INTEDG:6 nRBPU:7
+TRISA 85 1F 1F 00 TRISA:0:5
+TRISB 86 FF FF 00 TRISB:0:8
+EECON1 88 00 1F 00 03 00 RD:0 WR:1 WREN:2 WRERR:3 EEIF:4
+EECON2 89 00 FF 00 EECON2:0:8
+'''
+
+porta: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "A"
+    width: 5
+    openDrain: 0x10
+
+portb: PIC.PIC_Port @ sysbus
+    dataspace: dataspace
+    letter: "B"
+    interrupts: "0:INT"
+    changeMask: 0xF0
+
+timer0: PIC.PIC_Timer0 @ sysbus
+    dataspace: dataspace
+    pin: "A4"
+
+nvm: PIC.PIC_NVM @ sysbus
+    dataspace: dataspace
+    words: 1024
+    eeprom: 0x4200
+    eepromSize: 64
+    row: 1

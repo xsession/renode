@@ -1,0 +1,6 @@
+// MaxBotix LV-MaxSonar-EZ1 (MB1010) at 5 V: TX (RS232 format, 0-Vcc) -> D8 (PB0), PW -> D7 (PD7), AN -> A0; RX and BW open
+sonar: Parts.MB1010 @ sysbus
+    adc: adc
+    channel: 0
+    TX -> portb@0
+    PW -> portd@7
