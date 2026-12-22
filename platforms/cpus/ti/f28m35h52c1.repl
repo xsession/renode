@@ -802,6 +802,8 @@ ramcfg: Concerto.Concerto_RAMConfig @ sysbus new Bus.BusPointRegistration { addr
 ramcfgC28: Concerto.Concerto_C28Window @ sysbus new Bus.BusPointRegistration { address: 0x9200; cpu: c28 }
     target: ramcfg
     size: 0x200
+c28ramerr: TIC2000.C2000_Registers @ sysbus new Bus.BusPointRegistration { address: 0x9400; cpu: c28 }        // C28 RAM error status and counters (0x4A00): no errors
+    words: 0x80
 c28csm: TIC2000.C2000_Registers @ sysbus new Bus.BusPointRegistration { address: 0x15C0; cpu: c28 }           // CSM (unsecured)
     words: 0x10
 c28devcfg: TIC2000.C2000_Registers @ sysbus new Bus.BusPointRegistration { address: 0x1100; cpu: c28 }        // DEVICECNF, PARTID, REVID, CCNF0-4

@@ -225,6 +225,7 @@ for name, addr, size, rv in [("m3csm", 0x400FB400, 0x200, "")]:
     w("%s: Concerto.Concerto_Registers @ %s\n    size: 0x%X%s" % (name, m3(addr), size, "\n    resetValues: \"%s\"" % rv if rv else ""))
 w("ramcfg: Concerto.Concerto_RAMConfig @ %s      // RAM configuration (shared; RAMINIT -> INITDONE)" % m3(0x400FB200))
 w("ramcfgC28: Concerto.Concerto_C28Window @ %s\n    target: ramcfg\n    size: 0x200" % c28(0x4900))
+w("c28ramerr: TIC2000.C2000_Registers @ %s        // C28 RAM error status and counters (0x4A00): no errors\n    words: 0x80" % c28(0x4A00))
 w("c28csm: TIC2000.C2000_Registers @ %s           // CSM (unsecured)\n    words: 0x10" % c28(0x0AE0))
 w("c28devcfg: TIC2000.C2000_Registers @ %s        // DEVICECNF, PARTID, REVID, CCNF0-4\n    words: 0x12\n    resetValues: \"0=0000,2=00A3,3=0001,6=FFFF,8=3F07,A=1511,C=000F,E=0007\"\n    protectedWrites: true" % c28(0x0880))
 w("c28nmi: TIC2000.C2000_NMIWatchdog @ %s          // word 0x7060\n    System: c28sysctrl\n    NMI -> c28@16" % c28(0x7060))
