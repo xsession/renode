@@ -48,6 +48,7 @@ flashctl: MSPM0.MSPM0_FLASHCTL @ sysbus 0x400CD000
     flash: flash
     nonmain: nonmain
     sysctl: sysctl
+    hasEcc: false
     IRQ -> cpuss@3
 
 flashUncorrected: MSPM0.MSPM0_FlashWindow @ sysbus 0x00400000    // ECC uncorrected view
