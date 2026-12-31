@@ -1,0 +1,34 @@
+// LilyGO TTGO LoRa32 V1: ESP32-PICO-D4 or ESP32-D0WDQ6 with 4 MB flash, SX1278 (433/470 MHz, or SX1276 in the 868/915 MHz
+// version: the same registers) and a 0.96" SSD1306 OLED.
+// Pins (Arduino ESP32 core, variant ttgo-lora32-v1):
+//   I2C0 SDA 4 / SCL 15: SSD1306 0x3C, its reset on GPIO16 (not modelled)
+//   VSPI (spi3): SCK 5, MISO 19, MOSI 27, NSS 18, RESET 14, DIO0 26; DIO1 and DIO2 are only on the header
+//   LED on GPIO2 (high = on); button PRG on GPIO0 (low when pressed)
+// Usage: load tools/esp32/bootrom/esp32_bootrom.elf, then `spi1.flash LoadImage @<sketch>.ino.merged.bin 0`.
+// Several boards talk through a wireless medium: `emulation CreateIEEE802_15_4Medium "air"`, then
+// `connector Connect spi3.lora air` in each machine.
+
+using "platforms/cpus/espressif/esp32.repl"
+
+oled: Parts.SSD1306 @ i2c0 0x3C
+    width: 128
+    height: 64
+
+lora: Wireless.SX127x @ spi3
+    version: 0x12
+
+gpio:
+    18 -> lora@0
+    14 -> lora@1
+
+lora:
+    0 -> gpio@26
+
+led: Miscellaneous.LED @ gpio 2
+
+prg: Miscellaneous.Button @ gpio 0
+    invert: true
+    -> gpio@0
+
+gpio:
+    2 -> led@0
