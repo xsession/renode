@@ -23,8 +23,8 @@ start
 
 The ROM implements the ROM functions ESP-IDF links against (console and `ets_printf`, delays, reset control,
 interrupt matrix, flash MMU/cache, SPI flash, GPIO matrix, analog I2C registers, CRC, MD5, the libc subset and
-libgcc). Its code occupies two gaps in the ROM's Bluetooth area, so Bluetooth controller calls are not available
-(see PERIPHERALS.md). Rebuild it with `bootrom/build.sh` (needs the `xtensa-esp32-elf` GCC, `XTENSA_ESP32_BIN`).
+libgcc). Its code occupies two gaps in the ROM's Bluetooth area; the Bluetooth functions themselves are a shim that
+passes packets to a controller model outside this tree (see PERIPHERALS.md). Rebuild it with `bootrom/build.sh` (needs the `xtensa-esp32-elf` GCC, `XTENSA_ESP32_BIN`).
 
 ## Examples
 

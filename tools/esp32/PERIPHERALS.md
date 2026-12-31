@@ -31,5 +31,7 @@ Board parts:
 | NEO-6M | `Parts.UbloxNeo6` | NMEA RMC/VTG/GGA/GSA/GSV/GLL once per CFG-RATE, UBX CFG-PRT/MSG/RATE/RST with ACK, MON-VER (protocol 14), NAV polls; powered from LDO3 |
 | SSD1306 | `Parts.SSD1306` | I2C 0x3C |
 
-Not modelled: Wi-Fi and Bluetooth (no radio; the ROM's Bluetooth functions are not provided), PSRAM, ADC
-conversions, LEDC/RMT/PCNT/I2S/TWAI behaviour, SPI DMA, the ULP coprocessor, flash encryption and secure boot.
+Not modelled here: Wi-Fi, Bluetooth and ADC conversions. Models of the three that take the place of the register stubs
+`sysbus.wdev`, `sysbus.ana` and `sysbus.sens` come with embeddyn (`embeddyn/mechatronics/peripherals/radio-esp32.resc`).
+
+Not modelled: PSRAM, LEDC/RMT/PCNT/I2S/TWAI behaviour, SPI DMA, the ULP coprocessor, flash encryption and secure boot.

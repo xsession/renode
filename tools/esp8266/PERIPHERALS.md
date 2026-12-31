@@ -29,7 +29,8 @@ Chip resets (watchdog, software reset) restart the core at the ROM and reset the
 memory and flash.
 
 Known gaps:
-- the WiFi radio;
+- the WiFi radio (a model that takes the place of `sysbus.wdev` and `sysbus.sar` comes with embeddyn:
+  `embeddyn/mechatronics/peripherals/radio-esp8266.resc`);
 - OTA images in the second megabyte, because Cache_Read_Enable's segment selection is ignored and the flash is
   mapped linearly;
 - deep sleep;

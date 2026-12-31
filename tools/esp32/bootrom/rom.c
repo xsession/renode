@@ -745,8 +745,25 @@ void _regi2c_impl_write_mask(uint8_t block, uint8_t host, uint8_t reg, uint8_t m
     *regi2c(block, reg) = (*regi2c(block, reg) & ~m) | ((data << lsb) & m);
 }
 
-static uint32_t phy_funcs[16];
-void *phy_get_romfuncs(void) { return phy_funcs; }
+/* The radio's calibration routines: there is no analog radio to calibrate, so each entry of the table the PHY library
+ * takes over (and partly replaces) returns 0. Except two that choose the channel. */
+static uint32_t phy_nothing(void) { return 0; }
+/* entry 27, rom_mhz2ieee: the channel of a frequency */
+static uint32_t phy_channel_of(uint32_t mhz, uint32_t flags)
+{
+    (void)flags;
+    return mhz == 2484 ? 14 : mhz > 2407 && mhz < 2484 ? (mhz - 2407) / 5 : 0;
+}
+/* entry 29, rom_bb_bss_cbw40_dig: on which side of a 40 MHz channel the main 20 MHz are. The chip's own registers for it are not
+ * modelled: the emulated synthesizer (embeddyn's EspWifi.cs) takes it at 0x3FF4EFF8, where the chip has nothing. */
+static uint32_t phy_main_is_upper(uint32_t upper) { *(volatile uint32_t *)0x3FF4EFF8 = upper; return 0; }
+#define P4 phy_nothing, phy_nothing, phy_nothing, phy_nothing
+#define P32 P4, P4, P4, P4, P4, P4, P4, P4
+#define F(f) (uint32_t (*)(void))(void *)f
+static uint32_t (*const phy_funcs[128])(void) = {
+    P4, P4, P4, P4, P4, P4, phy_nothing, phy_nothing, phy_nothing, F(phy_channel_of),
+    phy_nothing, F(phy_main_is_upper), phy_nothing, phy_nothing, P32, P32, P32 };
+void *phy_get_romfuncs(void) { return (void *)phy_funcs; }
 void rom_pbus_set_rxgain(void) { }
 
 /* ======================================================================================================== */
@@ -1184,4 +1201,62 @@ void rom_main_app(void)
     while(!(a = appcpu_boot_addr)) {
     }
     rom_jump(a, 0x3ffe7f00);
+}
+
+/* ======================================================================================================== */
+/* Bluetooth controller                                                                                      */
+/* ======================================================================================================== */
+/* The real controller is mostly mask ROM code that is not public. An emulator that has a controller of its own (a model with a
+ * mailbox at 0x3FF7F000) sends the library's entry points here instead: a task that carries HCI packets between the mailbox and the
+ * host stack of the firmware. Without such a model nothing of this runs.
+ *   +0x00 W address of a packet of the host   +0x04 W its length, takes it   +0x08 R length of the next packet for the host, 0: none
+ *   +0x0C W address to put it at, takes it    +0x10 R 1: tell the host it may send, clears itself   +0x14 mode
+ *   +0x20 .. four words the shim keeps: the OS functions, the host's callbacks, the semaphore, the packet buffer */
+#define BT_BOX ((volatile uint32_t *)0x3FF7F000)
+#define BT_ENTRY __attribute__((used, retain))
+struct bt_host { void (*can_send)(void); int (*receive)(uint8_t *data, uint16_t length); };
+typedef void *(*bt_semphr_create)(uint32_t max, uint32_t init);
+typedef int (*bt_semphr_take)(void *semphr, uint32_t ms);
+typedef int (*bt_task_create)(void *func, const char *name, uint32_t stack, void *param, uint32_t prio, void *handle, uint32_t core);
+typedef void *(*bt_malloc)(uint32_t size);
+
+BT_ENTRY uint32_t rom_bt_zero(void) { return 0; }
+BT_ENTRY uint32_t rom_bt_one(void) { return 1; }
+/* the mode of the configuration (esp_bt_controller_config_t), which is asked for again before the controller is enabled */
+BT_ENTRY uint32_t rom_bt_init(uint32_t mask, const uint8_t *config) { (void)mask; BT_BOX[5] = config[20]; return 0; }
+BT_ENTRY uint32_t rom_bt_mode(void) { return BT_BOX[5]; }
+BT_ENTRY uint32_t rom_bt_osi(const uint32_t *funcs) { BT_BOX[8] = (uint32_t)funcs; return 0; }
+BT_ENTRY uint32_t rom_bt_host(const struct bt_host *host) { BT_BOX[9] = (uint32_t)host; return 0; }
+BT_ENTRY void rom_bt_send(const uint8_t *data, uint16_t length) { BT_BOX[0] = (uint32_t)data; BT_BOX[1] = length; }
+BT_ENTRY uint32_t rom_bt_disable(void) { BT_BOX[5] = 0; return 0; }
+
+static void bt_task(void *unused)
+{
+    (void)unused;
+    const uint32_t *funcs = (const uint32_t *)BT_BOX[8];
+    uint8_t *packet = (uint8_t *)BT_BOX[11];
+    for (;;) {
+        uint32_t length;
+        ((bt_semphr_take)funcs[0x2C / 4])((void *)BT_BOX[10], 1);
+        const struct bt_host *host = (const struct bt_host *)BT_BOX[9];
+        while (host && (length = BT_BOX[2])) {
+            BT_BOX[3] = (uint32_t)packet;
+            host->receive(packet, length);
+        }
+        if (host && BT_BOX[4] && host->can_send) {
+            host->can_send();
+        }
+    }
+}
+
+BT_ENTRY uint32_t rom_bt_enable(uint32_t mode)
+{
+    const uint32_t *funcs = (const uint32_t *)BT_BOX[8];
+    BT_BOX[5] = mode;
+    if (!BT_BOX[10]) {
+        BT_BOX[11] = (uint32_t)((bt_malloc)funcs[0x70 / 4])(1100);
+        BT_BOX[10] = (uint32_t)((bt_semphr_create)funcs[0x1C / 4])(1, 0);
+        ((bt_task_create)funcs[0x5C / 4])(bt_task, "btController", 3584, 0, 23, 0, 0);
+    }
+    return 0;
 }

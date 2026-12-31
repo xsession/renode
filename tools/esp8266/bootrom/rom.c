@@ -458,18 +458,43 @@ void gpio_pin_wakeup_disable_impl(void)
 {
 }
 
-uint32_t lldesc_build_chain_impl(void)
+/* DMA descriptors: size 12 bits, length 12, offset 5, start of frame, end of frame, owner; the buffer; the next one */
+typedef struct lldesc { volatile uint32_t word; uint8_t *buffer; struct lldesc *next; } lldesc_t;
+
+/* cuts a block of memory into buffers of one size and links a descriptor to each */
+uint32_t lldesc_build_chain_impl(uint8_t *descriptors, uint32_t descriptors_size, uint8_t *memory, uint32_t memory_size, uint32_t size,
+                                 uint8_t owner, lldesc_t **head, lldesc_t **tail)
 {
-    return 0;
+    lldesc_t *d = (lldesc_t *)descriptors;
+    uint32_t count = size ? memory_size / size : 0;
+    if (count > descriptors_size / sizeof(lldesc_t))
+        count = descriptors_size / sizeof(lldesc_t);
+    if (!count) {
+        *head = *tail = 0;
+        return 0;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        d[i].buffer = memory + i * size;
+        d[i].word = (size & 0xFFF) | (size & 0xFFF) << 12 | (uint32_t)(owner & 1) << 31;
+        d[i].next = i + 1 < count ? &d[i + 1] : 0;
+    }
+    *head = d;
+    *tail = &d[count - 1];
+    return count;
 }
 
-uint32_t lldesc_num2link_impl(void)
+/* the n-th descriptor of a chain, the first is number 1 */
+lldesc_t *lldesc_num2link_impl(lldesc_t *head, uint16_t n)
 {
-    return 0;
+    while (head && n-- > 1)
+        head = head->next;
+    return head;
 }
 
-void lldesc_set_owner_impl(void)
+void lldesc_set_owner_impl(lldesc_t *head, uint16_t n, uint8_t owner)
 {
+    for (; head && n; n--, head = head->next)
+        head->word = (head->word & 0x7FFFFFFF) | (uint32_t)(owner & 1) << 31;
 }
 
 uint8_t rom_i2c_readReg_impl(uint8_t block, uint8_t host, uint8_t reg)

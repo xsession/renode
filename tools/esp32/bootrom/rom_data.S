@@ -3,6 +3,11 @@
  * ROM1, the ROM's variables in DRAM). Each block is a .rom_at_<address> section placed at that address.
  * Copyright (c) 2026 embeddyn contributors. MIT License.
  */
+    /* where the initial values of the Bluetooth controller's variables begin and end: 0x1830 zeros, since the shim in
+     * rom.c takes the controller's place */
+    .section .rom_at_0x4000d4f4, "a"
+    .word 0x40050000, 0x40051830
+
     .section .rom_at_0x3ff96350, "a"
     .global __ctype_ptr__, _ctype_, __sf_fake_stderr, __sf_fake_stdout, __sf_fake_stdin
 __ctype_ptr__:

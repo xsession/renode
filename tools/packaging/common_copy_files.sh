@@ -24,6 +24,12 @@ cp -r $BASE/tools/sel4_extensions $DIR/tools
 cp -r $BASE/tools/csv2resd $DIR/tools
 cp -r $BASE/tools/external_control_client $DIR/tools
 cp -r $BASE/tools/NativeInterface $DIR/tools
+# These chips start in their ROM; the platform files and scripts name them.
+for CHIP in esp32 esp8266 rp2040
+do
+    mkdir -p $DIR/tools/$CHIP/bootrom
+    cp $BASE/tools/$CHIP/bootrom/*.elf $DIR/tools/$CHIP/bootrom
+done
 # index.html is available only when Renode is built with --ui flag
 cp -r $BASE/index.html $DIR || true
 rm -rf $DIR/tools/NativeInterface/example/build
